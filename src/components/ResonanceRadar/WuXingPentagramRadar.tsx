@@ -365,44 +365,46 @@ export const WuXingPentagramRadar: React.FC<WuXingPentagramRadarProps> = ({
             第一层位置基础分（总计 100）：年干 8 · 年支 10 · 月干 12 · 月支 26 · 日干 10 · 日支 14 · 时干 10 · 时支 10
           </div>
 
-          <table className="breakdown-table">
-            <thead>
-              <tr>
-                <th>五行</th>
-                <th>L2 藏干后</th>
-                <th>L3 月令旺衰后</th>
-                <th>L4 通根合冲后</th>
-                <th>归一化占比</th>
-                {currentFieldPercentages && <th>当前流年场</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {WUXING_ORDER.map((el) => {
-                const meta = WUXING_META[el];
-                return (
-                  <tr key={el}>
-                    <td>
-                      <strong style={{ color: meta.color }}>
-                        {meta.cn}
-                      </strong>{' '}
-                      <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{meta.en}</span>
-                    </td>
-                    <td className="mono">{layerBreakdown.afterHiddenStems[el].toFixed(2)}</td>
-                    <td className="mono">{layerBreakdown.afterSeasonalStrength[el].toFixed(2)}</td>
-                    <td className="mono">{layerBreakdown.afterRootAndBranchRelations[el].toFixed(2)}</td>
-                    <td className="mono" style={{ color: 'var(--accent-bronze)', fontWeight: 600 }}>
-                      {natalPct[el].toFixed(1)}%
-                    </td>
-                    {currentFieldPercentages && (
-                      <td className="mono" style={{ color: '#74b5a4' }}>
-                        {currentFieldPercentages[el].toFixed(1)}%
+          <div className="table-scroll-wrap">
+            <table className="breakdown-table">
+              <thead>
+                <tr>
+                  <th>五行</th>
+                  <th>L2 藏干后</th>
+                  <th>L3 月令旺衰后</th>
+                  <th>L4 通根合冲后</th>
+                  <th>归一化占比</th>
+                  {currentFieldPercentages && <th>当前流年场</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {WUXING_ORDER.map((el) => {
+                  const meta = WUXING_META[el];
+                  return (
+                    <tr key={el}>
+                      <td>
+                        <strong style={{ color: meta.color }}>
+                          {meta.cn}
+                        </strong>{' '}
+                        <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{meta.en}</span>
                       </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      <td className="mono">{layerBreakdown.afterHiddenStems[el].toFixed(2)}</td>
+                      <td className="mono">{layerBreakdown.afterSeasonalStrength[el].toFixed(2)}</td>
+                      <td className="mono">{layerBreakdown.afterRootAndBranchRelations[el].toFixed(2)}</td>
+                      <td className="mono" style={{ color: 'var(--accent-bronze)', fontWeight: 600 }}>
+                        {natalPct[el].toFixed(1)}%
+                      </td>
+                      {currentFieldPercentages && (
+                        <td className="mono" style={{ color: '#74b5a4' }}>
+                          {currentFieldPercentages[el].toFixed(1)}%
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
           <div>
             <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginBottom: 4 }}>

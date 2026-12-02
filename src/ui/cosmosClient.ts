@@ -16,6 +16,7 @@ import { computeBaZiAndQuantification } from '../engine/bazi';
 import { computeBirthEphemeris } from '../engine/ephemeris';
 import { computeMetaphysicsFusionPayload } from '../engine/fusionRules';
 import { buildCosmosSnapshot } from '../engine/snapshot';
+import { resolveUtcInstant } from '../engine/time';
 import { computePhysicalAstroPayload } from '../engine/transits';
 import {
   SCHEMA_VERSION,
@@ -24,6 +25,7 @@ import {
   type ClassicalSevenBodyId,
   type CosmosSnapshot,
   type DignityStatus,
+  type EastWestWheelAlignment,
   type FivePlanetId,
   type GeocentricBodyId,
   type PersonalCosmologyPayload,
@@ -572,27 +574,28 @@ export function computeCosmosClientBundle(
   }
   const { layer1 } = snapshot;
 
-  // Compute current temporal WuXing field strictly via certified Layer 1 + Layer 2 engines
+  // Compute current temporal WuXing field strictly from exact UTC via resolveUtcInstant (G2-04: preserves DST fold side)
   let currentFieldPercentages: Record<WuXing, number> | null = null;
   try {
     const zone = input.ianaTimezoneOverride || layer1.time.ianaTimezone || 'Etc/UTC';
-    const refDt = DateTime.fromISO(validRefIso, { zone });
-    if (refDt.isValid) {
+    const refTime = resolveUtcInstant(validRefIso, input.latitude, input.longitude, zone);
+    const refWall = DateTime.fromISO(refTime.civilLocalIso, { setZone: true });
+    if (refWall.isValid) {
       const refInput: BirthInput = {
-        year: refDt.year,
-        month: refDt.month,
-        day: refDt.day,
-        hour: refDt.hour,
-        minute: refDt.minute,
-        second: refDt.second,
+        year: refWall.year,
+        month: refWall.month,
+        day: refWall.day,
+        hour: refWall.hour,
+        minute: refWall.minute,
+        second: refWall.second,
         latitude: input.latitude,
         longitude: input.longitude,
         locationName: input.locationName,
         gender: input.gender,
         ziHourSect: input.ziHourSect ?? 2,
-        ianaTimezoneOverride: zone,
+        ianaTimezoneOverride: refTime.ianaTimezone,
       };
-      const refEphemeris = computeBirthEphemeris(refInput);
+      const refEphemeris = computeBirthEphemeris(refInput, refTime);
       const refPhysical: PhysicalAstroPayload = {
         ...refEphemeris,
         transits: {
@@ -618,8 +621,9 @@ export function computeCosmosClientBundle(
 }
 
 /**
- * Live 60fps ephemeris evaluator for the Act 1 time slider.
- * Strictly invokes `computeBirthEphemeris` with a shifted UTC epoch (zero frontend astronomy formulas).
+ * Live 60fps ephemeris evaluator for the Act 1 time slider (G2-02).
+ * Strictly delegates all time resolution (civilLocalIso, historical DST, JD, trueSolarTime)
+ * to Gate-1-certified `resolveUtcInstant` and `computeBirthEphemeris` (zero frontend JD arithmetic).
  */
 export function computeShiftedEphemeris(
   baseLayer1: PhysicalAstroPayload,
@@ -633,13 +637,65 @@ export function computeShiftedEphemeris(
   const shiftedMs = baseMs + offsetHours * MILLIS_PER_HOUR;
   const shiftedUtcIso = new Date(shiftedMs).toISOString();
 
-  const shiftedTime = {
-    ...baseLayer1.time,
-    utcIso: shiftedUtcIso,
-    julianDate: baseLayer1.time.julianDate + offsetHours / 24,
+  const shiftedTime = resolveUtcInstant(
+    shiftedUtcIso,
+    baseLayer1.input.latitude,
+    baseLayer1.input.longitude,
+    baseLayer1.input.ianaTimezoneOverride ?? baseLayer1.time.ianaTimezone,
+  );
+  const wallDt = DateTime.fromISO(shiftedTime.civilLocalIso, { setZone: true });
+  const shiftedInput: BirthInput = {
+    ...baseLayer1.input,
+    year: wallDt.year,
+    month: wallDt.month,
+    day: wallDt.day,
+    hour: wallDt.hour,
+    minute: wallDt.minute,
+    second: wallDt.second,
+    ianaTimezoneOverride: shiftedTime.ianaTimezone,
   };
 
-  return computeBirthEphemeris(baseLayer1.input, shiftedTime);
+  return computeBirthEphemeris(shiftedInput, shiftedTime);
+}
+
+export interface ShiftedCompassState {
+  ephemeris: BirthEphemerisSnapshot;
+  wheelAlignment: EastWestWheelAlignment;
+}
+
+/**
+ * Computes synchronized Layer 1 ephemeris + Layer 2 symbolic wheel alignment for any
+ * slider offset relative to birth (G2-01), ensuring active zodiac sign, 15° Jie month,
+ * solar term, Later Heaven Bagua, Whole Sign houses, and QiZheng dignities stay 100%
+ * locked to the selected slider epoch.
+ */
+export function computeShiftedCompassState(
+  baseSnapshot: CosmosSnapshot,
+  offsetHours: number,
+): ShiftedCompassState {
+  if (offsetHours === 0) {
+    return {
+      ephemeris: baseSnapshot.layer1,
+      wheelAlignment: baseSnapshot.layer2.wheelAlignment,
+    };
+  }
+
+  const ephemeris = computeShiftedEphemeris(baseSnapshot.layer1, offsetHours);
+  const shiftedPhysical: PhysicalAstroPayload = {
+    ...ephemeris,
+    transits: {
+      range: { startUtc: ephemeris.time.utcIso, endUtc: ephemeris.time.utcIso },
+      retrogrades: [],
+      ingresses: [],
+      aspects: [],
+    },
+  };
+  const shiftedLayer2 = computeMetaphysicsFusionPayload(shiftedPhysical, ephemeris.time.utcIso);
+
+  return {
+    ephemeris,
+    wheelAlignment: shiftedLayer2.wheelAlignment,
+  };
 }
 
 /**

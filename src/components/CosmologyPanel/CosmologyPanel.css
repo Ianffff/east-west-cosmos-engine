@@ -26,6 +26,9 @@
   font-size: 13px;
   color: var(--text-primary);
   line-height: 1.6;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .source-tag-pill {
@@ -104,8 +107,15 @@
 /* Cultural Footnotes */
 .footnotes-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 10px;
+}
+
+.windows-grid > *,
+.footnotes-grid > *,
+.layer3-contract-grid > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .footnote-card {
@@ -116,6 +126,9 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 /* Standby Placeholder when Agent 5 Layer 3 is not yet attached */

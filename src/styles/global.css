@@ -235,6 +235,8 @@ body {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-panel);
   position: relative;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .obs-panel-bronze {
@@ -251,6 +253,8 @@ body {
   border-bottom: 1px solid var(--border-ink);
   background: var(--bg-paper-tint);
   border-radius: var(--radius-md) var(--radius-md) 0 0;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .obs-panel-title {
@@ -261,12 +265,24 @@ body {
   letter-spacing: 0.03em;
   color: var(--text-primary);
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .obs-panel-body {
   padding: 16px 18px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.table-scroll-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Strict 3-Layer Isolation Badges */
@@ -280,7 +296,8 @@ body {
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.02em;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .layer-badge-1 {
@@ -311,7 +328,10 @@ body {
   border: 1px solid var(--border-subtle);
   background: var(--bg-panel-elevated);
   color: var(--text-secondary);
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 
 .pill-amber {
@@ -341,11 +361,13 @@ body {
 /* Segmented Controls & Buttons */
 .seg-group {
   display: inline-flex;
+  flex-wrap: wrap;
   background: var(--bg-panel-recessed);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   padding: 2px;
   gap: 2px;
+  max-width: 100%;
 }
 
 .seg-btn {
@@ -359,7 +381,10 @@ body {
   font-family: var(--font-sans);
   cursor: pointer;
   transition: all 0.16s ease;
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.35;
 }
 
 .seg-btn:hover {
@@ -452,10 +477,31 @@ body {
 /* Responsive Breakpoints */
 @media (max-width: 960px) {
   .cosmos-app {
-    padding: 14px 14px 48px;
+    padding: 14px 12px 48px;
   }
 
   .layer-legend-strip {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .obs-panel-header {
+    padding: 11px 12px;
+  }
+
+  .obs-panel-body {
+    padding: 12px;
+  }
+
+  .seg-group {
+    display: flex;
+    width: 100%;
+  }
+
+  .seg-btn {
+    padding: 5px 8px;
+    font-size: 11.5px;
+    text-align: left;
   }
 }

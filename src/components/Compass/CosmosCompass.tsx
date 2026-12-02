@@ -9,7 +9,7 @@ import {
   CLASSICAL_SEVEN_ORDER,
   WESTERN_ELEMENT_META,
   WUXING_META,
-  computeShiftedEphemeris,
+  computeShiftedCompassState,
   formatUtcShort,
 } from '../../ui/cosmosClient';
 import { ArmillaryWheel, type CompassFrameMode } from './ArmillaryWheel';
@@ -64,13 +64,12 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
     return () => cancelAnimationFrame(rafId);
   }, [isPlaying, sliderScale]);
 
-  // Live ephemeris driven strictly by Gate-1 computeBirthEphemeris via cosmosClient
-  const activeEphemeris = useMemo(() => {
-    return computeShiftedEphemeris(snapshot.layer1, offsetHours);
-  }, [snapshot.layer1, offsetHours]);
+  // Synchronized Layer 1 ephemeris + Layer 2 symbolic wheel alignment for the active slider epoch (G2-01)
+  const { ephemeris: activeEphemeris, wheelAlignment: activeWheelAlignment } = useMemo(() => {
+    return computeShiftedCompassState(snapshot, offsetHours);
+  }, [snapshot, offsetHours]);
 
-  const { wheelAlignment } = snapshot.layer2;
-  const { sunAlignment, compassOrientation } = wheelAlignment;
+  const { sunAlignment, compassOrientation } = activeWheelAlignment;
 
   const sliderMin = sliderScale === 'hours' ? -72 : -180;
   const sliderMax = sliderScale === 'hours' ? 72 : 180;
@@ -99,6 +98,18 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
   const selectedHelioState = selectedBody
     ? activeEphemeris.heliocentric[selectedBody]
     : null;
+  const selectedQizheng =
+    selectedBody && selectedBody !== 'Earth'
+      ? activeWheelAlignment.sevenGovernorsAndFourRemainders.qizheng.find(
+          (q) => q.body === selectedBody,
+        ) ?? null
+      : null;
+  const selectedOuterEra =
+    selectedBody && selectedBody !== 'Earth'
+      ? activeWheelAlignment.macroEraContext.outerPlanetsEraLayer.find(
+          (op) => op.body === selectedBody,
+        ) ?? null
+      : null;
 
   return (
     <div className="obs-panel obs-panel-bronze">
@@ -268,7 +279,7 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
 
                 <ArmillaryWheel
                   ephemeris={activeEphemeris}
-                  wheelAlignment={wheelAlignment}
+                  wheelAlignment={activeWheelAlignment}
                   frameMode={frameMode}
                   showLocalSpace={showLocalSpace}
                   showLunarNodes={showLunarNodes}
@@ -279,11 +290,11 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
                 <div className="compass-legend-row">
                   <span className="compass-legend-item">
                     <span className="legend-dot" style={{ background: '#e5be73' }} />
-                    实心圈：地平线上可见 (isAboveHorizon)
+                    实心圈：在地平线上（几何高度 ≥ 0°）
                   </span>
                   <span className="compass-legend-item">
                     <span className="legend-ring" style={{ borderStyle: 'dashed' }} />
-                    虚线圈：地平线下潜伏
+                    虚线圈：在地平线下（几何高度 &lt; 0°）
                   </span>
                   <span className="compass-legend-item">
                     <span className="rx-badge">Rx</span>
@@ -325,11 +336,11 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
 
           {/* Right Side Telemetry & Bilingual Dimension Inspector */}
           <div className="compass-inspector">
-            {/* Sun East-West Alignment Card */}
+            {/* Sun East-West Alignment Card (Synchronized with active slider epoch) */}
             <div className="inspector-card bronze">
               <div className="inspector-card-title">
                 <span>二分二至同源刻度 · 维度互补说明</span>
-                <span className="layer-badge layer-badge-2">Layer 2</span>
+                <span className="layer-badge layer-badge-2">Layer 2 · [符号隐喻]</span>
               </div>
               <div className="sun-alignment-pills">
                 <span className="pill-tag pill-bronze">
@@ -344,35 +355,24 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
               <p className="sun-complement-note">{sunAlignment.dimensionComplementNote}</p>
             </div>
 
-            {/* Selected Body High-Precision Readout */}
+            {/* Selected Body High-Precision Readout — Strictly Separated Layer 1 vs Layer 2 (G2-06) */}
             {selectedBody && (
               <div className="inspector-card">
                 <div className="inspector-card-title">
                   <span>
-                    {BODY_DISPLAY_META[selectedBody].glyph} {BODY_DISPLAY_META[selectedBody].westernCn} ·{' '}
-                    {BODY_DISPLAY_META[selectedBody].easternName} [
-                    {BODY_DISPLAY_META[selectedBody].wuXingBadge}]
+                    {BODY_DISPLAY_META[selectedBody].glyph} {BODY_DISPLAY_META[selectedBody].westernCn}
                   </span>
-                  <span className="layer-badge layer-badge-1">Layer 1 实测</span>
+                  <span className="layer-badge layer-badge-1">Layer 1 · 物理计算</span>
                 </div>
 
                 {selectedGeoState && (
-                  <div
-                    className="mono"
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr',
-                      gap: '6px 10px',
-                      fontSize: 11.5,
-                      color: 'var(--text-secondary)',
-                    }}
-                  >
+                  <div className="selected-metrics-grid mono">
                     <div>地心视黄经: {selectedGeoState.apparentEclipticLongitudeDeg.toFixed(4)}°</div>
                     <div>
                       视黄经速度: {selectedGeoState.longitudeSpeedDegPerDay >= 0 ? '+' : ''}
                       {selectedGeoState.longitudeSpeedDegPerDay.toFixed(4)}°/d
                     </div>
-                    <div>地平高度角: {selectedGeoState.altitudeDeg.toFixed(2)}°</div>
+                    <div>几何地平高度: {selectedGeoState.altitudeDeg.toFixed(2)}°</div>
                     <div>本地方位角: {selectedGeoState.azimuthDeg.toFixed(2)}°</div>
                     <div>
                       地平状态:{' '}
@@ -383,7 +383,9 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
                             : 'horizon-state-below'
                         }
                       >
-                        {selectedGeoState.isAboveHorizon ? '地平线上可见' : '地平线下潜伏'}
+                        {selectedGeoState.isAboveHorizon
+                          ? '在地平线上（几何高度 ≥ 0°）'
+                          : '在地平线下（几何高度 < 0°）'}
                       </span>
                     </div>
                     <div>
@@ -398,117 +400,158 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
                 )}
 
                 {selectedHelioState && (
-                  <div
-                    className="mono"
-                    style={{
-                      paddingTop: 6,
-                      borderTop: '1px solid var(--border-ink)',
-                      fontSize: 11,
-                      color: 'var(--text-muted)',
-                    }}
-                  >
+                  <div className="selected-helio-line mono">
                     日心当历元真黄道: lon {selectedHelioState.longitudeDeg.toFixed(3)}° · r{' '}
                     {selectedHelioState.distanceAu.toFixed(4)} AU · ({selectedHelioState.xAu.toFixed(3)},{' '}
                     {selectedHelioState.yAu.toFixed(3)}, {selectedHelioState.zAu.toFixed(3)})
                   </div>
                 )}
+
+                {/* Dedicated Layer 2 Symbolic Attribution Sub-block (G2-06) */}
+                <div className="selected-symbolic-subblock">
+                  <div className="inspector-card-title">
+                    <span style={{ fontSize: 12 }}>双语符号与星宫归属</span>
+                    <span className="layer-badge layer-badge-2">Layer 2 · [符号隐喻]</span>
+                  </div>
+                  {selectedQizheng ? (
+                    <div className="sun-alignment-pills">
+                      <span className="pill-tag pill-bronze">
+                        东方古名：{selectedQizheng.easternName}
+                      </span>
+                      <span className="pill-tag pill-bronze">
+                        传统五行：[{BODY_DISPLAY_META[selectedBody].wuXingBadge}]
+                      </span>
+                      <span className="pill-tag">
+                        回归黄道：{selectedQizheng.zodiacCn} · 整宫第 {selectedQizheng.houseNumber} 宫
+                      </span>
+                      <span className="pill-tag pill-celadon">
+                        古典尊贵：{selectedQizheng.dignityCn}
+                      </span>
+                    </div>
+                  ) : selectedOuterEra ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <div className="sun-alignment-pills">
+                        <span className="pill-tag pill-cobalt">宏观时代背景 · 无五行归属</span>
+                        <span className="pill-tag">回归黄道：{selectedOuterEra.zodiacCn}</span>
+                      </div>
+                      <p className="sun-complement-note">{selectedOuterEra.eraNote}</p>
+                    </div>
+                  ) : (
+                    <span className="sun-complement-note">
+                      地球为地心观测原点，不归入七政五行或占星庙旺体系。
+                    </span>
+                  )}
+                </div>
               </div>
             )}
 
-            {/* Classical Seven Ephemeris Table */}
+            {/* Classical Seven Ephemeris Table — Explicit Separate Layer 1 & Layer 2 Columns (G2-06) */}
             <div className="inspector-card">
               <div className="inspector-card-title">
                 <span>七政五星实时坐标（点击聚焦）</span>
-                <span className="pill-tag">Layer 1 · 地心+地平</span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                  <span className="layer-badge layer-badge-1">Layer 1 · 物理坐标</span>
+                  <span className="layer-badge layer-badge-2">Layer 2 · [符号隐喻]</span>
+                </div>
               </div>
-              <table className="ephemeris-table">
-                <thead>
-                  <tr>
-                    <th>天体 · 古名</th>
-                    <th>视黄经</th>
-                    <th>高度 / 方位</th>
-                    <th>状态</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {CLASSICAL_SEVEN_ORDER.map((body) => {
-                    const st = activeEphemeris.geocentric[body];
-                    const meta = BODY_DISPLAY_META[body];
-                    return (
-                      <tr
-                        key={body}
-                        className={selectedBody === body ? 'selected' : ''}
-                        onClick={() => setSelectedBody(body)}
-                      >
-                        <td>
-                          <span className="body-name-cell">
-                            <span style={{ color: meta.color }}>{meta.glyph}</span>
-                            <span>
-                              {meta.westernCn}·{meta.easternName}
+              <div className="table-scroll-wrap">
+                <table className="ephemeris-table">
+                  <thead>
+                    <tr>
+                      <th>天体 (L1)</th>
+                      <th>传统别称/五行 (L2 · [符号隐喻])</th>
+                      <th>视黄经 (L1)</th>
+                      <th>高度 / 方位 (L1)</th>
+                      <th>几何地平 (L1)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {CLASSICAL_SEVEN_ORDER.map((body) => {
+                      const st = activeEphemeris.geocentric[body];
+                      const meta = BODY_DISPLAY_META[body];
+                      return (
+                        <tr
+                          key={body}
+                          className={selectedBody === body ? 'selected' : ''}
+                          onClick={() => setSelectedBody(body)}
+                        >
+                          <td>
+                            <span className="body-name-cell">
+                              <span style={{ color: meta.color }}>{meta.glyph}</span>
+                              <span>{meta.westernCn}</span>
                             </span>
-                            <span className="mono" style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                              [{meta.wuXingBadge}]
+                          </td>
+                          <td>
+                            <span style={{ color: 'var(--layer2-color)', whiteSpace: 'nowrap' }}>
+                              {meta.easternName}{' '}
+                              <span className="mono" style={{ fontSize: 10 }}>
+                                [{meta.wuXingBadge}]
+                              </span>
                             </span>
-                          </span>
-                        </td>
-                        <td className="mono">{st.apparentEclipticLongitudeDeg.toFixed(2)}°</td>
-                        <td className="mono">
-                          {st.altitudeDeg >= 0 ? '+' : ''}
-                          {st.altitudeDeg.toFixed(0)}° / {st.azimuthDeg.toFixed(0)}°
-                        </td>
-                        <td>
-                          {st.isRetrograde ? (
-                            <span className="rx-badge">Rx</span>
-                          ) : (
-                            <span
-                              className={
-                                st.isAboveHorizon ? 'horizon-state-above' : 'horizon-state-below'
-                              }
-                            >
-                              {st.isAboveHorizon ? '地上' : '地下'}
+                          </td>
+                          <td className="mono">{st.apparentEclipticLongitudeDeg.toFixed(2)}°</td>
+                          <td className="mono">
+                            {st.altitudeDeg >= 0 ? '+' : ''}
+                            {st.altitudeDeg.toFixed(0)}° / {st.azimuthDeg.toFixed(0)}°
+                          </td>
+                          <td>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                              <span
+                                className={
+                                  st.isAboveHorizon ? 'horizon-state-above' : 'horizon-state-below'
+                                }
+                              >
+                                {st.isAboveHorizon ? '地平线上' : '地平线下'}
+                              </span>
+                              {st.isRetrograde && <span className="rx-badge">Rx</span>}
                             </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             {/* Outer Planets Era Backdrop Table (Redline 2: Strictly Non-WuXing) */}
             <div className="inspector-card">
               <div className="inspector-card-title">
                 <span>三王星 · 宏观时代背景层</span>
-                <span className="pill-tag pill-cobalt">无五行归属</span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                  <span className="layer-badge layer-badge-1">Layer 1 坐标</span>
+                  <span className="pill-tag pill-cobalt">无五行归属</span>
+                </div>
               </div>
-              <table className="ephemeris-table">
-                <tbody>
-                  {OUTER_PLANET_IDS.map((body) => {
-                    const st = activeEphemeris.geocentric[body];
-                    const meta = BODY_DISPLAY_META[body];
-                    return (
-                      <tr
-                        key={body}
-                        className={selectedBody === body ? 'selected' : ''}
-                        onClick={() => setSelectedBody(body)}
-                      >
-                        <td>
-                          <span className="body-name-cell">
-                            <span style={{ color: meta.color }}>{meta.glyph}</span>
-                            <span>{meta.westernCn}</span>
-                          </span>
-                        </td>
-                        <td className="mono">{st.apparentEclipticLongitudeDeg.toFixed(2)}°</td>
-                        <td style={{ fontSize: 11 }}>
-                          {st.isRetrograde ? <span className="rx-badge">Rx</span> : '顺行'}
-                        </td>
-                        <td style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>仅作世代背景</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <div className="table-scroll-wrap">
+                <table className="ephemeris-table">
+                  <tbody>
+                    {OUTER_PLANET_IDS.map((body) => {
+                      const st = activeEphemeris.geocentric[body];
+                      const meta = BODY_DISPLAY_META[body];
+                      return (
+                        <tr
+                          key={body}
+                          className={selectedBody === body ? 'selected' : ''}
+                          onClick={() => setSelectedBody(body)}
+                        >
+                          <td>
+                            <span className="body-name-cell">
+                              <span style={{ color: meta.color }}>{meta.glyph}</span>
+                              <span>{meta.westernCn}</span>
+                            </span>
+                          </td>
+                          <td className="mono">{st.apparentEclipticLongitudeDeg.toFixed(2)}°</td>
+                          <td style={{ fontSize: 11 }}>
+                            {st.isRetrograde ? <span className="rx-badge">Rx</span> : '顺行'}
+                          </td>
+                          <td style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>仅作世代背景</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
