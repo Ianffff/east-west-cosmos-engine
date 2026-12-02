@@ -5,9 +5,9 @@ import type { BirthInput, FivePlanetId, TransitAspectEvent, TransitBundle } from
 import golden from './goldenCases.json';
 
 const THREE_DAYS_MS = 3 * 86_400_000;
-const GATE_MINUTES = 5;
 const ROOT_MINUTES = 1;
 const ARC_MINUTE_DEG = 1 / 60;
+const PROPAGATION_BUDGET_DEG = 0.008333;
 const withTransits = golden.cases.filter((fixture) => fixture.transitRange && fixture.expectedTransits);
 const loop = golden.cases.find(({ id }) => id.startsWith('GC-17-'))!;
 
@@ -19,29 +19,50 @@ function angleError(a: number, b: number) {
   return Math.abs(((a - b + 540) % 360) - 180);
 }
 
-function expectTiming(actual: string, swiss: string, astronomyEngine: string) {
+interface EventReference {
+  swissUtcIso: string;
+  astronomyEngineUtcIso: string;
+  swissLongitudeDeg: number;
+  swissSpeedDegPerDay: number;
+}
+
+function expectTiming(actual: string, planet: FivePlanetId, kind: 'station' | 'crossing', reference: EventReference) {
   expect(actual).toMatch(/Z$/);
-  expect(dateErrorMinutes(actual, swiss), `${actual} vs Swiss Ephemeris ${swiss}`).toBeLessThan(GATE_MINUTES);
-  expect(dateErrorMinutes(actual, astronomyEngine), `${actual} vs contract-model root ${astronomyEngine}`)
+  expect(dateErrorMinutes(actual, reference.astronomyEngineUtcIso), `${planet} ${actual} vs fixed-model root`)
     .toBeLessThan(ROOT_MINUTES);
+  const modelLongitudeAtSwiss = getApparentGeocentricLongitudeDeg(planet, Date.parse(reference.swissUtcIso));
+  expect(angleError(modelLongitudeAtSwiss, reference.swissLongitudeDeg), `${planet} angular residual at the Swiss root`)
+    .toBeLessThan(ARC_MINUTE_DEG);
+
+  const isInner = planet === 'Mercury' || planet === 'Venus';
+  const limitMinutes = kind === 'station'
+    ? (isInner ? 10 : 15)
+    : Math.min(60, Math.max(5, PROPAGATION_BUDGET_DEG / Math.max(Math.abs(reference.swissSpeedDegPerDay), 0.05) * 1440));
+  expect(dateErrorMinutes(actual, reference.swissUtcIso), `${planet} ${actual} vs Swiss Ephemeris ${reference.swissUtcIso}`)
+    .toBeLessThanOrEqual(limitMinutes);
 }
 
 function expectAspect(
   aspects: TransitAspectEvent[],
   expected: {
     transitPlanet: string; natalTarget: string; aspectDeg: number; exactUtcIso: string;
-    phaseAtRangeStart: string; isTransitRetrograde: boolean; natalLonDeg: number; transitLonDeg: number;
+    phaseAtRangeStart: string; isTransitRetrograde: boolean; natalLonDeg: number; transitLonDeg: number; swissSpeedDegPerDay: number;
     astronomyEngineCheck: { exactUtcIso: string };
   },
 ) {
   const matches = aspects.filter((event) =>
     event.transitPlanet === expected.transitPlanet && event.natalTarget === expected.natalTarget
-    && event.aspectDeg === expected.aspectDeg && dateErrorMinutes(event.exactUtcIso, expected.exactUtcIso) < 60,
+    && event.aspectDeg === expected.aspectDeg && dateErrorMinutes(event.exactUtcIso, expected.exactUtcIso) <= 60,
   );
   expect(matches, `${expected.transitPlanet}–${expected.natalTarget} ${expected.aspectDeg}° at ${expected.exactUtcIso}`)
     .toHaveLength(1);
   const actual = matches[0]!;
-  expectTiming(actual.exactUtcIso, expected.exactUtcIso, expected.astronomyEngineCheck.exactUtcIso);
+  expectTiming(actual.exactUtcIso, actual.transitPlanet, 'crossing', {
+    swissUtcIso: expected.exactUtcIso,
+    astronomyEngineUtcIso: expected.astronomyEngineCheck.exactUtcIso,
+    swissLongitudeDeg: expected.transitLonDeg,
+    swissSpeedDegPerDay: expected.swissSpeedDegPerDay,
+  });
   expect(actual.phaseAtRangeStart).toBe(expected.phaseAtRangeStart);
   expect(actual.isTransitRetrograde).toBe(expected.isTransitRetrograde);
   expect(angleError(actual.natalLonDeg, expected.natalLonDeg)).toBeLessThan(1 / 60);
@@ -66,8 +87,18 @@ describe('Transit event scan', () => {
         );
         expect(windows, `${expected.planet} beginning ${expected.stationRetrogradeUtc}`).toHaveLength(1);
         const window = windows[0]!;
-        expectTiming(window.stationRetrogradeUtc, expected.stationRetrogradeUtc, expected.astronomyEngineCheck.stationRetrogradeUtc);
-        expectTiming(window.stationDirectUtc, expected.stationDirectUtc, expected.astronomyEngineCheck.stationDirectUtc);
+        expectTiming(window.stationRetrogradeUtc, window.planet, 'station', {
+          swissUtcIso: expected.stationRetrogradeUtc,
+          astronomyEngineUtcIso: expected.astronomyEngineCheck.stationRetrogradeUtc,
+          swissLongitudeDeg: expected.stationRetrogradeLonDeg,
+          swissSpeedDegPerDay: 0,
+        });
+        expectTiming(window.stationDirectUtc, window.planet, 'station', {
+          swissUtcIso: expected.stationDirectUtc,
+          astronomyEngineUtcIso: expected.astronomyEngineCheck.stationDirectUtc,
+          swissLongitudeDeg: expected.stationDirectLonDeg,
+          swissSpeedDegPerDay: 0,
+        });
         expect(angleError(window.stationRetrogradeLonDeg, expected.stationRetrogradeLonDeg)).toBeLessThan(1 / 60);
         expect(angleError(window.stationDirectLonDeg, expected.stationDirectLonDeg)).toBeLessThan(1 / 60);
         for (const [station, start, end] of [
@@ -95,7 +126,12 @@ describe('Transit event scan', () => {
             planet: entry.planet, boundaryLonDeg: entry.boundaryLonDeg, direction: entry.direction,
             fromSectorIndex: entry.fromSectorIndex, toSectorIndex: entry.toSectorIndex, isReentry: entry.isReentry,
           });
-          expectTiming(event.utcIso, entry.utcIso, entry.astronomyEngineCheck.utcIso);
+          expectTiming(event.utcIso, event.planet, 'crossing', {
+            swissUtcIso: entry.utcIso,
+            astronomyEngineUtcIso: entry.astronomyEngineCheck.utcIso,
+            swissLongitudeDeg: entry.boundaryLonDeg,
+            swissSpeedDegPerDay: entry.swissSpeedDegPerDay,
+          });
         });
       });
     }
@@ -134,7 +170,7 @@ describe('Transit event scan', () => {
   });
 });
 
-describe('G1-01 dual event precision thresholds', () => {
+describe('G1-01 and G1-R01 under the SSOT v1.0.2 precision envelope', () => {
   const probes = [...golden.referenceModelDifferences, ...golden.regularIngressPrecisionProbes];
 
   it.each(probes)('$planet $event at $swissUtcIso meets the fixed-model and Swiss Ephemeris thresholds', (probe) => {
@@ -160,19 +196,23 @@ describe('G1-01 dual event precision thresholds', () => {
       actualUtc = stations[0]!.stationRetrogradeUtc;
     }
 
-    const fixedRootError = dateErrorMinutes(actualUtc, probe.astronomyEngineUtcIso);
-    expect(fixedRootError, `fixed-model root for ${durationMessage}`).toBeLessThan(ROOT_MINUTES);
-    const longitudeAtSwiss = getApparentGeocentricLongitudeDeg(planet, referenceMs);
-    expect(angleError(longitudeAtSwiss, probe.swissLongitudeDeg), `angular residual for ${durationMessage}`).toBeLessThan(ARC_MINUTE_DEG);
+    expectTiming(actualUtc, planet, probe.event === 'ingress' ? 'crossing' : 'station', probe);
+  });
 
-    const crossModelError = dateErrorMinutes(actualUtc, probe.swissUtcIso);
-    if (probe.event === 'station_retrograde') {
-      const isInner = planet === 'Mercury' || planet === 'Venus';
-      expect(crossModelError, durationMessage).toBeLessThanOrEqual(isInner ? 10 : 15);
-    } else if (Math.abs(probe.swissSpeedDegPerDay) < 0.25) {
-      expect(crossModelError, durationMessage).toBeLessThanOrEqual(60);
-    } else {
-      expect(crossModelError, durationMessage).toBeLessThan(GATE_MINUTES);
-    }
+  it('applies the crossing envelope to the slow Saturn conjunction of a natal ASC at 0°', () => {
+    // A synthetic ASC isolates the same independent longitude root as the real September 2025 ingress.
+    const reference = golden.referenceModelDifferences.find(({ swissUtcIso }) => swissUtcIso.startsWith('2025-09-01'))!;
+    const natal = computeBirthEphemeris(loop.input as BirthInput);
+    const { aspects } = computeTransits({ ...natal, horizon: { ...natal.horizon, ascendantLonDeg: 0, descendantLonDeg: 180 } }, {
+      startUtc: '2025-09-01T00:00:00.000Z',
+      endUtc: '2025-09-02T00:00:00.000Z',
+    });
+    const conjunctions = aspects.filter(({ transitPlanet, natalTarget, aspectDeg }) =>
+      transitPlanet === 'Saturn' && natalTarget === 'ASC' && aspectDeg === 0,
+    );
+    expect(conjunctions).toHaveLength(1);
+    expectTiming(conjunctions[0]!.exactUtcIso, 'Saturn', 'crossing', reference);
+    expect(conjunctions[0]).toMatchObject({ isTransitRetrograde: true, phaseAtRangeStart: 'applying' });
+    expect(conjunctions[0]!.orbDegAtExact).toBeLessThan(0.01);
   });
 });

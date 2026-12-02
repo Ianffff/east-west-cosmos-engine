@@ -268,6 +268,7 @@
           {
             "planet": "Mars",
             "utcIso": "2024-11-04T04:09:45.451Z",
+            "swissSpeedDegPerDay": 0.341556728,
             "boundaryLonDeg": 120,
             "fromSectorIndex": 3,
             "toSectorIndex": 4,
@@ -280,6 +281,7 @@
           {
             "planet": "Mars",
             "utcIso": "2025-01-06T10:44:06.603Z",
+            "swissSpeedDegPerDay": -0.372915534,
             "boundaryLonDeg": 120,
             "fromSectorIndex": 4,
             "toSectorIndex": 3,
@@ -292,6 +294,7 @@
           {
             "planet": "Mars",
             "utcIso": "2025-04-18T04:20:49.801Z",
+            "swissSpeedDegPerDay": 0.412194160,
             "boundaryLonDeg": 120,
             "fromSectorIndex": 3,
             "toSectorIndex": 4,
@@ -1396,6 +1399,7 @@
             "natalTarget": "Sun",
             "aspectDeg": 0,
             "exactUtcIso": "2025-03-30T02:03:18.695Z",
+            "swissSpeedDegPerDay": -0.727242715,
             "transitLonDeg": 0.007411484,
             "natalLonDeg": 0.007411566,
             "phaseAtRangeStart": "separating",
@@ -1416,6 +1420,7 @@
             "natalTarget": "Sun",
             "aspectDeg": 90,
             "exactUtcIso": "2025-06-08T23:03:27.810Z",
+            "swissSpeedDegPerDay": 2.028258705,
             "transitLonDeg": 90.007411496,
             "natalLonDeg": 0.007411566,
             "phaseAtRangeStart": "applying",
@@ -1436,6 +1441,7 @@
             "natalTarget": "ASC",
             "aspectDeg": 90,
             "exactUtcIso": "2025-12-25T04:25:55.352Z",
+            "swissSpeedDegPerDay": 1.480729120,
             "transitLonDeg": 258.400378972,
             "natalLonDeg": 348.400378955,
             "phaseAtRangeStart": "applying",
@@ -1456,6 +1462,7 @@
             "natalTarget": "Sun",
             "aspectDeg": 120,
             "exactUtcIso": "2025-06-26T19:17:12.972Z",
+            "swissSpeedDegPerDay": 1.310465043,
             "transitLonDeg": 120.007411665,
             "natalLonDeg": 0.007411566,
             "phaseAtRangeStart": "applying",
@@ -1476,6 +1483,7 @@
             "natalTarget": "Sun",
             "aspectDeg": 120,
             "exactUtcIso": "2025-11-19T03:12:17.653Z",
+            "swissSpeedDegPerDay": -1.332496147,
             "transitLonDeg": 240.007411539,
             "natalLonDeg": 0.007411566,
             "phaseAtRangeStart": "applying",
@@ -1496,6 +1504,7 @@
             "natalTarget": "Sun",
             "aspectDeg": 180,
             "exactUtcIso": "2025-09-18T10:11:50.530Z",
+            "swissSpeedDegPerDay": 1.787531718,
             "transitLonDeg": 180.00741143,
             "natalLonDeg": 0.007411566,
             "phaseAtRangeStart": "applying",
@@ -1536,6 +1545,7 @@
           {
             "planet": "Venus",
             "utcIso": "2025-02-04T07:56:57.658Z",
+            "swissSpeedDegPerDay": 0.739543452,
             "boundaryLonDeg": 0,
             "fromSectorIndex": 11,
             "toSectorIndex": 0,
@@ -1548,6 +1558,7 @@
           {
             "planet": "Mercury",
             "utcIso": "2025-03-03T09:03:39.929Z",
+            "swissSpeedDegPerDay": 1.477084565,
             "boundaryLonDeg": 0,
             "fromSectorIndex": 11,
             "toSectorIndex": 0,
@@ -1560,6 +1571,7 @@
           {
             "planet": "Venus",
             "utcIso": "2025-03-27T08:40:34.004Z",
+            "swissSpeedDegPerDay": -0.586932821,
             "boundaryLonDeg": 0,
             "fromSectorIndex": 0,
             "toSectorIndex": 11,
@@ -1572,6 +1584,7 @@
           {
             "planet": "Mercury",
             "utcIso": "2025-03-30T02:17:59.616Z",
+            "swissSpeedDegPerDay": -0.726576684,
             "boundaryLonDeg": 0,
             "fromSectorIndex": 0,
             "toSectorIndex": 11,
@@ -1584,6 +1597,7 @@
           {
             "planet": "Mercury",
             "utcIso": "2025-04-16T06:25:08.893Z",
+            "swissSpeedDegPerDay": 0.679073871,
             "boundaryLonDeg": 0,
             "fromSectorIndex": 11,
             "toSectorIndex": 0,
@@ -1596,6 +1610,7 @@
           {
             "planet": "Venus",
             "utcIso": "2025-04-30T17:15:57.421Z",
+            "swissSpeedDegPerDay": 0.554268524,
             "boundaryLonDeg": 0,
             "fromSectorIndex": 11,
             "toSectorIndex": 0,
@@ -1612,6 +1627,7 @@
             "natalTarget": "Sun",
             "aspectDeg": 0,
             "exactUtcIso": "2025-03-03T09:10:53.505Z",
+            "swissSpeedDegPerDay": 1.476685024,
             "transitLonDeg": 0.007411527,
             "natalLonDeg": 0.007411566,
             "phaseAtRangeStart": "applying",
@@ -1625,6 +1641,7 @@
             "natalTarget": "Sun",
             "aspectDeg": 0,
             "exactUtcIso": "2025-03-30T02:03:18.684Z",
+            "swissSpeedDegPerDay": -0.727242723,
             "transitLonDeg": 0.007411576,
             "natalLonDeg": 0.007411566,
             "phaseAtRangeStart": "applying",
@@ -1638,6 +1655,7 @@
             "natalTarget": "Sun",
             "aspectDeg": 0,
             "exactUtcIso": "2025-04-16T06:40:51.397Z",
+            "swissSpeedDegPerDay": 0.679758584,
             "transitLonDeg": 0.007411501,
             "natalLonDeg": 0.007411566,
             "phaseAtRangeStart": "applying",
@@ -1744,6 +1762,7 @@
           {
             "planet": "Mercury",
             "utcIso": "2004-04-01T02:27:25.769Z",
+            "swissSpeedDegPerDay": 0.673891280,
             "boundaryLonDeg": 30,
             "fromSectorIndex": 0,
             "toSectorIndex": 1,
@@ -1756,6 +1775,7 @@
           {
             "planet": "Mercury",
             "utcIso": "2004-04-13T01:22:56.611Z",
+            "swissSpeedDegPerDay": -0.569449268,
             "boundaryLonDeg": 30,
             "fromSectorIndex": 1,
             "toSectorIndex": 0,
@@ -1768,6 +1788,7 @@
           {
             "planet": "Mercury",
             "utcIso": "2004-05-16T06:54:22.043Z",
+            "swissSpeedDegPerDay": 1.039312626,
             "boundaryLonDeg": 30,
             "fromSectorIndex": 0,
             "toSectorIndex": 1,

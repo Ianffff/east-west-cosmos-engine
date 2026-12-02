@@ -30,9 +30,13 @@ describe('Historical civil time and apparent solar time', () => {
     expect(result.civilLocalIso.replace(/\.\d{3}(?=[+-])/, '')).toBe(expectedTime.civilLocalIso);
     expect(result.julianDate).toBeCloseTo(expectedTime.julianDate, 6);
     expect(result).toMatchObject({
+      civilWallClockIso: expectedTime.civilLocalIso.slice(0, 19),
       standardOffsetMinutes: expectedTime.standardOffsetMinutes,
       actualOffsetMinutes: expectedTime.actualOffsetMinutes,
       dstOffsetMinutes: expectedTime.dstOffsetMinutes,
+      standardOffsetSeconds: expectedTime.standardOffsetMinutes * 60,
+      actualOffsetSeconds: expectedTime.actualOffsetMinutes * 60,
+      dstOffsetSeconds: expectedTime.dstOffsetMinutes * 60,
       isDst: expectedTime.isDst,
     });
 
@@ -119,8 +123,9 @@ describe('G1-02 signed IANA SAVE and civil-time transitions', () => {
   ] as const)('%s on %s uses the signed IANA SAVE', (zone, date, utcIso, lat, lon, standard, actual, offset) => {
     const civil = `${date}T12:00:00`;
     expect(resolveBirthTime(atCivilTime(zone, civil, lat, lon))).toMatchObject({
-      ianaTimezone: zone, utcIso, civilLocalIso: `${civil}${offset}`,
+      ianaTimezone: zone, utcIso, civilLocalIso: `${civil}${offset}`, civilWallClockIso: civil,
       standardOffsetMinutes: standard, actualOffsetMinutes: actual, dstOffsetMinutes: actual - standard,
+      standardOffsetSeconds: standard * 60, actualOffsetSeconds: actual * 60, dstOffsetSeconds: (actual - standard) * 60,
       isDst: actual !== standard,
     });
   });
@@ -182,15 +187,17 @@ describe('G1-02 signed IANA SAVE and civil-time transitions', () => {
     },
   ])('$zone $wall retains historical offset seconds in civilLocalIso', (fixture) => {
     const result = resolveBirthTime(atCivilTime(fixture.zone, fixture.wall, fixture.lat, fixture.lon));
-    expect(result.utcIso).toBe(fixture.utcIso);
-    expect(result.actualOffsetMinutes).toBe(fixture.offsetSeconds / 60);
-    expect(result.standardOffsetMinutes).toBe(fixture.offsetSeconds / 60);
-    expect(result.dstOffsetMinutes).toBe(0);
+    expect(result).toMatchObject({
+      utcIso: fixture.utcIso, civilWallClockIso: fixture.wall,
+      actualOffsetMinutes: fixture.offsetSeconds / 60, standardOffsetMinutes: fixture.offsetSeconds / 60, dstOffsetMinutes: 0,
+      actualOffsetSeconds: fixture.offsetSeconds, standardOffsetSeconds: fixture.offsetSeconds, dstOffsetSeconds: 0,
+    });
     expect(result.civilLocalIso.startsWith(fixture.wall)).toBe(true);
-    const suffix = /^([+-])(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(result.civilLocalIso.slice(fixture.wall.length));
+    const suffix = /^([+-])(\d{2}):(\d{2}):(\d{2})$/.exec(result.civilLocalIso.slice(fixture.wall.length));
     expect(suffix, result.civilLocalIso).not.toBeNull();
-    const [, sign, hours, minutes, seconds = '0'] = suffix!;
+    const [, sign, hours, minutes, seconds] = suffix!;
     const offsetInText = (sign === '-' ? -1 : 1) * (Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds));
     expect(offsetInText, result.civilLocalIso).toBe(fixture.offsetSeconds);
+    expect(Date.parse(`${result.civilWallClockIso}Z`) - offsetInText * 1000).toBe(Date.parse(result.utcIso));
   });
 });
