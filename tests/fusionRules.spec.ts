@@ -190,14 +190,36 @@ describe('G1-03 active solar month and G1-04 southern meridian', () => {
     });
   });
 
-  it('does not report two active Jie months for the same Qingming birth instant', () => {
+  it.each([
+    {
+      jie: '立春', month: 2, day: 4, hour: 16, minute: 26, second: 57, utcIso: '2024-02-04T08:26:57.000Z',
+      boundary: 315, modelSide: 1, zodiacId: 'Aquarius', earthlyBranch: '丑', seasonalWuXing: 'earth', solarTermCn: '大寒',
+    },
+    {
+      jie: '清明', month: 4, day: 4, hour: 15, minute: 2, second: 16, utcIso: '2024-04-04T07:02:16.000Z',
+      boundary: 15, modelSide: 1, zodiacId: 'Aries', earthlyBranch: '卯', seasonalWuXing: 'wood', solarTermCn: '春分',
+    },
+    {
+      jie: '白露', month: 9, day: 7, hour: 11, minute: 11, second: 30, utcIso: '2024-09-07T03:11:30.000Z',
+      boundary: 165, modelSide: -1, zodiacId: 'Virgo', earthlyBranch: '酉', seasonalWuXing: 'metal', solarTermCn: '白露',
+    },
+  ])('$jie uses the BaZi month and documents the difference between the solar and calendar sources', (fixture) => {
     const physical = physicalForInput({
-      year: 2024, month: 4, day: 4, hour: 15, minute: 2, second: 16,
+      year: 2024, month: fixture.month, day: fixture.day, hour: fixture.hour, minute: fixture.minute, second: fixture.second,
       latitude: 31.2304, longitude: 121.4737, gender: 'female', ianaTimezoneOverride: 'Asia/Shanghai',
     });
     const { bazi, wheelAlignment: { sunAlignment } } = computeMetaphysicsFusionPayload(physical, referenceUtc);
-    expect(physical.time.utcIso).toBe('2024-04-04T07:02:16.000Z');
-    expect(sunAlignment.earthlyBranch, `wheel and BaZi at ${physical.time.utcIso}`).toBe(bazi.pillars.month.branch);
+    expect(physical.time.utcIso).toBe(fixture.utcIso);
+    const longitudeDelta = physical.geocentric.Sun.apparentEclipticLongitudeDeg - fixture.boundary;
+    expect(Math.abs(longitudeDelta)).toBeLessThan(0.02);
+    expect(Math.sign(longitudeDelta)).toBe(fixture.modelSide);
+    expect(bazi.pillars.month.branch).toBe(fixture.earthlyBranch);
+    expect(sunAlignment).toMatchObject({
+      zodiacId: fixture.zodiacId, earthlyBranch: fixture.earthlyBranch,
+      seasonalWuXing: fixture.seasonalWuXing, solarTermCn: fixture.solarTermCn,
+    });
+    expect(sunAlignment.dimensionComplementNote).toContain(`「${fixture.jie}」精确交节`);
+    expect(sunAlignment.dimensionComplementNote).toContain('八字月令');
   });
 
   // Sea-level Swiss Ephemeris DE441: topocentric apparent Sun and geometric horizon.
@@ -230,6 +252,9 @@ describe('G1-03 active solar month and G1-04 southern meridian', () => {
     const { bazi: { hemisphereWarning }, wheelAlignment: { compassOrientation } } =
       computeMetaphysicsFusionPayload(physical, referenceUtc);
     expect(hemisphereWarning).toMatchObject({ active: true, hemisphere: 'southern' });
+    expect(hemisphereWarning!.message).toContain('计算太阳地平方位角');
+    expect(hemisphereWarning!.message).not.toMatch(/实测|360\.00°/);
+    if (fixture.azimuth > 359.995) expect(hemisphereWarning!.message).toContain('太阳地平方位角为 0.00°');
     expect(compassOrientation.isSouthernFlip).toBe(true);
     expect(compassOrientation.topLabel).toMatch(/正北.*符号/);
     expect(compassOrientation.bottomLabel).toMatch(/正南.*符号/);
