@@ -11,9 +11,11 @@
 
 import { DateTime } from 'luxon';
 import knowledgeDict from '../data/knowledgeDict.json';
+import { computePersonalCosmology } from '../engine/advisorMatrix';
 import { computeBaZiAndQuantification } from '../engine/bazi';
 import { computeBirthEphemeris } from '../engine/ephemeris';
 import { computeMetaphysicsFusionPayload } from '../engine/fusionRules';
+import { buildCosmosSnapshot } from '../engine/snapshot';
 import { computePhysicalAstroPayload } from '../engine/transits';
 import {
   SCHEMA_VERSION,
@@ -546,24 +548,29 @@ export function computeCosmosClientBundle(
     };
   }
 
-  // Layer 1: Certified physical ephemeris, historical DST, true solar time, and transits
-  const layer1 = computePhysicalAstroPayload(input, transitRange);
-
-  // Layer 2: Certified BaZi, 4-layer WuXing quantification, resonance, balanceNeed & wheel alignment
-  const layer2 = computeMetaphysicsFusionPayload(layer1, validRefIso);
-
-  // [AGENT-5-HOOK] 合并 Agent 5 后，在此处接入 computePersonalCosmology(layer1, layer2, validRefIso)：
-  const layer3: PersonalCosmologyPayload | undefined = options.layer3Provider
-    ? options.layer3Provider(layer1, layer2, validRefIso)
-    : undefined;
-
-  const snapshot: CosmosSnapshot = {
-    schemaVersion: SCHEMA_VERSION,
-    generatedAtUtc: new Date().toISOString(),
-    layer1,
-    layer2,
-    ...(layer3 ? { layer3 } : {}),
-  };
+  // Layer 1 + Layer 2 + Layer 3 unified assembly via certified snapshot pipeline
+  let snapshot: CosmosSnapshot;
+  if (options.layer3Provider) {
+    const layer1 = computePhysicalAstroPayload(input, transitRange);
+    const layer2 = computeMetaphysicsFusionPayload(layer1, validRefIso);
+    const layer3: PersonalCosmologyPayload = options.layer3Provider(layer1, layer2, validRefIso);
+    snapshot = {
+      schemaVersion: SCHEMA_VERSION,
+      generatedAtUtc: new Date().toISOString(),
+      layer1,
+      layer2,
+      layer3,
+    };
+  } else {
+    snapshot = buildCosmosSnapshot(input, transitRange, validRefIso);
+    if (!snapshot.layer3) {
+      snapshot = {
+        ...snapshot,
+        layer3: computePersonalCosmology(snapshot.layer1, snapshot.layer2, validRefIso),
+      };
+    }
+  }
+  const { layer1 } = snapshot;
 
   // Compute current temporal WuXing field strictly via certified Layer 1 + Layer 2 engines
   let currentFieldPercentages: Record<WuXing, number> | null = null;
