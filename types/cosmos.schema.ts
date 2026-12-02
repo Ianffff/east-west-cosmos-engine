@@ -58,6 +58,11 @@ export interface BirthInput {
    * When omitted, Agent 2 resolves IANA timezone from (latitude, longitude) via geo-tz.
    */
   ianaTimezoneOverride?: string;
+  /**
+   * Disambiguation preference for repeated civil local wall times during DST fall-back folds
+   * (e.g. 1991-09-15 01:30 Asia/Shanghai). Defaults to 'earlier'.
+   */
+  ambiguousTimePreference?: 'earlier' | 'later';
 }
 
 export interface TransitQueryRange {
@@ -130,17 +135,17 @@ export interface TimeResolution {
 
 export interface HeliocentricPosition {
   body: SolarSystemBodyId;
-  /** Heliocentric ecliptic longitude in [0, 360) degrees */
+  /** Heliocentric True Ecliptic of Date longitude in [0, 360) degrees (Sun origin = 0) */
   longitudeDeg: number;
-  /** Heliocentric ecliptic latitude in [-90, 90] degrees */
+  /** Heliocentric True Ecliptic of Date latitude in [-90, 90] degrees */
   latitudeDeg: number;
   /** Heliocentric distance in Astronomical Units (AU) */
   distanceAu: number;
-  /** Heliocentric ecliptic Cartesian X (AU) */
+  /** Heliocentric True Ecliptic of Date Cartesian X (AU; Sun = 0) */
   xAu: number;
-  /** Heliocentric ecliptic Cartesian Y (AU) */
+  /** Heliocentric True Ecliptic of Date Cartesian Y (AU; Sun = 0) */
   yAu: number;
-  /** Heliocentric ecliptic Cartesian Z (AU) */
+  /** Heliocentric True Ecliptic of Date Cartesian Z (AU; Sun = 0) */
   zAu: number;
 }
 
@@ -165,11 +170,11 @@ export interface GeocentricBodyState {
   isRetrograde: boolean;
   /** True when |speed| is near zero station threshold */
   isStationary: boolean;
-  /** Local horizontal altitude in [-90, 90] degrees (topocentric at birthplace) */
+  /** Local sea-level geometric (no atmospheric refraction) altitude in [-90, 90] degrees */
   altitudeDeg: number;
   /** Local horizontal azimuth in [0, 360) degrees (0=N, 90=E, 180=S, 270=W) for Local Space */
   azimuthDeg: number;
-  /** True when altitudeDeg >= 0 */
+  /** True when geometric center altitudeDeg >= 0 (not refracted apparent rise/set) */
   isAboveHorizon: boolean;
 }
 
@@ -519,9 +524,12 @@ export interface EastWestWheelAlignment {
     zodiacCn: string;
     westernElement: WesternElement;
     westernModality: WesternModality;
+    /** Active 24-solar-term name for the exact solar ecliptic longitude */
     solarTermCn: string;
+    /** Active Jie-based Earthly Branch month (switched at 15° Jie boundaries, NOT 30° zodiac signs) */
     earthlyBranch: string;
     laterHeavenBagua: string;
+    /** Active Jie-based seasonal WuXing matching earthlyBranch (e.g. Chen month at 22.4° = earth) */
     seasonalWuXing: WuXing;
     /** Explicit explanation of seasonal climate (WuXing) vs psychological modality (Western 4 elements) */
     dimensionComplementNote: string;
