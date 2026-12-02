@@ -1,0 +1,336 @@
+/* ==========================================================================
+   Act 3 — Dual-Track Synchronized Timeline (Eastern + Western + Macro Era)
+   Calm bronze/amber station volatility bands — ZERO panic red alarms.
+   ========================================================================== */
+
+.timeline-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.timeline-controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.timeline-date-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* Shared 365-Day Synchronized Swimlane Chart */
+.swimlane-box {
+  background: var(--bg-panel-recessed);
+  border: 1px solid var(--border-bronze);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.swimlane-axis-months {
+  position: relative;
+  height: 20px;
+  border-bottom: 1px solid var(--border-ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.swimlane-month-tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.swimlane-row {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.swimlane-label {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.swimlane-label small {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.swimlane-track {
+  position: relative;
+  height: 24px;
+  background: rgba(236, 229, 213, 0.025);
+  border: 1px solid var(--border-ink);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.swimlane-eastern-band {
+  position: absolute;
+  inset: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgba(201, 166, 107, 0.16), rgba(94, 158, 142, 0.16));
+  border: 1px solid rgba(201, 166, 107, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  font-size: 11px;
+  color: var(--text-primary);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.swimlane-rx-bar {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  border-radius: 3px;
+  background: rgba(114, 161, 201, 0.28);
+  border: 1px solid rgba(114, 161, 201, 0.55);
+}
+
+/* Calm amber/bronze ±3 day Station high-volatility band (NEVER scary red) */
+.swimlane-station-band {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(212, 154, 74, 0.45),
+    rgba(212, 154, 74, 0.45) 3px,
+    rgba(212, 154, 74, 0.16) 3px,
+    rgba(212, 154, 74, 0.16) 6px
+  );
+  border: 1px solid rgba(212, 154, 74, 0.7);
+}
+
+.swimlane-marker-dot {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  border: 1px solid #0b0d10;
+}
+
+.swimlane-marker-diamond {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1px solid #0b0d10;
+}
+
+/* Two Parallel Track Detail Columns */
+.dual-tracks-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.25fr);
+  gap: 18px;
+  align-items: start;
+}
+
+/* Eastern Track: DaYun, Liunian, Liuyue */
+.dayun-hero-box {
+  padding: 13px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-bronze);
+  background: linear-gradient(135deg, rgba(201, 166, 107, 0.09) 0%, #0d1015 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dayun-progress-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(236, 229, 213, 0.08);
+  overflow: hidden;
+}
+
+.dayun-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b8945c, #dec084);
+}
+
+.dayun-cycles-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.dayun-cycle-card {
+  padding: 7px 8px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-ink);
+  background: var(--bg-panel-recessed);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.dayun-cycle-card.active {
+  border-color: var(--border-bronze-strong);
+  background: var(--accent-bronze-soft);
+}
+
+.dayun-cycle-gz {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.dayun-cycle-age {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.liunian-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.liunian-card {
+  padding: 10px 12px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-ink);
+  background: var(--bg-panel-recessed);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Western Track Event Lists */
+.western-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.event-scroll-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 410px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.event-card {
+  padding: 10px 12px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-ink);
+  background: var(--bg-panel-recessed);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.event-card.station-highlight {
+  border-color: rgba(212, 154, 74, 0.36);
+  background: linear-gradient(90deg, rgba(212, 154, 74, 0.07) 0%, #0d1015 100%);
+}
+
+.event-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.event-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.station-band-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  background: rgba(212, 154, 74, 0.12);
+  border: 1px solid rgba(212, 154, 74, 0.38);
+  color: #e0ae66;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+/* Macro Era Context Strip */
+.macro-era-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.macro-era-card {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-ink);
+  background: var(--bg-panel-recessed);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.macro-era-card.bronze {
+  border-color: var(--border-bronze);
+}
+
+@media (max-width: 1080px) {
+  .dual-tracks-grid,
+  .macro-era-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .swimlane-row {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .dayun-cycles-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .liunian-grid {
+    grid-template-columns: 1fr;
+  }
+}

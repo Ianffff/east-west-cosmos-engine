@@ -1,0 +1,413 @@
+/* ==========================================================================
+   Act 2 — Resonance Radar, BaZi Four Pillars & Strictly Separated Dual Panels
+   ========================================================================== */
+
+.act2-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Four Pillars BaZi Tablets */
+.pillars-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pillar-card {
+  background: var(--bg-panel-recessed);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pillar-card.day-master {
+  border-color: var(--border-bronze-strong);
+  background: linear-gradient(180deg, rgba(201, 166, 107, 0.09) 0%, #0d1015 100%);
+}
+
+.pillar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.pillar-ganzhi-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 8px 0;
+  border-top: 1px solid var(--border-ink);
+  border-bottom: 1px solid var(--border-ink);
+}
+
+.pillar-glyph-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.pillar-char {
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.pillar-meta {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.hidden-stems-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.hidden-stems-label {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.hidden-stem-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.hidden-stem-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  background: rgba(236, 229, 213, 0.04);
+  border: 1px solid var(--border-ink);
+  color: var(--text-secondary);
+}
+
+.bazi-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-ink);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* Whole Sign & QiZheng Drawer Grid */
+.qizheng-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.qizheng-chip {
+  padding: 8px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-ink);
+  background: var(--bg-panel-recessed);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+}
+
+.houses-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.house-chip {
+  padding: 8px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-ink);
+  background: var(--bg-panel-recessed);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+}
+
+/* Pentagram Radar + 4-Layer Breakdown Split */
+.radar-split-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 1.02fr) minmax(0, 1.15fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.radar-stage-box {
+  background: radial-gradient(circle at 50% 50%, #151a22 0%, #0d1015 74%);
+  border: 1px solid var(--border-bronze);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.pentagram-svg {
+  width: 100%;
+  max-width: 440px;
+  aspect-ratio: 1 / 1;
+  display: block;
+}
+
+.radar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 16px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.radar-legend-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch-line {
+  width: 16px;
+  height: 2px;
+  display: inline-block;
+}
+
+.breakdown-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.breakdown-table th {
+  text-align: left;
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--border-bronze);
+  color: var(--text-secondary);
+  font-weight: 500;
+  font-size: 11px;
+}
+
+.breakdown-table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border-ink);
+  color: var(--text-primary);
+}
+
+.modifiers-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+/* Strictly Separated Dual Dimension Panels (Redline 4) */
+.dual-dimension-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+
+.dimension-subtitle {
+  margin: 0 0 14px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* Dimension 1: Five-Planet Resonance Bars */
+.resonance-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.resonance-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.resonance-item-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.resonance-bar-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--bg-panel-recessed);
+  border: 1px solid var(--border-ink);
+  overflow: visible;
+}
+
+.resonance-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.resonance-baseline-marker {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 1px;
+  border-left: 1.5px dashed rgba(236, 229, 213, 0.55);
+  pointer-events: none;
+}
+
+.resonance-item-sub {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Dimension 2: Climate & Balance Need Panel */
+.climate-summary-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.climate-metric-box {
+  padding: 9px 11px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-ink);
+  background: var(--bg-panel-recessed);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.climate-metric-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.climate-metric-val {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.balance-diverging-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.balance-row {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.diverging-track {
+  position: relative;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--bg-panel-recessed);
+  border: 1px solid var(--border-ink);
+}
+
+.diverging-zero-line {
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  background: rgba(236, 229, 213, 0.35);
+}
+
+.diverging-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+}
+
+.balance-groups-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-ink);
+}
+
+.anti-naive-callout {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-bronze-strong);
+  background: linear-gradient(135deg, rgba(94, 158, 142, 0.11) 0%, rgba(201, 166, 107, 0.1) 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.anti-naive-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent-bronze);
+}
+
+.anti-naive-text {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-primary);
+  line-height: 1.55;
+}
+
+@media (max-width: 1080px) {
+  .radar-split-grid,
+  .dual-dimension-grid {
+    grid-template-columns: 1fr;
+  }
+  .houses-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .pillars-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .climate-summary-row {
+    grid-template-columns: 1fr;
+  }
+}
