@@ -46,14 +46,33 @@ interface ZodiacSectorDictEntry {
   startLonDeg: number;
   endLonDeg: number;
   westernElement: WesternElement;
+  westernElementCn: string;
   westernModality: WesternModality;
+  westernModalityCn: string;
+  principalSolarTermCn: string;
   earthlyBranch: string;
   laterHeavenBagua: string;
   seasonalWuXing: WuXing;
   dimensionComplementNote: string;
 }
 
+interface SolarTerm24Entry {
+  index: number;
+  longitudeDeg: number;
+  nameCn: string;
+  nameEn: string;
+  kind: 'qi' | 'jie';
+  zodiacId: ZodiacSignId;
+  earthlyBranch: string;
+  seasonalWuXing: WuXing;
+  seasonalWuXingCn: string;
+  laterHeavenBagua: string;
+  seasonQuarter: string;
+}
+
+const TROPIC_LATITUDE_DEG = 23.4367;
 const ZODIAC_SECTORS = knowledgeDict.zodiacSectors as readonly ZodiacSectorDictEntry[];
+const SOLAR_TERMS_24 = knowledgeDict.solarTerms24 as readonly SolarTerm24Entry[];
 
 function normalizeLonDeg(deg: number): number {
   if (!Number.isFinite(deg)) {
@@ -148,12 +167,23 @@ export function computeEastWestWheelAlignment(
   physical: PhysicalAstroPayload,
   bazi: BaZiChart
 ): EastWestWheelAlignment {
-  // 1. Sun Alignment on the 0°-90°-180°-270° Tropical/Solar-Term/Bagua Co-Origin Wheel
+  // 1. Sun Alignment: separates 30° tropical zodiac sector anchor from 15° Jie-switched active month (G1-03)
   const sunLon = normalizeLonDeg(physical.geocentric.Sun.apparentEclipticLongitudeDeg);
   const sunSectorIndex = getSectorIndex(sunLon);
   const sunSector = getSectorByIndex(sunSectorIndex);
   const solarTermIndex = Math.floor(sunLon / 15) % 24;
-  const solarTermEntry = knowledgeDict.solarTerms24[solarTermIndex];
+  const solarTermEntry = SOLAR_TERMS_24[solarTermIndex];
+  if (!solarTermEntry) {
+    throw new Error(`Missing solarTerms24 entry for index ${solarTermIndex}`);
+  }
+
+  const activeBranch = solarTermEntry.earthlyBranch;
+  const activeSeasonalWuXing = solarTermEntry.seasonalWuXing;
+  const activeBagua = solarTermEntry.laterHeavenBagua;
+  const isCrossedJieWithinSign = solarTermEntry.kind === 'jie';
+  const dimensionComplementNote = isCrossedJieWithinSign
+    ? `太阳黄经 ${sunLon.toFixed(2)}° 仍属${sunSector.zodiacCn}（西方${sunSector.westernElementCn}${sunSector.westernModalityCn}星座，0° 中气锚点为${sunSector.principalSolarTermCn}/${sunSector.earthlyBranch}正），但已越过 ${solarTermEntry.longitudeDeg}°「${solarTermEntry.nameCn}」交节边界，东方活跃月令已切换为${activeBranch}月（${solarTermEntry.seasonalWuXingCn}，后天八卦${activeBagua}）。西方星座按中气起算、东方月令按十二节切换，起算边界相错 15° 且心理象性与气候五行维度互补、绝不画等号。`
+    : `太阳黄经 ${sunLon.toFixed(2)}° 位于${sunSector.zodiacCn}前半段（西方${sunSector.westernElementCn}${sunSector.westernModalityCn}星座，0° 中气锚点为${sunSector.principalSolarTermCn}/${sunSector.earthlyBranch}正），当前处于「${solarTermEntry.nameCn}」节气段，东方活跃交节月令为${activeBranch}月（${solarTermEntry.seasonalWuXingCn}，后天八卦${activeBagua}）。${sunSector.dimensionComplementNote}`;
 
   const sunAlignment: EastWestWheelAlignment['sunAlignment'] = {
     sectorIndex: sunSector.sectorIndex,
@@ -161,25 +191,28 @@ export function computeEastWestWheelAlignment(
     zodiacCn: sunSector.zodiacCn,
     westernElement: sunSector.westernElement,
     westernModality: sunSector.westernModality,
-    solarTermCn: solarTermEntry ? solarTermEntry.nameCn : sunSector.earthlyBranch,
-    earthlyBranch: sunSector.earthlyBranch,
-    laterHeavenBagua: sunSector.laterHeavenBagua,
-    seasonalWuXing: sunSector.seasonalWuXing,
-    dimensionComplementNote: sunSector.dimensionComplementNote,
+    solarTermCn: solarTermEntry.nameCn,
+    earthlyBranch: activeBranch,
+    laterHeavenBagua: activeBagua,
+    seasonalWuXing: activeSeasonalWuXing,
+    dimensionComplementNote,
   };
 
-  // 2. Hemisphere-Aware Compass Cardinal Orientation
+  // 2. Hemisphere-Aware Compass Cardinal Orientation (symbolic flip convention; tropical-safe per G1-04)
   const isSouthernFlip = physical.horizon.hemisphere === 'southern';
+  const isSouthernTropic = isSouthernFlip && physical.input.latitude >= -TROPIC_LATITUDE_DEG;
   const compassOrientation: EastWestWheelAlignment['compassOrientation'] = isSouthernFlip
     ? {
-        topLabel: '正北 · 坎卦 · 天顶 / 正午日高点 (MC · 南半球镜像)',
-        bottomLabel: '正南 · 离卦 · 天底 (IC · 南半球镜像)',
+        topLabel: isSouthernTropic
+          ? '正北 · 坎卦 · 天顶 (MC · 南半球符号翻转布局；热带正午太阳方位随赤纬在南北间切换)'
+          : '正北 · 坎卦 · 天顶 (MC · 南半球符号翻转布局)',
+        bottomLabel: '正南 · 离卦 · 天底 (IC · 南半球符号翻转布局)',
         leftLabel: '正东 · 震卦 · 上升 (ASC)',
         rightLabel: '正西 · 兑卦 · 下降 (DSC)',
         isSouthernFlip: true,
       }
     : {
-        topLabel: '正南 · 离卦 · 天顶 (MC)',
+        topLabel: '正南 · 离卦 · 天顶 (MC · 北半球符号布局)',
         bottomLabel: '正北 · 坎卦 · 天底 (IC)',
         leftLabel: '正东 · 震卦 · 上升 (ASC)',
         rightLabel: '正西 · 兑卦 · 下降 (DSC)',
