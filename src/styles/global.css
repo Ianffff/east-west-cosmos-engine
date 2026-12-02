@@ -1,0 +1,461 @@
+/* ==========================================================================
+   East-West Cosmos Engine — Global Observatory Layout & Shared Primitives
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: dark;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg-cosmos);
+  background-image:
+    var(--bg-cosmos-radial),
+    radial-gradient(rgba(201, 166, 107, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 36px 36px;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.serif {
+  font-family: var(--font-serif);
+}
+
+/* App Shell */
+.cosmos-app {
+  max-width: 1420px;
+  margin: 0 auto;
+  padding: 20px 24px 64px;
+}
+
+/* Top Observatory Header */
+.cosmos-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0 22px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border-bronze);
+  position: relative;
+}
+
+.cosmos-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 1px;
+  background: var(--border-ink);
+}
+
+.cosmos-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cosmos-kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent-bronze);
+}
+
+.cosmos-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.cosmos-subtitle {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* Act Navigation Bar */
+.act-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.act-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 12.5px;
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+.act-nav-link:hover {
+  border-color: var(--border-bronze-strong);
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.act-nav-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent-bronze);
+}
+
+/* Layer Architecture Legend Strip */
+.layer-legend-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.layer-legend-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-ink);
+  border-radius: var(--radius-sm);
+}
+
+.layer-legend-card.l1 {
+  border-left: 3px solid var(--layer1-color);
+}
+
+.layer-legend-card.l2 {
+  border-left: 3px solid var(--layer2-color);
+}
+
+.layer-legend-card.l3 {
+  border-left: 3px solid var(--layer3-color);
+}
+
+.layer-legend-text {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.layer-legend-text strong {
+  display: block;
+  color: var(--text-primary);
+  font-weight: 500;
+  margin-bottom: 2px;
+}
+
+/* Act Section Containers */
+.cosmos-act {
+  margin-bottom: 34px;
+  scroll-margin-top: 20px;
+}
+
+.act-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.act-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.act-index {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--accent-bronze);
+  padding: 2px 8px;
+  border: 1px solid var(--border-bronze);
+  border-radius: var(--radius-xs);
+  background: var(--accent-bronze-soft);
+}
+
+.act-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-primary);
+}
+
+.act-desc {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.act-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Observatory Panel Primitive */
+.obs-panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-panel);
+  position: relative;
+}
+
+.obs-panel-bronze {
+  border-color: var(--border-bronze);
+}
+
+.obs-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--border-ink);
+  background: var(--bg-paper-tint);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+.obs-panel-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.obs-panel-body {
+  padding: 16px 18px;
+}
+
+/* Strict 3-Layer Isolation Badges */
+.layer-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.layer-badge-1 {
+  color: var(--layer1-color);
+  background: var(--layer1-bg);
+  border: 1px solid var(--layer1-border);
+}
+
+.layer-badge-2 {
+  color: var(--layer2-color);
+  background: var(--layer2-bg);
+  border: 1px solid var(--layer2-border);
+}
+
+.layer-badge-3 {
+  color: var(--layer3-color);
+  background: var(--layer3-bg);
+  border: 1px solid var(--layer3-border);
+}
+
+.pill-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
+  font-size: 11px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel-elevated);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.pill-amber {
+  color: var(--accent-amber);
+  background: var(--accent-amber-soft);
+  border-color: rgba(212, 154, 74, 0.45);
+}
+
+.pill-bronze {
+  color: var(--accent-bronze);
+  background: var(--accent-bronze-soft);
+  border-color: var(--border-bronze);
+}
+
+.pill-celadon {
+  color: var(--accent-celadon);
+  background: var(--accent-celadon-soft);
+  border-color: rgba(94, 158, 142, 0.45);
+}
+
+.pill-cobalt {
+  color: var(--layer1-color);
+  background: var(--layer1-bg);
+  border-color: var(--layer1-border);
+}
+
+/* Segmented Controls & Buttons */
+.seg-group {
+  display: inline-flex;
+  background: var(--bg-panel-recessed);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  gap: 2px;
+}
+
+.seg-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 5px 11px;
+  border-radius: var(--radius-xs);
+  font-size: 12px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+
+.seg-btn:hover {
+  color: var(--text-primary);
+}
+
+.seg-btn.active {
+  background: var(--accent-bronze-soft);
+  border-color: var(--border-bronze);
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.obs-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-bronze);
+  background: var(--accent-bronze-soft);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.obs-btn:hover {
+  background: rgba(201, 166, 107, 0.24);
+  border-color: var(--border-bronze-strong);
+}
+
+.obs-btn-ghost {
+  border-color: var(--border-subtle);
+  background: var(--bg-panel-elevated);
+  color: var(--text-secondary);
+}
+
+.obs-btn-ghost:hover {
+  border-color: var(--border-bronze);
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+/* Notice / Advisory Banners (Calm Observatory Style — Never Panic Red) */
+.obs-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-bronze);
+  background: rgba(201, 166, 107, 0.08);
+  font-size: 12.5px;
+  color: var(--text-primary);
+  line-height: 1.55;
+}
+
+.obs-notice-amber {
+  border-color: rgba(212, 154, 74, 0.45);
+  background: rgba(212, 154, 74, 0.09);
+}
+
+.obs-notice-cobalt {
+  border-color: var(--layer1-border);
+  background: var(--layer1-bg);
+}
+
+.obs-notice-celadon {
+  border-color: var(--layer3-border);
+  background: var(--layer3-bg);
+}
+
+/* Footer */
+.cosmos-footer {
+  margin-top: 40px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-ink);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 960px) {
+  .cosmos-app {
+    padding: 14px 14px 48px;
+  }
+
+  .layer-legend-strip {
+    grid-template-columns: 1fr;
+  }
+}

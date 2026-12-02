@@ -1,0 +1,170 @@
+/* ==========================================================================
+   Act 3 — Layer 3 Personal Cosmology Advice Panel
+   Restrained, reflective, mandatory source tags: [物理观测] / [符号隐喻] / [行动参考]
+   ========================================================================== */
+
+.cosmology-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.statement-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.statement-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-ink);
+  background: var(--bg-panel-recessed);
+  font-size: 13px;
+  color: var(--text-primary);
+  line-height: 1.6;
+}
+
+.source-tag-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  margin-top: 2px;
+}
+
+.source-tag-physical {
+  color: var(--layer1-color);
+  background: var(--layer1-bg);
+  border: 1px solid var(--layer1-border);
+}
+
+.source-tag-symbolic {
+  color: var(--layer2-color);
+  background: var(--layer2-bg);
+  border: 1px solid var(--layer2-border);
+}
+
+.source-tag-action {
+  color: var(--layer3-color);
+  background: var(--layer3-bg);
+  border: 1px solid var(--layer3-border);
+}
+
+/* Advice Window Cards Grid */
+.windows-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.window-card {
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--layer3-border);
+  background: linear-gradient(180deg, rgba(94, 158, 142, 0.06) 0%, #0d1015 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.window-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.window-card-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.window-meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+/* Cultural Footnotes */
+.footnotes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.footnote-card {
+  padding: 11px 13px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-ink);
+  background: var(--bg-panel-recessed);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Standby Placeholder when Agent 5 Layer 3 is not yet attached */
+.layer3-standby-box {
+  padding: 18px 20px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--layer3-border);
+  background: linear-gradient(135deg, rgba(94, 158, 142, 0.06) 0%, rgba(17, 20, 25, 0.9) 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.layer3-standby-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.layer3-standby-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 15.5px;
+  color: var(--text-primary);
+}
+
+.layer3-contract-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.layer3-contract-item {
+  padding: 10px 12px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-ink);
+  background: rgba(11, 13, 16, 0.65);
+  font-size: 12px;
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+@media (max-width: 960px) {
+  .windows-grid,
+  .layer3-contract-grid {
+    grid-template-columns: 1fr;
+  }
+}

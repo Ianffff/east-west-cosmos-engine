@@ -1,0 +1,81 @@
+/* ==========================================================================
+   East-West Cosmos Engine — Observatory & Bronze Armillary Design Tokens
+   Style: Modern Minimalist Observatory Instrument + Classical Xuan/Bronze
+   Zero cheap neon purple, zero cyber fortune-telling, zero panic red alarms.
+   ========================================================================== */
+
+:root {
+  /* Deep Inkstone & Obsidian Surfaces */
+  --bg-cosmos: #0b0d10;
+  --bg-cosmos-radial: radial-gradient(circle at 50% 0%, #151920 0%, #0b0d10 62%);
+  --bg-panel: #111419;
+  --bg-panel-elevated: #161b22;
+  --bg-panel-recessed: #0d1015;
+  --bg-paper-tint: rgba(236, 229, 213, 0.035);
+  --bg-hover: rgba(201, 166, 107, 0.08);
+
+  /* Hairlines & Aged Bronze Etchings */
+  --border-ink: rgba(236, 229, 213, 0.09);
+  --border-subtle: rgba(236, 229, 213, 0.14);
+  --border-bronze: rgba(201, 166, 107, 0.28);
+  --border-bronze-strong: rgba(201, 166, 107, 0.56);
+
+  /* Xuan Paper Ivory & Mineral Pigments */
+  --text-primary: #ece5d5;
+  --text-secondary: #aba495;
+  --text-muted: #767166;
+  --text-inverse: #0b0d10;
+
+  /* Core Observatory Accents */
+  --accent-bronze: #c9a66b;
+  --accent-bronze-soft: rgba(201, 166, 107, 0.16);
+  --accent-amber: #d49a4a;
+  --accent-amber-soft: rgba(212, 154, 74, 0.16);
+  --accent-celadon: #5e9e8e;
+  --accent-celadon-soft: rgba(94, 158, 142, 0.15);
+  --accent-cobalt: #628cb0;
+  --accent-cobalt-soft: rgba(98, 140, 176, 0.16);
+  --accent-cinnabar: #bd7056;
+  --accent-cinnabar-soft: rgba(189, 112, 86, 0.16);
+  --accent-ochre: #b8945c;
+  --accent-silver: #c2c8d0;
+
+  /* Strict 3-Layer Isolation Palette */
+  --layer1-color: #72a1c9;
+  --layer1-bg: rgba(98, 140, 176, 0.13);
+  --layer1-border: rgba(114, 161, 201, 0.42);
+
+  --layer2-color: #d2b076;
+  --layer2-bg: rgba(201, 166, 107, 0.13);
+  --layer2-border: rgba(210, 176, 118, 0.42);
+
+  --layer3-color: #74b5a4;
+  --layer3-bg: rgba(94, 158, 142, 0.13);
+  --layer3-border: rgba(116, 181, 164, 0.42);
+
+  /* WuXing Mineral Pigments (Restrained Song/Mineral Palette) */
+  --wx-wood: #68a484;
+  --wx-fire: #c57458;
+  --wx-earth: #c5a163;
+  --wx-metal: #c4cbd4;
+  --wx-water: #638fb8;
+
+  /* Western 4-Element Subtle Accents (Clearly Distinct Label System) */
+  --we-fire: #cf8566;
+  --we-earth: #a89974;
+  --we-air: #9ab2c4;
+  --we-water: #6a99ad;
+
+  /* Typography */
+  --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', 'Source Han Serif SC', Georgia, serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Spacing & Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-panel: 0 12px 36px rgba(0, 0, 0, 0.42);
+  --shadow-subtle: 0 2px 10px rgba(0, 0, 0, 0.28);
+}

@@ -1,0 +1,656 @@
+/**
+ * East-West Cosmos Engine — Frontend Engine Client & Read-Only Dictionary Adapter
+ *
+ * STRICT GUARDRAIL:
+ * - Zero astronomical formulas or BaZi calculation logic in this file.
+ * - Strictly delegates all Layer 1 & Layer 2 calculations to Gate-1-certified engine modules:
+ *   `computePhysicalAstroPayload`, `computeBirthEphemeris`, `computeMetaphysicsFusionPayload`,
+ *   and `computeBaZiAndQuantification`.
+ * - Consumes `src/data/knowledgeDict.json` strictly read-only.
+ */
+
+import { DateTime } from 'luxon';
+import knowledgeDict from '../data/knowledgeDict.json';
+import { computeBaZiAndQuantification } from '../engine/bazi';
+import { computeBirthEphemeris } from '../engine/ephemeris';
+import { computeMetaphysicsFusionPayload } from '../engine/fusionRules';
+import { computePhysicalAstroPayload } from '../engine/transits';
+import {
+  SCHEMA_VERSION,
+  type BirthEphemerisSnapshot,
+  type BirthInput,
+  type ClassicalSevenBodyId,
+  type CosmosSnapshot,
+  type DignityStatus,
+  type FivePlanetId,
+  type GeocentricBodyId,
+  type PersonalCosmologyPayload,
+  type PhysicalAstroPayload,
+  type SolarSystemBodyId,
+  type TransitQueryRange,
+  type WesternElement,
+  type WuXing,
+  type ZodiacSignId,
+} from '../../types/cosmos.schema';
+
+// ============================================================================
+// Curated Boundary & Typical Birth Presets (Aligned with Gate 1 Golden Cases)
+// ============================================================================
+
+export interface BirthPreset {
+  id: string;
+  label: string;
+  badge: string;
+  description: string;
+  input: BirthInput;
+}
+
+export const BIRTH_PRESETS: readonly BirthPreset[] = [
+  {
+    id: 'beijing-1988-dst',
+    label: '北京 · 1988夏令时',
+    badge: 'DST -60m',
+    description: '1988 年中国夏令时（UTC+9）自动扣除 60 分钟，同时覆盖季夏未月四季土月余气平滑。',
+    input: {
+      year: 1988,
+      month: 7,
+      day: 15,
+      hour: 14,
+      minute: 30,
+      second: 0,
+      latitude: 39.9042,
+      longitude: 116.4074,
+      locationName: '中国 · 北京',
+      gender: 'female',
+      ziHourSect: 2,
+    },
+  },
+  {
+    id: 'urumqi-1988-west',
+    label: '乌鲁木齐 · 极端西偏真太阳时',
+    badge: 'TST -195m',
+    description: '北京时间（Asia/Shanghai）记录的乌鲁木齐出生时刻，夏令时叠加东经 87.6° 西偏，真太阳时回调超 3 小时。',
+    input: {
+      year: 1988,
+      month: 7,
+      day: 15,
+      hour: 14,
+      minute: 30,
+      second: 0,
+      latitude: 43.8256,
+      longitude: 87.6168,
+      locationName: '中国 · 乌鲁木齐',
+      gender: 'male',
+      ziHourSect: 2,
+      ianaTimezoneOverride: 'Asia/Shanghai',
+    },
+  },
+  {
+    id: 'chengdu-1995-shichen',
+    label: '成都 · 跨时辰边界',
+    badge: '午/未临界',
+    description: '成都东经 104.07° 叠加均时差，使民用 14:17 经真太阳时校正后跨回午时边界。',
+    input: {
+      year: 1995,
+      month: 2,
+      day: 11,
+      hour: 14,
+      minute: 17,
+      second: 0,
+      latitude: 30.5728,
+      longitude: 104.0668,
+      locationName: '中国 · 成都',
+      gender: 'female',
+      ziHourSect: 2,
+    },
+  },
+  {
+    id: 'sydney-2001-southern',
+    label: '悉尼 · 南半球冬季',
+    badge: '南半球翻转',
+    description: '南纬 33.87° 温带南半球案例，触发罗盘南北符号翻转布局与南半球八字月令告警横幅。',
+    input: {
+      year: 2001,
+      month: 7,
+      day: 15,
+      hour: 12,
+      minute: 0,
+      second: 0,
+      latitude: -33.8688,
+      longitude: 151.2093,
+      locationName: '澳大利亚 · 悉尼',
+      gender: 'female',
+      ziHourSect: 2,
+    },
+  },
+  {
+    id: 'tromso-2024-polar',
+    label: '特罗姆瑟 · 北极圈整宫制',
+    badge: '69.6°N 极昼',
+    description: '北极圈内（|lat| ≥ 66.5°）夏至午夜太阳现场，Placidus 分宫失效，整宫制 100% 稳定。',
+    input: {
+      year: 2024,
+      month: 6,
+      day: 21,
+      hour: 0,
+      minute: 30,
+      second: 0,
+      latitude: 69.6492,
+      longitude: 18.9553,
+      locationName: '挪威 · 特罗姆瑟',
+      gender: 'male',
+      ziHourSect: 2,
+      ianaTimezoneOverride: 'Europe/Oslo',
+    },
+  },
+  {
+    id: 'darwin-2000-tropical',
+    label: '达尔文 · 南半球热带',
+    badge: '南回归线内',
+    description: '南纬 12.46° 位于南北回归线之间，演示南半球热带正午太阳方位随赤纬南北切换的严谨边界。',
+    input: {
+      year: 2000,
+      month: 1,
+      day: 15,
+      hour: 12,
+      minute: 0,
+      second: 0,
+      latitude: -12.4634,
+      longitude: 130.8456,
+      locationName: '澳大利亚 · 达尔文',
+      gender: 'female',
+      ziHourSect: 2,
+      ianaTimezoneOverride: 'Australia/Darwin',
+    },
+  },
+  {
+    id: 'hangzhou-1978-fire-dry',
+    label: '火炎土燥 · 零木反例',
+    badge: '反缺啥补啥',
+    description: '盛夏午月火炎土燥、五行缺木之经典反例：触发 antiNaiveDeficiencyTriggered，绝不误推荐补木。',
+    input: {
+      year: 1978,
+      month: 6,
+      day: 13,
+      hour: 16,
+      minute: 0,
+      second: 0,
+      latitude: 30.2741,
+      longitude: 120.1551,
+      locationName: '中国 · 杭州',
+      gender: 'male',
+      ziHourSect: 2,
+    },
+  },
+  {
+    id: 'hangzhou-1996-late-zi',
+    label: '杭州 · 晚子时双流派',
+    badge: '23:30 子时',
+    description: '23:30 晚子时样本，切换 setSect(1) / setSect(2) 可实时对比日柱是否进位。',
+    input: {
+      year: 1996,
+      month: 5,
+      day: 15,
+      hour: 23,
+      minute: 30,
+      second: 0,
+      latitude: 30.2741,
+      longitude: 120.1551,
+      locationName: '中国 · 杭州',
+      gender: 'male',
+      ziHourSect: 2,
+    },
+  },
+  {
+    id: 'beijing-1991-dst-fold',
+    label: '北京 · 1991夏令时折返',
+    badge: 'DST Fold',
+    description: '1991-09-15 01:30 中国最后一次夏令时回拨重复时刻，可切换 earlier / later 折返偏好。',
+    input: {
+      year: 1991,
+      month: 9,
+      day: 15,
+      hour: 1,
+      minute: 30,
+      second: 0,
+      latitude: 39.9042,
+      longitude: 116.4074,
+      locationName: '中国 · 北京',
+      gender: 'female',
+      ziHourSect: 2,
+      ambiguousTimePreference: 'earlier',
+    },
+  },
+];
+
+// ============================================================================
+// Read-Only Bilingual Metadata (Derived from knowledgeDict.json)
+// ============================================================================
+
+export const WUXING_ORDER: readonly WuXing[] = ['wood', 'fire', 'earth', 'metal', 'water'] as const;
+
+export const WUXING_META: Record<
+  WuXing,
+  { cn: string; en: string; color: string; softBg: string; season: string }
+> = {
+  wood: {
+    cn: '木',
+    en: 'Wood',
+    color: '#68a484',
+    softBg: 'rgba(104, 164, 132, 0.16)',
+    season: '春 · 生发',
+  },
+  fire: {
+    cn: '火',
+    en: 'Fire',
+    color: '#c57458',
+    softBg: 'rgba(197, 116, 88, 0.16)',
+    season: '夏 · 炎上',
+  },
+  earth: {
+    cn: '土',
+    en: 'Earth',
+    color: '#c5a163',
+    softBg: 'rgba(197, 161, 99, 0.16)',
+    season: '四季 · 化育',
+  },
+  metal: {
+    cn: '金',
+    en: 'Metal',
+    color: '#c4cbd4',
+    softBg: 'rgba(196, 203, 212, 0.15)',
+    season: '秋 · 肃降',
+  },
+  water: {
+    cn: '水',
+    en: 'Water',
+    color: '#638fb8',
+    softBg: 'rgba(99, 143, 184, 0.16)',
+    season: '冬 · 润下',
+  },
+};
+
+export const WESTERN_ELEMENT_META: Record<
+  WesternElement,
+  { cn: string; en: string; color: string }
+> = {
+  fire: { cn: '火象', en: 'Fire', color: '#cf8566' },
+  earth: { cn: '土象', en: 'Earth', color: '#a89974' },
+  air: { cn: '风象', en: 'Air', color: '#9ab2c4' },
+  water: { cn: '水象', en: 'Water', color: '#6a99ad' },
+};
+
+export interface BodyDisplayMeta {
+  id: SolarSystemBodyId;
+  glyph: string;
+  westernCn: string;
+  easternName: string;
+  wuXing: WuXing | 'yang_luminary' | 'yin_luminary' | null;
+  wuXingBadge: string;
+  color: string;
+  isOuterEraOnly: boolean;
+}
+
+export const BODY_DISPLAY_META: Record<SolarSystemBodyId, BodyDisplayMeta> = {
+  Sun: {
+    id: 'Sun',
+    glyph: '☉',
+    westernCn: '太阳',
+    easternName: knowledgeDict.qizhengSiyu.qizheng.Sun.easternName,
+    wuXing: 'yang_luminary',
+    wuXingBadge: '阳精',
+    color: '#e5be73',
+    isOuterEraOnly: false,
+  },
+  Moon: {
+    id: 'Moon',
+    glyph: '☽',
+    westernCn: '月亮',
+    easternName: knowledgeDict.qizhengSiyu.qizheng.Moon.easternName,
+    wuXing: 'yin_luminary',
+    wuXingBadge: '阴精',
+    color: '#dce2ea',
+    isOuterEraOnly: false,
+  },
+  Mercury: {
+    id: 'Mercury',
+    glyph: '☿',
+    westernCn: '水星',
+    easternName: knowledgeDict.qizhengSiyu.qizheng.Mercury.easternName,
+    wuXing: 'water',
+    wuXingBadge: '水',
+    color: '#73a3cc',
+    isOuterEraOnly: false,
+  },
+  Venus: {
+    id: 'Venus',
+    glyph: '♀',
+    westernCn: '金星',
+    easternName: knowledgeDict.qizhengSiyu.qizheng.Venus.easternName,
+    wuXing: 'metal',
+    wuXingBadge: '金',
+    color: '#d4dce6',
+    isOuterEraOnly: false,
+  },
+  Earth: {
+    id: 'Earth',
+    glyph: '⊕',
+    westernCn: '地球',
+    easternName: '地心原点',
+    wuXing: null,
+    wuXingBadge: '观测点',
+    color: '#6ca69e',
+    isOuterEraOnly: false,
+  },
+  Mars: {
+    id: 'Mars',
+    glyph: '♂',
+    westernCn: '火星',
+    easternName: knowledgeDict.qizhengSiyu.qizheng.Mars.easternName,
+    wuXing: 'fire',
+    wuXingBadge: '火',
+    color: '#cf7d60',
+    isOuterEraOnly: false,
+  },
+  Jupiter: {
+    id: 'Jupiter',
+    glyph: '♃',
+    westernCn: '木星',
+    easternName: knowledgeDict.qizhengSiyu.qizheng.Jupiter.easternName,
+    wuXing: 'wood',
+    wuXingBadge: '木',
+    color: '#73b38e',
+    isOuterEraOnly: false,
+  },
+  Saturn: {
+    id: 'Saturn',
+    glyph: '♄',
+    westernCn: '土星',
+    easternName: knowledgeDict.qizhengSiyu.qizheng.Saturn.easternName,
+    wuXing: 'earth',
+    wuXingBadge: '土',
+    color: '#cfa968',
+    isOuterEraOnly: false,
+  },
+  Uranus: {
+    id: 'Uranus',
+    glyph: '♅',
+    westernCn: knowledgeDict.outerPlanetsBackdrop.bodies.Uranus.nameCn,
+    easternName: '时代外行星',
+    wuXing: null,
+    wuXingBadge: '无五行',
+    color: '#7fa4b0',
+    isOuterEraOnly: true,
+  },
+  Neptune: {
+    id: 'Neptune',
+    glyph: '♆',
+    westernCn: knowledgeDict.outerPlanetsBackdrop.bodies.Neptune.nameCn,
+    easternName: '时代外行星',
+    wuXing: null,
+    wuXingBadge: '无五行',
+    color: '#758cb8',
+    isOuterEraOnly: true,
+  },
+  Pluto: {
+    id: 'Pluto',
+    glyph: '♇',
+    westernCn: knowledgeDict.outerPlanetsBackdrop.bodies.Pluto.nameCn,
+    easternName: '时代外行星',
+    wuXing: null,
+    wuXingBadge: '无五行',
+    color: '#9b8d80',
+    isOuterEraOnly: true,
+  },
+};
+
+export const ZODIAC_GLYPHS: Record<ZodiacSignId, string> = {
+  Aries: '♈',
+  Taurus: '♉',
+  Gemini: '♊',
+  Cancer: '♋',
+  Leo: '♌',
+  Virgo: '♍',
+  Libra: '♎',
+  Scorpio: '♏',
+  Sagittarius: '♐',
+  Capricorn: '♑',
+  Aquarius: '♒',
+  Pisces: '♓',
+};
+
+export const CLASSICAL_SEVEN_ORDER: readonly ClassicalSevenBodyId[] = [
+  'Sun',
+  'Moon',
+  'Mercury',
+  'Venus',
+  'Mars',
+  'Jupiter',
+  'Saturn',
+] as const;
+
+export const FIVE_PLANETS_ORDER: readonly FivePlanetId[] = [
+  'Jupiter',
+  'Mars',
+  'Saturn',
+  'Venus',
+  'Mercury',
+] as const;
+
+export const GEOCENTRIC_BODIES_ORDER: readonly GeocentricBodyId[] = [
+  'Sun',
+  'Moon',
+  'Mercury',
+  'Venus',
+  'Mars',
+  'Jupiter',
+  'Saturn',
+  'Uranus',
+  'Neptune',
+  'Pluto',
+] as const;
+
+export const KNOWLEDGE_DICT = knowledgeDict;
+
+/**
+ * Pure read-only dictionary lookup for a planet's classical dignity in a zodiac sector (0..11).
+ * Zero astronomical calculation; strictly reads `knowledgeDict.json`.
+ */
+export function lookupClassicalDignity(
+  planet: ClassicalSevenBodyId,
+  sectorIndex: number,
+): { status: DignityStatus; labelCn: string; zodiacId: ZodiacSignId; zodiacCn: string } {
+  const sector = knowledgeDict.zodiacSectors[((sectorIndex % 12) + 12) % 12]!;
+  const zodiacId = sector.zodiacId as ZodiacSignId;
+  const table = knowledgeDict.classicalDignities[planet];
+
+  let status: DignityStatus = 'peregrine';
+  if (table.domicile.includes(zodiacId)) {
+    status = 'domicile';
+  } else if (table.exaltation.includes(zodiacId)) {
+    status = 'exaltation';
+  } else if (table.detriment.includes(zodiacId)) {
+    status = 'detriment';
+  } else if (table.fall.includes(zodiacId)) {
+    status = 'fall';
+  }
+
+  return {
+    status,
+    labelCn: knowledgeDict.dignityLabels[status],
+    zodiacId,
+    zodiacCn: sector.zodiacCn,
+  };
+}
+
+// ============================================================================
+// Engine Execution Bridge (Layer 1 + Layer 2 + Single-Line Layer 3 Hook)
+// ============================================================================
+
+export type TransitWindowMode = 'reference_year' | 'birth_year';
+
+export interface CosmosClientOptions {
+  /** Reference UTC ISO instant for Layer 2 DaYun/Liunian/Liuyue & default 1-year transits */
+  referenceUtcIso?: string;
+  /** Whether Layer 1 transits span 365 days from referenceUtcIso or from birth UTC */
+  transitMode?: TransitWindowMode;
+  /** Optional external Layer 3 provider (Agent 5 merge point) */
+  layer3Provider?: (
+    layer1: PhysicalAstroPayload,
+    layer2: CosmosSnapshot['layer2'],
+    referenceUtcIso: string,
+  ) => PersonalCosmologyPayload;
+}
+
+export interface CosmosClientBundle {
+  snapshot: CosmosSnapshot;
+  /**
+   * Engine-computed current temporal WuXing field at `referenceUtcIso`
+   * (via computeBirthEphemeris + computeBaZiAndQuantification — zero UI formulas)
+   * used for the dual-layer natal vs. current Liunian/Liuyue pentagram radar comparison.
+   */
+  currentFieldPercentages: Record<WuXing, number> | null;
+  referenceUtcIso: string;
+  transitMode: TransitWindowMode;
+}
+
+const MILLIS_PER_HOUR = 3_600_000;
+const MILLIS_PER_DAY = 86_400_000;
+const ONE_YEAR_DAYS = 365;
+
+/**
+ * Computes the complete CosmosSnapshot by calling Gate-1-certified Layer 1 & Layer 2 engines.
+ *
+ * [AGENT-5-HOOK]
+ * Once Agent 5 (`src/engine/advisorMatrix.ts` & `src/engine/snapshot.ts`) merges into main,
+ * either import `buildCosmosSnapshot` or pass `computePersonalCosmology` as the default
+ * `layer3Provider` on the marked line below.
+ */
+export function computeCosmosClientBundle(
+  input: BirthInput,
+  options: CosmosClientOptions = {},
+): CosmosClientBundle {
+  const referenceUtcIso = options.referenceUtcIso ?? new Date().toISOString();
+  const transitMode: TransitWindowMode = options.transitMode ?? 'reference_year';
+
+  const refMs = Date.parse(referenceUtcIso);
+  const validRefIso = Number.isFinite(refMs) ? new Date(refMs).toISOString() : new Date().toISOString();
+
+  let transitRange: TransitQueryRange | undefined;
+  if (transitMode === 'reference_year') {
+    const startMs = Date.parse(validRefIso);
+    transitRange = {
+      startUtc: new Date(startMs).toISOString(),
+      endUtc: new Date(startMs + ONE_YEAR_DAYS * MILLIS_PER_DAY).toISOString(),
+      stepDays: 0.5,
+    };
+  }
+
+  // Layer 1: Certified physical ephemeris, historical DST, true solar time, and transits
+  const layer1 = computePhysicalAstroPayload(input, transitRange);
+
+  // Layer 2: Certified BaZi, 4-layer WuXing quantification, resonance, balanceNeed & wheel alignment
+  const layer2 = computeMetaphysicsFusionPayload(layer1, validRefIso);
+
+  // [AGENT-5-HOOK] 合并 Agent 5 后，在此处接入 computePersonalCosmology(layer1, layer2, validRefIso)：
+  const layer3: PersonalCosmologyPayload | undefined = options.layer3Provider
+    ? options.layer3Provider(layer1, layer2, validRefIso)
+    : undefined;
+
+  const snapshot: CosmosSnapshot = {
+    schemaVersion: SCHEMA_VERSION,
+    generatedAtUtc: new Date().toISOString(),
+    layer1,
+    layer2,
+    ...(layer3 ? { layer3 } : {}),
+  };
+
+  // Compute current temporal WuXing field strictly via certified Layer 1 + Layer 2 engines
+  let currentFieldPercentages: Record<WuXing, number> | null = null;
+  try {
+    const zone = input.ianaTimezoneOverride || layer1.time.ianaTimezone || 'Etc/UTC';
+    const refDt = DateTime.fromISO(validRefIso, { zone });
+    if (refDt.isValid) {
+      const refInput: BirthInput = {
+        year: refDt.year,
+        month: refDt.month,
+        day: refDt.day,
+        hour: refDt.hour,
+        minute: refDt.minute,
+        second: refDt.second,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        locationName: input.locationName,
+        gender: input.gender,
+        ziHourSect: input.ziHourSect ?? 2,
+        ianaTimezoneOverride: zone,
+      };
+      const refEphemeris = computeBirthEphemeris(refInput);
+      const refPhysical: PhysicalAstroPayload = {
+        ...refEphemeris,
+        transits: {
+          range: { startUtc: validRefIso, endUtc: validRefIso },
+          retrogrades: [],
+          ingresses: [],
+          aspects: [],
+        },
+      };
+      const refBaZi = computeBaZiAndQuantification(refPhysical, validRefIso);
+      currentFieldPercentages = refBaZi.quantification.normalizedPercentages;
+    }
+  } catch {
+    currentFieldPercentages = null;
+  }
+
+  return {
+    snapshot,
+    currentFieldPercentages,
+    referenceUtcIso: validRefIso,
+    transitMode,
+  };
+}
+
+/**
+ * Live 60fps ephemeris evaluator for the Act 1 time slider.
+ * Strictly invokes `computeBirthEphemeris` with a shifted UTC epoch (zero frontend astronomy formulas).
+ */
+export function computeShiftedEphemeris(
+  baseLayer1: PhysicalAstroPayload,
+  offsetHours: number,
+): BirthEphemerisSnapshot {
+  if (offsetHours === 0) {
+    return baseLayer1;
+  }
+
+  const baseMs = Date.parse(baseLayer1.time.utcIso);
+  const shiftedMs = baseMs + offsetHours * MILLIS_PER_HOUR;
+  const shiftedUtcIso = new Date(shiftedMs).toISOString();
+
+  const shiftedTime = {
+    ...baseLayer1.time,
+    utcIso: shiftedUtcIso,
+    julianDate: baseLayer1.time.julianDate + offsetHours / 24,
+  };
+
+  return computeBirthEphemeris(baseLayer1.input, shiftedTime);
+}
+
+/**
+ * Formats an ISO 8601 UTC string cleanly in UTC monospace observatory notation.
+ */
+export function formatUtcShort(iso: string, includeSeconds = false): string {
+  const dt = DateTime.fromISO(iso, { zone: 'utc' });
+  if (!dt.isValid) return iso;
+  return includeSeconds ? dt.toFormat('yyyy-MM-dd HH:mm:ss \'UTC\'') : dt.toFormat('yyyy-MM-dd HH:mm \'UTC\'');
+}
+
+export function formatUtcDateOnly(iso: string): string {
+  const dt = DateTime.fromISO(iso, { zone: 'utc' });
+  if (!dt.isValid) return iso;
+  return dt.toFormat('yyyy-MM-dd');
+}
+
+export function formatSignedMinutes(minutes: number): string {
+  const sign = minutes >= 0 ? '+' : '';
+  return `${sign}${minutes.toFixed(2)}m`;
+}
