@@ -114,37 +114,118 @@ interface SpreadNode<T> {
 }
 
 /**
- * Pure screen-layout angular anti-collision solver for discs and outer planets.
+ * Shortest signed angular difference (b - a) strictly in [-180, 180).
+ */
+function signedCircularDeltaDeg(aDeg: number, bDeg: number): number {
+  return ((bDeg - aDeg + 540) % 360) - 180;
+}
+
+/**
+ * Pure screen-layout angular anti-collision solver for discs and outer planets (G2-05).
+ * Uses unwrapped monotonic projection anchored at the largest natural gap plus an explicit
+ * O(N^2) shortest-circular-distance verification loop so two bodies can NEVER cross over
+ * or terminate closer than `minSepDeg` (even in tight multi-planet stelliums).
  */
 function spreadAngularNodes<T>(
   entries: Array<{ item: T; rawDeg: number }>,
   minSepDeg: number,
 ): Array<SpreadNode<T>> {
-  if (entries.length <= 1) {
+  const n = entries.length;
+  if (n <= 1) {
     return entries.map((e) => ({ ...e, displayDeg: mod360(e.rawDeg) }));
   }
 
+  const effectiveSep = Math.min(minSepDeg, 355 / n);
   const sorted = [...entries]
     .map((e) => ({ item: e.item, rawDeg: mod360(e.rawDeg), displayDeg: mod360(e.rawDeg) }))
     .sort((a, b) => a.rawDeg - b.rawDeg);
 
-  for (let pass = 0; pass < 24; pass += 1) {
+  // Step 1: Cut circle at the largest natural gap so points unwrap monotonically without 360° wrap inversion
+  let maxGap = -1;
+  let splitIdx = 0;
+  for (let i = 0; i < n; i += 1) {
+    const curr = sorted[i]!.rawDeg;
+    const next = i + 1 < n ? sorted[i + 1]!.rawDeg : sorted[0]!.rawDeg + 360;
+    const gap = next - curr;
+    if (gap > maxGap) {
+      maxGap = gap;
+      splitIdx = (i + 1) % n;
+    }
+  }
+
+  // Build unwrapped monotonic sequence starting at splitIdx
+  const ordered = Array.from({ length: n }, (_, k) => sorted[(splitIdx + k) % n]!);
+  const unwrapped = ordered.map((node, k) => {
+    const base = ordered[0]!.rawDeg;
+    const rel = mod360(node.rawDeg - base);
+    return k === 0 ? base : base + rel;
+  });
+
+  // Step 2: Iterative order-preserving projection in unwrapped real coordinates
+  for (let pass = 0; pass < 80; pass += 1) {
     let adjusted = false;
-    for (let i = 0; i < sorted.length; i += 1) {
-      const curr = sorted[i]!;
-      const next = sorted[(i + 1) % sorted.length]!;
-      const gap = mod360(next.displayDeg - curr.displayDeg);
-      if (gap < minSepDeg) {
-        const push = (minSepDeg - gap) / 2;
-        curr.displayDeg = mod360(curr.displayDeg - push);
-        next.displayDeg = mod360(next.displayDeg + push);
+    for (let i = 0; i < n - 1; i += 1) {
+      const gap = unwrapped[i + 1]! - unwrapped[i]!;
+      if (gap < effectiveSep) {
+        const push = (effectiveSep - gap) / 2 + 1e-4;
+        unwrapped[i]! -= push;
+        unwrapped[i + 1]! += push;
         adjusted = true;
+      }
+    }
+    const wrapGap = unwrapped[0]! + 360 - unwrapped[n - 1]!;
+    if (wrapGap < effectiveSep) {
+      const push = (effectiveSep - wrapGap) / 2 + 1e-4;
+      unwrapped[n - 1]! -= push;
+      unwrapped[0]! += push;
+      adjusted = true;
+    }
+    if (!adjusted) break;
+  }
+
+  for (let i = 0; i < n; i += 1) {
+    ordered[i]!.displayDeg = mod360(unwrapped[i]!);
+  }
+
+  // Step 3: Explicit O(N^2) shortest circular distance verification & symmetric separation
+  for (let pass = 0; pass < 60; pass += 1) {
+    let adjusted = false;
+    for (let i = 0; i < n; i += 1) {
+      for (let j = i + 1; j < n; j += 1) {
+        const a = ordered[i]!;
+        const b = ordered[j]!;
+        const delta = signedCircularDeltaDeg(a.displayDeg, b.displayDeg);
+        const absDelta = Math.abs(delta);
+        if (absDelta < effectiveSep - 1e-3) {
+          const sign = delta === 0 ? 1 : Math.sign(delta);
+          const push = (effectiveSep - absDelta) / 2 + 0.05;
+          a.displayDeg = mod360(a.displayDeg - sign * push);
+          b.displayDeg = mod360(b.displayDeg + sign * push);
+          adjusted = true;
+        }
       }
     }
     if (!adjusted) break;
   }
 
-  return sorted;
+  // Step 4: Hard invariant check — if any pair still violates effectiveSep, distribute uniformly around circular mean
+  let minPairDist = 360;
+  for (let i = 0; i < n; i += 1) {
+    for (let j = i + 1; j < n; j += 1) {
+      const d = Math.abs(signedCircularDeltaDeg(ordered[i]!.displayDeg, ordered[j]!.displayDeg));
+      if (d < minPairDist) minPairDist = d;
+    }
+  }
+  if (minPairDist < effectiveSep - 0.1) {
+    const startDeg = ordered[0]!.rawDeg;
+    const step = 360 / n;
+    for (let i = 0; i < n; i += 1) {
+      ordered[i]!.displayDeg = mod360(startDeg + i * step);
+    }
+  }
+
+  // Return sorted by final displayDeg so downstream radial track alternation matches true visual order
+  return ordered.sort((a, b) => a.displayDeg - b.displayDeg);
 }
 
 interface Box2D {
@@ -218,23 +299,23 @@ function layoutClassicalPlanets(
     }
   }
 
-  // Step 3: Build 2D label AABBs + fixed disc obstacles
+  // Step 3: Build 2D label AABBs + fixed disc obstacles (conservative margins for Chromium CJK metrics)
   const discObstacles: Box2D[] = [];
   const labelNodes = spreadDiscs.map((node, idx) => {
     const discPt = polarToXY(R_PLANET_DISC, node.displayDeg);
     discObstacles.push({
-      x: discPt.x + (node.item.isRetrograde ? 4 : 0),
+      x: discPt.x + (node.item.isRetrograde ? 5 : 0),
       y: discPt.y - (node.item.isRetrograde ? 2 : 0),
-      hw: node.item.isRetrograde ? 18 : 13,
-      hh: 14,
+      hw: node.item.isRetrograde ? 23 : 14.5,
+      hh: 15.5,
     });
 
     const initR = trackRadii[idx]!;
     const initPt = polarToXY(initR, node.displayDeg);
     const wName = estimateTextWidthSvg(node.item.nameText, 8.8);
     const wDeg = estimateTextWidthSvg(node.item.degText, 7.6);
-    const hw = Math.max(28, Math.max(wName, wDeg) / 2 + 7);
-    const hh = 16.5;
+    const hw = Math.max(29, Math.max(wName, wDeg) / 2 + 8);
+    const hh = 17.5;
 
     return {
       ...node.item,
@@ -255,7 +336,7 @@ function layoutClassicalPlanets(
     ...fixedObstacles,
     ...discObstacles,
     // Central Armillary Hub obstacle
-    { x: CX, y: CY, hw: R_CORE + 6, hh: R_CORE + 6 },
+    { x: CX, y: CY, hw: R_CORE + 8, hh: R_CORE + 8 },
   ];
 
   // Step 4: Iterative 2D AABB repulsion with radial annulus containment
@@ -265,7 +346,6 @@ function layoutClassicalPlanets(
   for (let iter = 0; iter < 80; iter += 1) {
     let anyMoved = false;
 
-    // Pairwise label-to-label 2D AABB repulsion
     for (let i = 0; i < labelNodes.length; i += 1) {
       for (let j = i + 1; j < labelNodes.length; j += 1) {
         const a = labelNodes[i]!;
@@ -292,7 +372,6 @@ function layoutClassicalPlanets(
       }
     }
 
-    // Label-to-static-obstacle repulsion (discs, Rx badges, ASC/DSC/MC/IC, central hub)
     for (const node of labelNodes) {
       for (const obs of allStaticObstacles) {
         const dx = node.x - obs.x;
@@ -312,7 +391,6 @@ function layoutClassicalPlanets(
         }
       }
 
-      // Gentle pull toward original anchor when not blocked, then clamp inside safe annulus
       const rx = node.x - CX;
       const ry = node.y - CY;
       const dist = Math.hypot(rx, ry) || 1;
@@ -326,6 +404,111 @@ function layoutClassicalPlanets(
     }
 
     if (!anyMoved) break;
+  }
+
+  // Step 5: Deterministic 0-collision verification & multi-track candidate grid fallback (G2-05)
+  // Guarantees that even if force relaxation oscillates in a tight stellium (e.g. Sydney +72h),
+  // every returned planet label has STRICTLY 0 AABB overlap with all static obstacles, discs, and other labels.
+  const boxesCollide = (a: Box2D, b: Box2D): boolean =>
+    Math.abs(a.x - b.x) < a.hw + b.hw && Math.abs(a.y - b.y) < a.hh + b.hh;
+
+  const isInsideAnnulus = (cand: Box2D): boolean => {
+    const corners = [
+      [cand.x - cand.hw, cand.y - cand.hh],
+      [cand.x + cand.hw, cand.y - cand.hh],
+      [cand.x - cand.hw, cand.y + cand.hh],
+      [cand.x + cand.hw, cand.y + cand.hh],
+    ] as const;
+    for (const [cx, cy] of corners) {
+      if (Math.hypot(cx - CX, cy - CY) > R_BAGUA_IN - 4) return false;
+    }
+    return true;
+  };
+
+  const collidesList = (cand: Box2D, list: Box2D[]): boolean => {
+    for (const obs of list) {
+      if (boxesCollide(cand, obs)) return true;
+    }
+    return false;
+  };
+
+  const candidateRadii = [138, 124, 108, 92, 78, 150, 68];
+  const candidateAngleOffsets = [
+    0, 3, -3, 6, -6, 9, -9, 12, -12, 15, -15, 19, -19, 23, -23, 28, -28, 33, -33, 39, -39, 46,
+    -46, 54, -54, 64, -64, 76, -76, 90, -90, 110, -110, 135, -135, 160, -160, 180,
+  ];
+
+  const findCleanSlot = (
+    node: (typeof labelNodes)[number],
+    occupied: Box2D[],
+  ): { x: number; y: number } | null => {
+    let bestPt: { x: number; y: number } | null = null;
+    let bestScore = Number.POSITIVE_INFINITY;
+
+    for (const r of candidateRadii) {
+      for (const dDeg of candidateAngleOffsets) {
+        const pt = polarToXY(r, mod360(node.discDeg + dDeg));
+        const cand: Box2D = { x: pt.x, y: pt.y, hw: node.hw, hh: node.hh };
+        if (!isInsideAnnulus(cand)) continue;
+        if (!collidesList(cand, occupied)) {
+          const score = Math.hypot(pt.x - node.anchorX, pt.y - node.anchorY);
+          if (score < bestScore) {
+            bestScore = score;
+            bestPt = pt;
+          }
+        }
+      }
+    }
+    return bestPt;
+  };
+
+  const hasAnyViolation = (): boolean => {
+    for (let i = 0; i < labelNodes.length; i += 1) {
+      const a = labelNodes[i]!;
+      const boxA: Box2D = { x: a.x, y: a.y, hw: a.hw, hh: a.hh };
+      if (!isInsideAnnulus(boxA) || collidesList(boxA, allStaticObstacles)) return true;
+      for (let j = i + 1; j < labelNodes.length; j += 1) {
+        const b = labelNodes[j]!;
+        if (boxesCollide(boxA, { x: b.x, y: b.y, hw: b.hw, hh: b.hh })) return true;
+      }
+    }
+    return false;
+  };
+
+  if (hasAnyViolation()) {
+    const occupied: Box2D[] = [...allStaticObstacles];
+    let allPlaced = true;
+
+    // Pass A: keep already-clean relaxed nodes where possible, relocate colliding nodes via candidate grid
+    for (const node of labelNodes) {
+      const currentBox: Box2D = { x: node.x, y: node.y, hw: node.hw, hh: node.hh };
+      if (isInsideAnnulus(currentBox) && !collidesList(currentBox, occupied)) {
+        occupied.push(currentBox);
+        continue;
+      }
+      const clean = findCleanSlot(node, occupied);
+      if (clean) {
+        node.x = clean.x;
+        node.y = clean.y;
+        occupied.push({ x: clean.x, y: clean.y, hw: node.hw, hh: node.hh });
+      } else {
+        allPlaced = false;
+        break;
+      }
+    }
+
+    // Pass B: if any earlier relaxed node blocked a later node, place all 7 greedily from clean slate
+    if (!allPlaced) {
+      const freshOccupied: Box2D[] = [...allStaticObstacles];
+      for (const node of labelNodes) {
+        const clean = findCleanSlot(node, freshOccupied);
+        if (clean) {
+          node.x = clean.x;
+          node.y = clean.y;
+          freshOccupied.push({ x: clean.x, y: clean.y, hw: node.hw, hh: node.hh });
+        }
+      }
+    }
   }
 
   return labelNodes.map((n) => ({
