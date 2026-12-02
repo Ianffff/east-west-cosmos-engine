@@ -9,7 +9,7 @@ import { ResonanceRadarSection } from '../src/components/ResonanceRadar/Resonanc
 import { DualTrackTimeline } from '../src/components/Timeline/DualTrackTimeline';
 import { buildCosmosSnapshot } from '../src/engine/snapshot';
 import { resolveBirthTime } from '../src/engine/time';
-import { BIRTH_PRESETS, computeCosmosClientBundle, computeShiftedEphemeris } from '../src/ui/cosmosClient';
+import { BIRTH_PRESETS, computeCosmosClientBundle, computeShiftedCompassState, computeShiftedEphemeris } from '../src/ui/cosmosClient';
 import { find as browserFind } from '../src/ui/geoTzBrowser';
 import type { BirthInput } from '../types/cosmos.schema';
 import golden from './goldenCases.json';
@@ -18,6 +18,20 @@ const reference = '2025-03-01T00:00:00.000Z';
 const shortRange = { startUtc: reference, endUtc: '2025-04-20T00:00:00.000Z' };
 const nonfiniteAttribute = /(?:d|x|y|cx|cy|points|width|height)="[^"]*\b(?:NaN|Infinity|undefined)\b/;
 const foldPreset = BIRTH_PRESETS.find(({ id }) => id === 'beijing-1991-dst-fold')!;
+const historicalOffsets = [
+  {
+    zone: 'Asia/Shanghai', year: 1900, month: 1, day: 15, latitude: 31.2304, longitude: 121.4737,
+    civil: '1900-01-15T12:00:00+08:05:43', utc: '1900-01-15T03:54:17.000Z',
+  },
+  {
+    zone: 'Africa/Monrovia', year: 1972, month: 1, day: 6, latitude: 6.3005, longitude: -10.7969,
+    civil: '1972-01-06T12:00:00-00:44:30', utc: '1972-01-06T12:44:30.000Z',
+  },
+];
+
+function historicalInput({ zone, year, month, day, latitude, longitude }: (typeof historicalOffsets)[number]): BirthInput {
+  return { year, month, day, hour: 12, minute: 0, latitude, longitude, gender: 'female', ianaTimezoneOverride: zone };
+}
 
 describe('Browser-facing snapshot integration', () => {
   it.each(BIRTH_PRESETS)('$id renders each act and both compass projections from the real engine', (preset) => {
@@ -80,6 +94,34 @@ describe('Browser-facing snapshot integration', () => {
     expect(markup).toContain(`>${branch}</text>`);
   });
 
+  it('switches the active Jie month and bagua when the slider advances across Qingming within Aries', () => {
+    const { input } = golden.cases.find(({ id }) => id === 'jie-qingming-before')!;
+    const snapshot = buildCosmosSnapshot(input as BirthInput, shortRange, reference);
+    expect(snapshot.layer1.geocentric.Sun.apparentEclipticLongitudeDeg).toBeCloseTo(14.9966, 4);
+    expect(snapshot.layer2.wheelAlignment.sunAlignment).toMatchObject({
+      zodiacId: 'Aries', earthlyBranch: '卯', seasonalWuXing: 'wood', solarTermCn: '春分', laterHeavenBagua: '震',
+    });
+    const { ephemeris, wheelAlignment } = computeShiftedCompassState(snapshot, 0.5);
+    expect(ephemeris.time.utcIso).toBe('2024-04-04T07:27:18.000Z');
+    expect(ephemeris.geocentric.Sun.apparentEclipticLongitudeDeg).toBeCloseTo(15.0171, 4);
+    expect(wheelAlignment.sunAlignment).toMatchObject({
+      zodiacId: 'Aries', earthlyBranch: '辰', seasonalWuXing: 'earth', solarTermCn: '清明', laterHeavenBagua: '巽',
+    });
+  });
+
+  it('updates the zodiac sector when the Beijing 1988 slider advances by 32 days', () => {
+    const { input } = BIRTH_PRESETS.find(({ id }) => id === 'beijing-1988-dst')!;
+    const snapshot = buildCosmosSnapshot(input, shortRange, reference);
+    expect(snapshot.layer2.wheelAlignment.sunAlignment.zodiacId).toBe('Cancer');
+    const { ephemeris, wheelAlignment } = computeShiftedCompassState(snapshot, 32 * 24);
+    expect(ephemeris.time.utcIso).toBe('1988-08-16T05:30:00.000Z');
+    expect(ephemeris.geocentric.Sun.apparentEclipticLongitudeDeg).toBeCloseTo(143.5668, 4);
+    expect(wheelAlignment.sunAlignment.zodiacId).toBe('Leo');
+    const { startLonDeg, endLonDeg } = wheelAlignment.wholeSignHouses[0]!;
+    expect(ephemeris.horizon.ascendantLonDeg).toBeGreaterThanOrEqual(startLonDeg);
+    expect(ephemeris.horizon.ascendantLonDeg).toBeLessThan(endLonDeg || 360);
+  });
+
   it('identifies traditional element badges as symbolic wherever they appear in the coordinate panel', () => {
     const { input } = BIRTH_PRESETS[0]!;
     const snapshot = buildCosmosSnapshot(input, shortRange, reference);
@@ -107,11 +149,7 @@ describe('Browser-facing snapshot integration', () => {
     const original = buildCosmosSnapshot(foldPreset.input, shortRange, reference).layer1;
     const later = resolveBirthTime({ ...foldPreset.input, ambiguousTimePreference: 'later' });
     const shifted = computeShiftedEphemeris(original, 1);
-    expect(shifted.time.utcIso).toBe(later.utcIso);
-    expect(shifted.time).toMatchObject({
-      civilLocalIso: later.civilLocalIso, isDst: later.isDst, dstOffsetSeconds: later.dstOffsetSeconds,
-      actualOffsetSeconds: later.actualOffsetSeconds, trueSolarTime: later.trueSolarTime,
-    });
+    expect(shifted.time).toEqual(later);
   });
 
   it('uses the fixture’s exact later UTC instant for the reference radar during a DST fold', () => {
@@ -119,6 +157,22 @@ describe('Browser-facing snapshot integration', () => {
     const later = resolveBirthTime(laterInput);
     const bundle = computeCosmosClientBundle(laterInput, { referenceUtcIso: later.utcIso });
     expect(bundle.snapshot.layer1.time.utcIso).toBe(later.utcIso);
+    expect(bundle.currentFieldPercentages).toEqual(bundle.snapshot.layer2.quantification.normalizedPercentages);
+  });
+
+  it.each(historicalOffsets)('$zone slider keeps valid civil fields with a seconds-level UTC offset', (fixture) => {
+    const atNoon = historicalInput(fixture);
+    const original = buildCosmosSnapshot({ ...atNoon, hour: 11, minute: 30 }, shortRange, reference);
+    const { ephemeris } = computeShiftedCompassState(original, 0.5);
+    expect(ephemeris.time).toMatchObject({ utcIso: fixture.utc, civilLocalIso: fixture.civil });
+    expect(ephemeris.input).toMatchObject({
+      year: atNoon.year, month: atNoon.month, day: atNoon.day, hour: 12, minute: 0, second: 0,
+    });
+  });
+
+  it.each(historicalOffsets)('$zone reference radar accepts a seconds-level UTC offset', (fixture) => {
+    const bundle = computeCosmosClientBundle(historicalInput(fixture), { referenceUtcIso: fixture.utc });
+    expect(bundle.snapshot.layer1.time.civilLocalIso).toBe(fixture.civil);
     expect(bundle.currentFieldPercentages).toEqual(bundle.snapshot.layer2.quantification.normalizedPercentages);
   });
 });
