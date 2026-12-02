@@ -1,0 +1,24 @@
+{
+  "name": "east-west-cosmos-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "个人宇宙全息时空引擎（East-West Cosmos Engine）— 三层严格隔离的东西方天文数术时空引擎",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "astronomy-engine": "^2.1.19",
+    "geo-tz": "^8.1.3",
+    "lunar-javascript": "^1.7.7",
+    "luxon": "^3.7.2"
+  },
+  "devDependencies": {
+    "@types/luxon": "^3.7.1",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  }
+}

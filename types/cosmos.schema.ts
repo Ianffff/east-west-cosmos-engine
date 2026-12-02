@@ -1,0 +1,637 @@
+/**
+ * East-West Cosmos Engine — Single Source of Truth (SSOT) Schema v1.0.0
+ *
+ * Maintained exclusively by Agent 1 (Lead Orchestrator).
+ * Enforces strict 3-layer separation:
+ *   - Layer 1 (PhysicalAstroPayload): 100% modern astronomy & time physics (zero metaphysics)
+ *   - Layer 2 (MetaphysicsFusionPayload): East-West bilingual symbolic systems (zero fatalism)
+ *   - Layer 3 (PersonalCosmologyPayload): Heuristic rhythm guidance with mandatory source tags
+ *
+ * Coordinate & Unit Conventions:
+ *   - All timestamps (except explicit civilLocalIso / trueSolarTime) are ISO 8601 UTC strings.
+ *   - All ecliptic longitudes, azimuths, and sidereal angles are normalized to [0, 360) degrees.
+ *   - Azimuth convention: 0° = North, 90° = East, 180° = South, 270° = West.
+ *   - Signed angular velocity / delta across 360°/0° MUST use: ((lon2 - lon1 + 540) % 360) - 180.
+ */
+
+export const SCHEMA_VERSION = '1.0.0' as const;
+export type SchemaVersion = typeof SCHEMA_VERSION;
+
+// ============================================================================
+// Common Inputs & Identifiers
+// ============================================================================
+
+export type Gender = 'male' | 'female';
+
+/**
+ * Zi Hour (23:00–00:00 true solar time) BaZi sect convention:
+ *   - 1: Late Zi (23:00–23:59) advances Day Pillar to next day (lunar-javascript setSect(1))
+ *   - 2: Late Zi (23:00–23:59) keeps current Day Pillar, Hour Pillar uses next day's Zi stem (setSect(2))
+ */
+export type ZiHourSect = 1 | 2;
+
+export interface BirthInput {
+  /** Gregorian civil year (e.g. 1988) */
+  year: number;
+  /** Gregorian civil month 1..12 */
+  month: number;
+  /** Gregorian civil day 1..31 */
+  day: number;
+  /** Civil local clock hour 0..23 (as recorded on birth certificate / local wall clock) */
+  hour: number;
+  /** Civil local clock minute 0..59 */
+  minute: number;
+  /** Optional civil local clock second 0..59 (defaults to 0) */
+  second?: number;
+  /** Birthplace latitude in decimal degrees [-90, 90], positive = North, negative = South */
+  latitude: number;
+  /** Birthplace longitude in decimal degrees [-180, 180], positive = East, negative = West */
+  longitude: number;
+  /** Optional human-readable location label */
+  locationName?: string;
+  /** Required for BaZi DaYun forward/backward direction */
+  gender: Gender;
+  /** Optional Zi hour sect selection; defaults to 2 */
+  ziHourSect?: ZiHourSect;
+  /**
+   * Optional explicit IANA timezone identifier (e.g. 'Asia/Shanghai').
+   * When omitted, Agent 2 resolves IANA timezone from (latitude, longitude) via geo-tz.
+   */
+  ianaTimezoneOverride?: string;
+}
+
+export interface TransitQueryRange {
+  /** Inclusive range start in ISO 8601 UTC */
+  startUtc: string;
+  /** Inclusive range end in ISO 8601 UTC */
+  endUtc: string;
+  /** Optional coarse scan step in days (default 0.25–1.0 days before bisection root-finding) */
+  stepDays?: number;
+}
+
+export type FivePlanetId = 'Mercury' | 'Venus' | 'Mars' | 'Jupiter' | 'Saturn';
+export type ClassicalSevenBodyId = 'Sun' | 'Moon' | FivePlanetId;
+export type OuterPlanetId = 'Uranus' | 'Neptune' | 'Pluto';
+export type GeocentricBodyId = ClassicalSevenBodyId | OuterPlanetId;
+export type SolarSystemBodyId = GeocentricBodyId | 'Earth';
+
+export type Hemisphere = 'northern' | 'southern';
+
+// ============================================================================
+// LAYER 1: Physical Evidence Layer (100% Pure Astronomy & Time Physics)
+// STRICT PROHIBITION: Zero WuXing, zero BaZi, zero astrology dignities or advice.
+// ============================================================================
+
+export interface TrueSolarTime {
+  /** Apparent solar year at birthplace */
+  year: number;
+  /** Apparent solar month 1..12 */
+  month: number;
+  /** Apparent solar day 1..31 */
+  day: number;
+  /** Apparent solar hour 0..23 */
+  hour: number;
+  /** Apparent solar minute 0..59 */
+  minute: number;
+  /** Apparent solar second 0..59 */
+  second: number;
+  /** Wall-clock representation 'YYYY-MM-DDTHH:mm:ss' (no Z; strictly for BaZi hour/day pillar) */
+  isoLocalLike: string;
+  /** Local mean solar offset from UTC in minutes (= longitudeDeg * 4) */
+  meanSolarOffsetFromUtcMinutes: number;
+  /** Astronomical Equation of Time in minutes (positive = apparent sun ahead of mean sun) */
+  equationOfTimeMinutes: number;
+  /** Total delta (True Solar Time - Civil Local Time) in minutes */
+  deltaFromCivilMinutes: number;
+  /** Explicit guardrail marker indicating exclusive use for BaZi pillar calculation */
+  usageScope: 'bazi_only';
+}
+
+export interface TimeResolution {
+  /** Resolved IANA timezone ID (e.g. 'Asia/Shanghai', 'Australia/Sydney') */
+  ianaTimezone: string;
+  /** Input civil local timestamp with resolved historical UTC offset */
+  civilLocalIso: string;
+  /** Exact UTC timestamp in ISO 8601 format (used for ALL ephemeris & solar term calculations) */
+  utcIso: string;
+  /** Julian Date (UTC) */
+  julianDate: number;
+  /** Standard (non-DST) UTC offset in minutes for this timezone at this historical epoch */
+  standardOffsetMinutes: number;
+  /** Actual civil UTC offset in minutes (includes historical DST if active) */
+  actualOffsetMinutes: number;
+  /** Whether historical Daylight Saving Time was in effect (e.g. China 1986–1991 summer DST) */
+  isDst: boolean;
+  /** DST adjustment in minutes (actualOffsetMinutes - standardOffsetMinutes) */
+  dstOffsetMinutes: number;
+  /** Apparent True Solar Time at birthplace (strictly isolated for Layer 2 BaZi) */
+  trueSolarTime: TrueSolarTime;
+}
+
+export interface HeliocentricPosition {
+  body: SolarSystemBodyId;
+  /** Heliocentric ecliptic longitude in [0, 360) degrees */
+  longitudeDeg: number;
+  /** Heliocentric ecliptic latitude in [-90, 90] degrees */
+  latitudeDeg: number;
+  /** Heliocentric distance in Astronomical Units (AU) */
+  distanceAu: number;
+  /** Heliocentric ecliptic Cartesian X (AU) */
+  xAu: number;
+  /** Heliocentric ecliptic Cartesian Y (AU) */
+  yAu: number;
+  /** Heliocentric ecliptic Cartesian Z (AU) */
+  zAu: number;
+}
+
+export interface GeocentricBodyState {
+  body: GeocentricBodyId;
+  /**
+   * Geocentric apparent tropical ecliptic longitude in [0, 360) degrees
+   * (GeoVector with aberration=true -> Ecliptic of date).
+   */
+  apparentEclipticLongitudeDeg: number;
+  /** Geocentric apparent ecliptic latitude in [-90, 90] degrees */
+  apparentEclipticLatitudeDeg: number;
+  /** Geocentric distance in AU */
+  distanceAu: number;
+  /**
+   * Apparent ecliptic longitude angular speed in deg/day, computed using wrap-safe modulo:
+   * ((lon2 - lon1 + 540) % 360) - 180.
+   * Negative indicates apparent retrograde motion.
+   */
+  longitudeSpeedDegPerDay: number;
+  /** True when longitudeSpeedDegPerDay < 0 (always false for Sun and Moon) */
+  isRetrograde: boolean;
+  /** True when |speed| is near zero station threshold */
+  isStationary: boolean;
+  /** Local horizontal altitude in [-90, 90] degrees (topocentric at birthplace) */
+  altitudeDeg: number;
+  /** Local horizontal azimuth in [0, 360) degrees (0=N, 90=E, 180=S, 270=W) for Local Space */
+  azimuthDeg: number;
+  /** True when altitudeDeg >= 0 */
+  isAboveHorizon: boolean;
+}
+
+export interface LunarAuxPoints {
+  /** Mean Lunar North Node ecliptic longitude [0, 360) */
+  meanNorthNodeLonDeg: number;
+  /** True (osculating) Lunar North Node ecliptic longitude [0, 360) */
+  trueNorthNodeLonDeg: number;
+  /** Mean Lunar South Node ecliptic longitude [0, 360) */
+  meanSouthNodeLonDeg: number;
+  /** True Lunar South Node ecliptic longitude [0, 360) */
+  trueSouthNodeLonDeg: number;
+  /** Mean Lunar Apogee ecliptic longitude [0, 360) (astronomical basis for YueBei) */
+  lunarApogeeLonDeg: number;
+  /**
+   * Accumulated axial precession offset in degrees relative to J2000.0
+   * (~50.29 arcsec/year = 1° per ~71.58 years) for dynamic sidereal mansion rotation.
+   */
+  precessionFromJ2000Deg: number;
+  /**
+   * Approximate total precession drift since Han-era reference (~2000 years ago, ~28° at J2000),
+   * dynamically adjusted by birth year so 28-mansion overlays never hardcode static alignment.
+   */
+  precessionSinceHanRefDeg: number;
+}
+
+export interface LocalHorizonAngles {
+  /** Local Apparent Sidereal Time in [0, 360) degrees */
+  lstDeg: number;
+  /** Eastern horizon intersection with ecliptic (ASC) in [0, 360) degrees */
+  ascendantLonDeg: number;
+  /** Upper meridian intersection with ecliptic (MC) in [0, 360) degrees */
+  midheavenLonDeg: number;
+  /** Western horizon intersection (DSC = (ASC + 180) % 360) */
+  descendantLonDeg: number;
+  /** Lower meridian intersection (IC = (MC + 180) % 360) */
+  imumCoeliLonDeg: number;
+  /** Birth hemisphere derived from latitude */
+  hemisphere: Hemisphere;
+  /** True when |latitude| >= 66.5° (Arctic/Antarctic circle, where Placidus fails) */
+  isPolarCircle: boolean;
+}
+
+export interface RetrogradeWindow {
+  planet: FivePlanetId;
+  /** Exact ISO 8601 UTC when apparent speed crosses 0 into negative (< 1 min root precision) */
+  stationRetrogradeUtc: string;
+  /** Apparent geocentric ecliptic longitude at station retrograde [0, 360) */
+  stationRetrogradeLonDeg: number;
+  /** Exact ISO 8601 UTC when apparent speed crosses 0 back into positive (< 1 min root precision) */
+  stationDirectUtc: string;
+  /** Apparent geocentric ecliptic longitude at station direct [0, 360) */
+  stationDirectLonDeg: number;
+  /** Station high-volatility window around retrograde turn: stationRetrogradeUtc - 3 days */
+  retrogradeStationWindowStartUtc: string;
+  /** Station high-volatility window around retrograde turn: stationRetrogradeUtc + 3 days */
+  retrogradeStationWindowEndUtc: string;
+  /** Station high-volatility window around direct turn: stationDirectUtc - 3 days */
+  directStationWindowStartUtc: string;
+  /** Station high-volatility window around direct turn: stationDirectUtc + 3 days */
+  directStationWindowEndUtc: string;
+}
+
+export interface ZodiacIngressEvent {
+  planet: FivePlanetId;
+  /** Exact ISO 8601 UTC of crossing a 30° tropical ecliptic boundary (< 1 min precision) */
+  utcIso: string;
+  /** Boundary ecliptic longitude: 0, 30, 60, ..., 330 */
+  boundaryLonDeg: number;
+  /** Sector index 0..11 prior to crossing (sector k covers [k*30°, (k+1)*30°)) */
+  fromSectorIndex: number;
+  /** Sector index 0..11 after crossing */
+  toSectorIndex: number;
+  /** Crossing motion direction */
+  direction: 'direct' | 'retrograde';
+  /** True when planet enters toSectorIndex more than once within the query window (retrograde reentry) */
+  isReentry: boolean;
+}
+
+export type ExactAspectDeg = 0 | 90 | 120 | 180;
+export type NatalAspectTarget = ClassicalSevenBodyId | 'ASC';
+export type AspectPhase = 'applying' | 'exact' | 'separating';
+
+export interface TransitAspectEvent {
+  transitPlanet: FivePlanetId;
+  natalTarget: NatalAspectTarget;
+  aspectDeg: ExactAspectDeg;
+  /** Exact ISO 8601 UTC when angular separation equals aspectDeg (< 1 min precision) */
+  exactUtcIso: string;
+  /** Transit planet apparent ecliptic longitude at exact moment [0, 360) */
+  transitLonDeg: number;
+  /** Natal target ecliptic longitude [0, 360) */
+  natalLonDeg: number;
+  /** Residual orb in degrees at exactUtcIso (expected < 0.01°) */
+  orbDegAtExact: number;
+  /** Applying vs separating relative to query range start (or evaluation instant) */
+  phaseAtRangeStart: AspectPhase;
+  /** True if transit planet is retrograde at exactUtcIso */
+  isTransitRetrograde: boolean;
+}
+
+export interface TransitBundle {
+  range: TransitQueryRange;
+  retrogrades: RetrogradeWindow[];
+  ingresses: ZodiacIngressEvent[];
+  aspects: TransitAspectEvent[];
+}
+
+export interface BirthEphemerisSnapshot {
+  layer: 'layer1_physical';
+  schemaVersion: SchemaVersion;
+  input: BirthInput;
+  time: TimeResolution;
+  horizon: LocalHorizonAngles;
+  heliocentric: Record<SolarSystemBodyId, HeliocentricPosition>;
+  geocentric: Record<GeocentricBodyId, GeocentricBodyState>;
+  lunarAux: LunarAuxPoints;
+}
+
+export interface PhysicalAstroPayload extends BirthEphemerisSnapshot {
+  transits: TransitBundle;
+}
+
+// ============================================================================
+// LAYER 2: East-West Bilingual Symbolic Layer
+// STRICT PROHIBITION:
+//   - Never equate WuXing with WesternElement.
+//   - Never assign WuXing to OuterPlanetId (Uranus/Neptune/Pluto).
+//   - Never use naive "lowest percentage => supplement" logic for balanceNeed.
+// ============================================================================
+
+export type WuXing = 'wood' | 'fire' | 'earth' | 'metal' | 'water';
+export type WesternElement = 'fire' | 'earth' | 'air' | 'water';
+export type WesternModality = 'cardinal' | 'fixed' | 'mutable';
+
+export type ZodiacSignId =
+  | 'Aries'
+  | 'Taurus'
+  | 'Gemini'
+  | 'Cancer'
+  | 'Leo'
+  | 'Virgo'
+  | 'Libra'
+  | 'Scorpio'
+  | 'Sagittarius'
+  | 'Capricorn'
+  | 'Aquarius'
+  | 'Pisces';
+
+export type DignityStatus = 'domicile' | 'exaltation' | 'detriment' | 'fall' | 'peregrine';
+
+export interface HiddenStemEntry {
+  stem: string;
+  element: WuXing;
+  role: 'main' | 'middle' | 'residual';
+  /** Ratio within the Earthly Branch (sum of ratios for a branch = 1.0) */
+  weightRatio: number;
+}
+
+export interface BaZiPillar {
+  /** Heavenly Stem (天干: 甲乙丙丁戊己庚辛壬癸) */
+  stem: string;
+  /** Earthly Branch (地支: 子丑寅卯辰巳午未申酉戌亥) */
+  branch: string;
+  /** Combined GanZhi string (e.g. '戊辰') */
+  ganZhi: string;
+  stemElement: WuXing;
+  branchElement: WuXing;
+  stemYinYang: 'yang' | 'yin';
+  hiddenStems: HiddenStemEntry[];
+}
+
+export interface HemisphereWarning {
+  active: boolean;
+  hemisphere: Hemisphere;
+  message: string;
+}
+
+export interface DaYunCycle {
+  index: number;
+  stem: string;
+  branch: string;
+  ganZhi: string;
+  startAge: number;
+  endAge: number;
+  startYear: number;
+  endYear: number;
+}
+
+export interface BaZiChart {
+  ziHourSect: ZiHourSect;
+  ziHourSectLabel: string;
+  hemisphereWarning: HemisphereWarning | null;
+  pillars: {
+    year: BaZiPillar;
+    month: BaZiPillar;
+    day: BaZiPillar;
+    hour: BaZiPillar;
+  };
+  dayMaster: {
+    stem: string;
+    element: WuXing;
+    yinYang: 'yang' | 'yin';
+  };
+  solarTermContext: {
+    currentSolarTerm: string;
+    currentSolarTermUtcIso: string | null;
+    nextSolarTerm: string;
+    nextSolarTermUtcIso: string | null;
+    monthBranchSourceNote: string;
+  };
+  dayun: {
+    isForward: boolean;
+    startAgeYears: number;
+    startAgeMonths: number;
+    startAgeDays: number;
+    startDateIso: string;
+    cycles: DaYunCycle[];
+  };
+  currentTimeline: {
+    referenceUtcIso: string;
+    currentDayunIndex: number | null;
+    /** 0..1 progress within active 10-year DaYun cycle */
+    currentDayunProgress: number;
+    liunian: {
+      year: number;
+      stem: string;
+      branch: string;
+      ganZhi: string;
+      note: string;
+    };
+    liuyue: {
+      stem: string;
+      branch: string;
+      ganZhi: string;
+      solarTermName: string;
+    };
+    sanyuanJiuyun: {
+      birthYuan: string;
+      birthYun: number;
+      currentYuan: string;
+      currentYun: number;
+    };
+  };
+}
+
+export interface FiveElementQuantification {
+  /** Final 4-layer weighted scores prior to normalization */
+  rawScores: Record<WuXing, number>;
+  /** Normalized percentages summing to 100.0 */
+  normalizedPercentages: Record<WuXing, number>;
+  /** Transparent intermediate stages of the 4-layer model */
+  layerBreakdown: {
+    /** Layer 1: Position base weights (Total 100: YG8 YZ10 MG12 MZ26 DG10 DZ14 HG10 HZ10) */
+    basePositionWeights: {
+      yearStem: 8;
+      yearBranch: 10;
+      monthStem: 12;
+      monthBranch: 26;
+      dayStem: 10;
+      dayBranch: 14;
+      hourStem: 10;
+      hourBranch: 10;
+    };
+    afterHiddenStems: Record<WuXing, number>;
+    afterSeasonalStrength: Record<WuXing, number>;
+    afterRootAndBranchRelations: Record<WuXing, number>;
+    isSeasonalEarthMonth: boolean;
+    appliedModifiers: string[];
+  };
+}
+
+/**
+ * Dimension 1 (Resonance Sensitivity): How sensitive the native chart is to each of the 5 visible planets.
+ * Strictly separated from BalanceNeedProfile!
+ */
+export interface PlanetResonanceProfile {
+  planet: FivePlanetId;
+  easternName: '岁星' | '荧惑' | '镇星' | '太白' | '辰星';
+  element: WuXing;
+  /** Normalized WuXing percentage from 4-layer model (0..100) */
+  elementPercentage: number;
+  /** Baseline multiplier centered at 20% = 1.0x */
+  baseMultiplier: number;
+  /** Fine adjustment from natal planetary motion (direct / retrograde / stationary) */
+  motionModifier: number;
+  /** Fine adjustment from natal horizon visibility (above vs below horizon) */
+  horizonModifier: number;
+  /** Final planetary resonance sensitivity multiplier */
+  resonanceWeight: number;
+}
+
+export type DayMasterStrength = 'very_weak' | 'weak' | 'balanced' | 'strong' | 'very_strong';
+export type SeasonalClimate = 'cold_wet' | 'cold_dry' | 'warm_damp' | 'hot_dry' | 'mild_balanced';
+
+/**
+ * Dimension 2 (Climate & Balance Need): What elemental energy actually harmonizes the chart.
+ * Computed from Day Master strength + seasonal climate (寒暖燥湿), NEVER from naive "lowest % => supplement".
+ */
+export interface BalanceNeedProfile {
+  dayMasterStrength: DayMasterStrength;
+  /** Support ratio (Resource + Peer) / Total in [0, 1] */
+  dayMasterSupportRatio: number;
+  seasonalClimate: SeasonalClimate;
+  climateNote: string;
+  favorableElements: WuXing[];
+  unfavorableElements: WuXing[];
+  neutralElements: WuXing[];
+  /** Signed balance preference per WuXing in [-1, 1]; positive = helpful, negative = aggravating */
+  scores: Record<WuXing, number>;
+  /**
+   * Diagnostic guardrail: true when the lowest-percentage WuXing is NOT placed in favorableElements
+   * (e.g., scorching summer Wu-month fire-dry chart where scarce Wood would fuel fire).
+   */
+  antiNaiveDeficiencyTriggered: boolean;
+}
+
+export interface WholeSignHouseEntry {
+  houseNumber: number;
+  zodiacId: ZodiacSignId;
+  zodiacCn: string;
+  westernElement: WesternElement;
+  easternPalaceName: string;
+  earthlyBranch: string;
+  startLonDeg: number;
+  endLonDeg: number;
+  bodiesInHouse: GeocentricBodyId[];
+}
+
+export interface QiZhengEntry {
+  body: ClassicalSevenBodyId;
+  easternName: string;
+  wuXing: WuXing | 'yang_luminary' | 'yin_luminary';
+  zodiacId: ZodiacSignId;
+  zodiacCn: string;
+  dignity: DignityStatus;
+  dignityCn: string;
+  houseNumber: number;
+  apparentLongitudeDeg: number;
+  isRetrograde: boolean;
+}
+
+export interface EastWestWheelAlignment {
+  sunAlignment: {
+    sectorIndex: number;
+    zodiacId: ZodiacSignId;
+    zodiacCn: string;
+    westernElement: WesternElement;
+    westernModality: WesternModality;
+    solarTermCn: string;
+    earthlyBranch: string;
+    laterHeavenBagua: string;
+    seasonalWuXing: WuXing;
+    /** Explicit explanation of seasonal climate (WuXing) vs psychological modality (Western 4 elements) */
+    dimensionComplementNote: string;
+  };
+  /** Compass cardinal orientation instruction respecting Northern vs Southern hemisphere */
+  compassOrientation: {
+    topLabel: string;
+    bottomLabel: string;
+    leftLabel: string;
+    rightLabel: string;
+    isSouthernFlip: boolean;
+  };
+  wholeSignHouses: WholeSignHouseEntry[];
+  sevenGovernorsAndFourRemainders: {
+    qizheng: QiZhengEntry[];
+    siyu: {
+      luohou: { name: '罗睺'; astronomicalBasis: 'Lunar North Node'; longitudeDeg: number; zodiacId: ZodiacSignId };
+      jidu: { name: '计都'; astronomicalBasis: 'Lunar South Node'; longitudeDeg: number; zodiacId: ZodiacSignId };
+      yuebei: { name: '月孛'; astronomicalBasis: 'Mean Lunar Apogee'; longitudeDeg: number; zodiacId: ZodiacSignId };
+      ziqi: { name: '紫炁'; astronomicalBasis: 'Classical virtual 28-year cycle (non-physical marker)'; note: string };
+    };
+  };
+  /** Macro era backdrop: strictly separates Sanyuan Jiuyun, Jupiter-Saturn Era, and Outer Planets from WuXing */
+  macroEraContext: {
+    sanyuanJiuyun: {
+      birthPeriodNumber: number;
+      birthLabel: string;
+      currentPeriodNumber: number;
+      currentLabel: string;
+      currentRangeYears: [number, number];
+    };
+    jupiterSaturnEra: {
+      element: WesternElement;
+      label: string;
+      rangeYears: [number, number];
+    };
+    outerPlanetsEraLayer: Array<{
+      body: OuterPlanetId;
+      zodiacId: ZodiacSignId;
+      zodiacCn: string;
+      apparentLongitudeDeg: number;
+      /** Explicitly confirms no WuXing assignment */
+      wuXingAssigned: false;
+      eraNote: string;
+    }>;
+  };
+}
+
+export interface BaZiQuantificationResult {
+  bazi: BaZiChart;
+  quantification: FiveElementQuantification;
+  resonanceProfiles: Record<FivePlanetId, PlanetResonanceProfile>;
+  balanceNeed: BalanceNeedProfile;
+}
+
+export interface MetaphysicsFusionPayload extends BaZiQuantificationResult {
+  layer: 'layer2_symbolic';
+  schemaVersion: SchemaVersion;
+  wheelAlignment: EastWestWheelAlignment;
+}
+
+// ============================================================================
+// LAYER 3: Personal Cosmology Layer (Phase 2 — Agent 4 & Agent 5)
+// ============================================================================
+
+export type SourceTag = '[物理观测]' | '[符号隐喻]' | '[行动参考]';
+
+export type WindowArchetype =
+  | 'expansion'
+  | 'consolidation_review'
+  | 'breakthrough'
+  | 'calibration_recharge';
+
+export interface TaggedStatement {
+  tag: SourceTag;
+  text: string;
+}
+
+export interface CosmologyAdviceWindow {
+  id: string;
+  startUtcIso: string;
+  endUtcIso: string;
+  title: string;
+  archetype: WindowArchetype;
+  personalRelevanceScore: number;
+  triggerPlanets: FivePlanetId[];
+  statements: TaggedStatement[];
+}
+
+export interface PersonalCosmologyPayload {
+  layer: 'layer3_cosmology';
+  schemaVersion: SchemaVersion;
+  summaryStatements: TaggedStatement[];
+  windows: CosmologyAdviceWindow[];
+  culturalFootnotes: Array<{
+    key: string;
+    title: string;
+    explanation: string;
+    tag: SourceTag;
+  }>;
+}
+
+// ============================================================================
+// Root Snapshot & Engine Module Contracts
+// ============================================================================
+
+export interface CosmosSnapshot {
+  schemaVersion: SchemaVersion;
+  generatedAtUtc: string;
+  layer1: PhysicalAstroPayload;
+  layer2: MetaphysicsFusionPayload;
+  layer3?: PersonalCosmologyPayload;
+}
