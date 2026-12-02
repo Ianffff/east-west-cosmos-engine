@@ -71,10 +71,9 @@ describe('Apparent tropical ephemerides', () => {
     }
   });
 
-  it.each(golden.cases)('$id preserves one heliocentric frame and coherent Cartesian vectors', ({ input, expectedEphemeris: ref }) => {
+  it.each(golden.cases)('$id uses the true ecliptic of date and coherent heliocentric Cartesian vectors', ({ input, expectedEphemeris: ref }) => {
     const snap = computeBirthEphemeris(input as BirthInput);
     expect(Object.keys(snap.heliocentric).sort()).toEqual([...heliocentricBodies].sort());
-    const frames = { j2000: true, ofDate: true };
     for (const body of heliocentricBodies) {
       const s = snap.heliocentric[body];
       expect(s.body).toBe(body);
@@ -82,20 +81,16 @@ describe('Apparent tropical ephemerides', () => {
       const radius = Math.hypot(s.xAu, s.yAu, s.zAu);
       expect(radius).toBeCloseTo(s.distanceAu, 7);
       if (body === 'Sun') {
-        expect(radius).toBe(0);
+        expect(s).toMatchObject({ distanceAu: 0, xAu: 0, yAu: 0, zAu: 0, longitudeDeg: 0, latitudeDeg: 0 });
         continue;
       }
       const r = ref.heliocentric[body];
       expect(Math.abs(radius / r.distanceAu - 1)).toBeLessThan(0.002);
       expect(angleError(s.longitudeDeg, Math.atan2(s.yAu, s.xAu) * radToDeg)).toBeLessThan(1e-4);
       expect(s.latitudeDeg).toBeCloseTo(Math.atan2(s.zAu, Math.hypot(s.xAu, s.yAu)) * radToDeg, 5);
-      for (const frame of ['j2000', 'ofDate'] as const) {
-        frames[frame] &&= angleError(s.longitudeDeg, r[`${frame}LongitudeDeg`]) < 0.03
-          && Math.abs(s.latitudeDeg - r[`${frame}LatitudeDeg`]) < 0.03;
-      }
+      expect(angleError(s.longitudeDeg, r.ofDateLongitudeDeg), body).toBeLessThan(0.03);
+      expect(Math.abs(s.latitudeDeg - r.ofDateLatitudeDeg), body).toBeLessThan(0.03);
     }
-    // The frozen heliocentric interface does not specify J2000 versus ecliptic of date.
-    expect(frames.j2000 || frames.ofDate).toBe(true);
   });
 
   it.each(golden.cases)('$id matches the local horizon and lunar auxiliary points', ({ input, expectedEphemeris: ref }) => {

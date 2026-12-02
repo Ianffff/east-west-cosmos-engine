@@ -4707,7 +4707,8 @@
     "astronomyEngine": "https://github.com/cosinekitty/astronomy/blob/master/source/js/README.md",
     "meeus": "Jean Meeus, Astronomical Algorithms, 2nd ed., ISBN 9780943396613, ch. 25 and 28",
     "iana": "https://www.iana.org/time-zones",
-    "lunar": "https://github.com/6tail/lunar-javascript"
+    "lunar": "https://github.com/6tail/lunar-javascript",
+    "jplHorizons": "https://ssd-api.jpl.nasa.gov/doc/horizons.html"
   },
   "swissEphemerisDataSha256": {
     "sepl_18.se1": "9f057b316b1890a7f9340d0bf92db96edbab4939dbcc54762b62f6a70a059eb0",
@@ -4719,6 +4720,8 @@
       "event": "station_retrograde",
       "boundaryLonDeg": null,
       "swissUtcIso": "2017-04-09T23:14:19.903Z",
+      "swissLongitudeDeg": 34.847395068,
+      "swissSpeedDegPerDay": 0,
       "astronomyEngineUtcIso": "2017-04-09T23:08:59.919Z",
       "absoluteDifferenceMinutes": 5.333066667
     },
@@ -4727,6 +4730,8 @@
       "event": "station_retrograde",
       "boundaryLonDeg": null,
       "swissUtcIso": "2025-07-13T04:07:19.855Z",
+      "swissLongitudeDeg": 1.934416542,
+      "swissSpeedDegPerDay": 0,
       "astronomyEngineUtcIso": "2025-07-13T03:59:57.388Z",
       "absoluteDifferenceMinutes": 7.37445
     },
@@ -4735,6 +4740,8 @@
       "event": "ingress",
       "boundaryLonDeg": 0,
       "swissUtcIso": "2025-05-25T03:35:52.706Z",
+      "swissLongitudeDeg": 0,
+      "swissSpeedDegPerDay": 0.075367080,
       "astronomyEngineUtcIso": "2025-05-25T04:16:36.800Z",
       "absoluteDifferenceMinutes": 40.7349
     },
@@ -4743,8 +4750,34 @@
       "event": "ingress",
       "boundaryLonDeg": 0,
       "swissUtcIso": "2025-09-01T08:06:01.584Z",
+      "swissLongitudeDeg": 0,
+      "swissSpeedDegPerDay": -0.069547192,
       "astronomyEngineUtcIso": "2025-09-01T07:14:12.117Z",
       "absoluteDifferenceMinutes": 51.82445
+    }
+  ],
+  "regularIngressPrecisionProbes": [
+    {
+      "planet": "Venus",
+      "event": "ingress",
+      "boundaryLonDeg": 210,
+      "swissUtcIso": "2026-09-10T08:06:49.596Z",
+      "swissLongitudeDeg": 210,
+      "swissSpeedDegPerDay": 0.656080781,
+      "astronomyEngineUtcIso": "2026-09-10T08:12:43.513Z",
+      "jplHorizonsUtcIso": "2026-09-10T08:06:50.847Z",
+      "verificationBasis": "Swiss Ephemeris 2.10.03 DE441 file, SEFLG_SWIEPH and SPEED; independent JPL Horizons DE441 quantity 31 geocentric sampling at 1-minute intervals with interpolation; Astronomy Engine 2.1.19 GeoVector(true) -> Ecliptic longitude root"
+    },
+    {
+      "planet": "Venus",
+      "event": "ingress",
+      "boundaryLonDeg": 210,
+      "swissUtcIso": "2026-10-25T09:09:48.044Z",
+      "swissLongitudeDeg": 210,
+      "swissSpeedDegPerDay": -0.610701755,
+      "astronomyEngineUtcIso": "2026-10-25T08:56:57.675Z",
+      "jplHorizonsUtcIso": "2026-10-25T09:09:46.036Z",
+      "verificationBasis": "Swiss Ephemeris 2.10.03 DE441 file, SEFLG_SWIEPH and SPEED; independent JPL Horizons DE441 quantity 31 geocentric sampling at 1-minute intervals with interpolation; Astronomy Engine 2.1.19 GeoVector(true) -> Ecliptic longitude root"
     }
   ]
 }

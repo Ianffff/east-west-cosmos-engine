@@ -9,6 +9,15 @@ import golden from './goldenCases.json';
 
 const { equationOfTimeMaxErrorMinutes, trueSolarTimeMaxErrorSeconds } = golden.precisionStandards;
 
+function atCivilTime(ianaTimezoneOverride: string, wall: string, latitude: number, longitude: number): BirthInput {
+  const fields = new Date(`${wall}Z`);
+  return {
+    ianaTimezoneOverride, latitude, longitude, gender: 'female',
+    year: fields.getUTCFullYear(), month: fields.getUTCMonth() + 1, day: fields.getUTCDate(),
+    hour: fields.getUTCHours(), minute: fields.getUTCMinutes(), second: fields.getUTCSeconds(),
+  };
+}
+
 describe('Historical civil time and apparent solar time', () => {
   it.each(golden.cases)('$id resolves civil/UTC time, DST and apparent solar time', ({ input, expectedTime }) => {
     const result = resolveBirthTime(input as BirthInput);
@@ -95,5 +104,93 @@ describe('Historical civil time and apparent solar time', () => {
     expect(atDst.usageScope).toBe('bazi_only');
     expect(atStandard.isoLocalLike).toBe(atDst.isoLocalLike);
     expect(atStandard.deltaFromCivilMinutes - atDst.deltaFromCivilMinutes).toBeCloseTo(60, 6);
+  });
+});
+
+describe('G1-02 signed IANA SAVE and civil-time transitions', () => {
+  // Independent IANA 2026f TZif values from zic and Python zoneinfo. Keep both the
+  // standard and negative-SAVE seasons, because equal wall offsets can have different meanings.
+  it.each([
+    ['Europe/Dublin', '1990-01-15', '1990-01-15T12:00:00.000Z', 53.3498, -6.26, 60, 0, '+00:00'],
+    ['Europe/Dublin', '1990-07-15', '1990-07-15T11:00:00.000Z', 53.3498, -6.26, 60, 60, '+01:00'],
+    ['Africa/Casablanca', '2024-03-20', '2024-03-20T12:00:00.000Z', 33.5731, -7.5898, 60, 0, '+00:00'],
+    ['Africa/Casablanca', '2024-07-15', '2024-07-15T11:00:00.000Z', 33.5731, -7.5898, 60, 60, '+01:00'],
+    ['Australia/Lord_Howe', '2024-01-15', '2024-01-15T01:00:00.000Z', -31.55, 159.08, 630, 660, '+11:00'],
+  ] as const)('%s on %s uses the signed IANA SAVE', (zone, date, utcIso, lat, lon, standard, actual, offset) => {
+    const civil = `${date}T12:00:00`;
+    expect(resolveBirthTime(atCivilTime(zone, civil, lat, lon))).toMatchObject({
+      ianaTimezone: zone, utcIso, civilLocalIso: `${civil}${offset}`,
+      standardOffsetMinutes: standard, actualOffsetMinutes: actual, dstOffsetMinutes: actual - standard,
+      isDst: actual !== standard,
+    });
+  });
+
+  it.each([
+    {
+      zone: 'Asia/Shanghai', lat: 39.9042, lon: 116.4074, wall: '1991-09-15T01:30:00',
+      earlier: ['1991-09-14T16:30:00.000Z', '+09:00', 540, 480],
+      later: ['1991-09-14T17:30:00.000Z', '+08:00', 480, 480],
+    },
+    {
+      zone: 'America/New_York', lat: 40.7128, lon: -74.006, wall: '1986-10-26T01:30:00',
+      earlier: ['1986-10-26T05:30:00.000Z', '-04:00', -240, -300],
+      later: ['1986-10-26T06:30:00.000Z', '-05:00', -300, -300],
+    },
+    {
+      zone: 'Australia/Lord_Howe', lat: -31.55, lon: 159.08, wall: '2024-04-07T01:45:00',
+      earlier: ['2024-04-06T14:45:00.000Z', '+11:00', 660, 630],
+      later: ['2024-04-06T15:15:00.000Z', '+10:30', 630, 630],
+    },
+    {
+      zone: 'Africa/Casablanca', lat: 33.5731, lon: -7.5898, wall: '2026-09-20T01:30:00',
+      earlier: ['2026-09-20T00:30:00.000Z', '+01:00', 60, 60],
+      later: ['2026-09-20T01:30:00.000Z', '+00:00', 0, 0],
+    },
+  ] as const)('$zone $wall folds deterministically with both offsets', (fixture) => {
+    const input = atCivilTime(fixture.zone, fixture.wall, fixture.lat, fixture.lon);
+    expect(resolveBirthTime(input)).toEqual(resolveBirthTime({ ...input, ambiguousTimePreference: 'earlier' }));
+    for (const ambiguousTimePreference of ['earlier', 'later'] as const) {
+      const [utcIso, offset, actual, standard] = fixture[ambiguousTimePreference];
+      expect(resolveBirthTime({ ...input, ambiguousTimePreference })).toMatchObject({
+        utcIso, civilLocalIso: `${fixture.wall}${offset}`,
+        standardOffsetMinutes: standard, actualOffsetMinutes: actual, dstOffsetMinutes: actual - standard,
+        isDst: actual !== standard,
+      });
+    }
+  });
+
+  it.each([
+    ['Asia/Shanghai', 39.9042, 116.4074, '1991-04-14', '1991-04-13T17:59:59.000Z', '1991-04-13T18:00:00.000Z'],
+    ['America/New_York', 40.7128, -74.006, '1986-04-27', '1986-04-27T06:59:59.000Z', '1986-04-27T07:00:00.000Z'],
+  ] as const)('%s rejects a spring gap and resolves the adjacent valid seconds', (zone, lat, lon, date, before, after) => {
+    const invalid = atCivilTime(zone, `${date}T02:30:00`, lat, lon);
+    for (const ambiguousTimePreference of [undefined, 'earlier', 'later'] as const) {
+      expect(() => resolveBirthTime({ ...invalid, ambiguousTimePreference })).toThrow(/nonexistent/i);
+    }
+    expect(resolveBirthTime(atCivilTime(zone, `${date}T01:59:59`, lat, lon)).utcIso).toBe(before);
+    expect(resolveBirthTime(atCivilTime(zone, `${date}T03:00:00`, lat, lon)).utcIso).toBe(after);
+  });
+
+  it.each([
+    {
+      zone: 'Africa/Monrovia', lat: 6.3005, lon: -10.7969, wall: '1972-01-06T12:00:00',
+      utcIso: '1972-01-06T12:44:30.000Z', offsetSeconds: -2670,
+    },
+    {
+      zone: 'Asia/Shanghai', lat: 31.2304, lon: 121.4737, wall: '1900-01-15T12:00:00',
+      utcIso: '1900-01-15T03:54:17.000Z', offsetSeconds: 29143,
+    },
+  ])('$zone $wall retains historical offset seconds in civilLocalIso', (fixture) => {
+    const result = resolveBirthTime(atCivilTime(fixture.zone, fixture.wall, fixture.lat, fixture.lon));
+    expect(result.utcIso).toBe(fixture.utcIso);
+    expect(result.actualOffsetMinutes).toBe(fixture.offsetSeconds / 60);
+    expect(result.standardOffsetMinutes).toBe(fixture.offsetSeconds / 60);
+    expect(result.dstOffsetMinutes).toBe(0);
+    expect(result.civilLocalIso.startsWith(fixture.wall)).toBe(true);
+    const suffix = /^([+-])(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(result.civilLocalIso.slice(fixture.wall.length));
+    expect(suffix, result.civilLocalIso).not.toBeNull();
+    const [, sign, hours, minutes, seconds = '0'] = suffix!;
+    const offsetInText = (sign === '-' ? -1 : 1) * (Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds));
+    expect(offsetInText, result.civilLocalIso).toBe(fixture.offsetSeconds);
   });
 });

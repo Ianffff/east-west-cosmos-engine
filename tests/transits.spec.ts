@@ -1,12 +1,13 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { computeBirthEphemeris } from '../src/engine/ephemeris';
+import { computeBirthEphemeris, getApparentGeocentricLongitudeDeg } from '../src/engine/ephemeris';
 import { computePhysicalAstroPayload, computeTransits } from '../src/engine/transits';
-import type { BirthInput, TransitAspectEvent, TransitBundle } from '../types/cosmos.schema';
+import type { BirthInput, FivePlanetId, TransitAspectEvent, TransitBundle } from '../types/cosmos.schema';
 import golden from './goldenCases.json';
 
 const THREE_DAYS_MS = 3 * 86_400_000;
 const GATE_MINUTES = 5;
 const ROOT_MINUTES = 1;
+const ARC_MINUTE_DEG = 1 / 60;
 const withTransits = golden.cases.filter((fixture) => fixture.transitRange && fixture.expectedTransits);
 const loop = golden.cases.find(({ id }) => id.startsWith('GC-17-'))!;
 
@@ -130,5 +131,48 @@ describe('Transit event scan', () => {
     const defaults = computePhysicalAstroPayload(input).transits;
     expect(Date.parse(defaults.range.endUtc)).toBeGreaterThan(Date.parse(defaults.range.startUtc));
     expect(defaults.aspects.length).toBeGreaterThan(0);
+  });
+});
+
+describe('G1-01 dual event precision thresholds', () => {
+  const probes = [...golden.referenceModelDifferences, ...golden.regularIngressPrecisionProbes];
+
+  it.each(probes)('$planet $event at $swissUtcIso meets the fixed-model and Swiss Ephemeris thresholds', (probe) => {
+    const planet = probe.planet as FivePlanetId;
+    const referenceMs = Date.parse(probe.swissUtcIso);
+    const dayMs = 86_400_000;
+    const { ingresses, retrogrades } = computeTransits(computeBirthEphemeris(loop.input as BirthInput), {
+      startUtc: new Date(referenceMs - dayMs).toISOString(),
+      endUtc: new Date(referenceMs + dayMs).toISOString(),
+    });
+    const durationMessage = `${probe.planet} ${probe.event} relative to ${probe.swissUtcIso}`;
+    let actualUtc: string;
+    if (probe.event === 'ingress') {
+      const direction = probe.swissSpeedDegPerDay > 0 ? 'direct' : 'retrograde';
+      const entries = ingresses.filter((event) =>
+        event.planet === planet && event.boundaryLonDeg === probe.boundaryLonDeg && event.direction === direction,
+      );
+      expect(entries, durationMessage).toHaveLength(1);
+      actualUtc = entries[0]!.utcIso;
+    } else {
+      const stations = retrogrades.filter((event) => event.planet === planet);
+      expect(stations, durationMessage).toHaveLength(1);
+      actualUtc = stations[0]!.stationRetrogradeUtc;
+    }
+
+    const fixedRootError = dateErrorMinutes(actualUtc, probe.astronomyEngineUtcIso);
+    expect(fixedRootError, `fixed-model root for ${durationMessage}`).toBeLessThan(ROOT_MINUTES);
+    const longitudeAtSwiss = getApparentGeocentricLongitudeDeg(planet, referenceMs);
+    expect(angleError(longitudeAtSwiss, probe.swissLongitudeDeg), `angular residual for ${durationMessage}`).toBeLessThan(ARC_MINUTE_DEG);
+
+    const crossModelError = dateErrorMinutes(actualUtc, probe.swissUtcIso);
+    if (probe.event === 'station_retrograde') {
+      const isInner = planet === 'Mercury' || planet === 'Venus';
+      expect(crossModelError, durationMessage).toBeLessThanOrEqual(isInner ? 10 : 15);
+    } else if (Math.abs(probe.swissSpeedDegPerDay) < 0.25) {
+      expect(crossModelError, durationMessage).toBeLessThanOrEqual(60);
+    } else {
+      expect(crossModelError, durationMessage).toBeLessThan(GATE_MINUTES);
+    }
   });
 });
