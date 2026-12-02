@@ -8,7 +8,7 @@ import {
   SiderealTime,
 } from 'astronomy-engine';
 import { find } from 'geo-tz/all';
-import { DateTime, FixedOffsetZone } from 'luxon';
+import { DateTime } from 'luxon';
 import type { BirthInput, TimeResolution, TrueSolarTime } from '../../types/cosmos.schema';
 
 const MILLIS_PER_MINUTE = 60_000;
@@ -203,6 +203,16 @@ function resolveCivilInstant(
   return selected;
 }
 
+function formatCivilOffset(offsetSeconds: number): string {
+  const sign = offsetSeconds < 0 ? '-' : '+';
+  const magnitude = Math.abs(offsetSeconds);
+  const hours = String(Math.floor(magnitude / 3600)).padStart(2, '0');
+  const minutes = String(Math.floor(magnitude / 60) % 60).padStart(2, '0');
+  const seconds = magnitude % 60;
+  const offset = `${sign}${hours}:${minutes}`;
+  return seconds === 0 ? offset : `${offset}:${String(seconds).padStart(2, '0')}`;
+}
+
 /**
  * Resolves birthplace coordinates and civil wall-clock input into historical IANA time zone,
  * exact UTC timestamp, Julian Date (UTC), historical DST breakdown, and Apparent True Solar Time.
@@ -253,23 +263,26 @@ export function resolveBirthTime(input: BirthInput): TimeResolution {
     throw new RangeError(`Invalid or nonexistent birth civil time in ${resolvedZone}`);
   }
 
-  const { actualSeconds, standardSeconds } = selected.offset;
-  const actualOffsetMinutes = actualSeconds / 60;
-  const standardOffsetMinutes = standardSeconds / 60;
-  const dstOffsetMinutes = (actualSeconds - standardSeconds) / 60;
+  const { actualSeconds: actualOffsetSeconds, standardSeconds: standardOffsetSeconds } = selected.offset;
+  const dstOffsetSeconds = actualOffsetSeconds - standardOffsetSeconds;
+  const actualOffsetMinutes = actualOffsetSeconds / 60;
   const utcDate = new Date(selected.utcSeconds * 1000);
-  const civil = DateTime.fromJSDate(utcDate, { zone: FixedOffsetZone.instance(actualOffsetMinutes) });
-  const civilLocalIso = civil.toISO({ suppressMilliseconds: true })!.replace(/Z$/, '+00:00');
+  const civilWallClockIso = local.toISO({ includeOffset: false, suppressMilliseconds: true })!;
+  const civilLocalIso = civilWallClockIso + formatCivilOffset(actualOffsetSeconds);
 
   return {
     ianaTimezone: resolvedZone,
     civilLocalIso,
+    civilWallClockIso,
     utcIso: utcDate.toISOString(),
     julianDate: UNIX_EPOCH_JULIAN_DATE + utcDate.getTime() / MILLIS_PER_DAY,
-    standardOffsetMinutes,
+    standardOffsetMinutes: standardOffsetSeconds / 60,
     actualOffsetMinutes,
-    isDst: dstOffsetMinutes !== 0,
-    dstOffsetMinutes,
+    standardOffsetSeconds,
+    actualOffsetSeconds,
+    isDst: dstOffsetSeconds !== 0,
+    dstOffsetMinutes: dstOffsetSeconds / 60,
+    dstOffsetSeconds,
     trueSolarTime: calculateTrueSolarTime(utcDate, longitude, civilLocalIso, actualOffsetMinutes),
   };
 }
