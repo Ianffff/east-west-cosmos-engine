@@ -1,13 +1,15 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "meta": {
     "name": "East-West Cosmos Engine Bilingual Knowledge Dictionary",
     "nameCn": "个人宇宙全息时空引擎 · 东西方双语时空知识字典",
     "principles": [
       "刻度同源，元素互补：回归黄道 0°/90°/180°/270° 与二分二至、子午卯酉、坎离震兑为 100% 地球公转几何同源锚点；西方四元素（心理象性/模式）与东方五行（时令气候与生克系统）属于不同维度，绝不画等号。",
+      "中气起座，交节换月：西方回归黄道 30° 星座按中气起算（如白羊 0°–30° 为春分至谷雨前），东方子平月令按十二节切换（如卯月为惊蛰 345° 至清明 15°，辰月为清明 15° 至立夏 45°），两者起算边界相错 15°，严禁将任何整段 30° 星座等同于单一地支月。",
       "三王星不入五行：天王星、海王星、冥王星归属宏观时代背景层，严禁赋予东方五行属性或计入八字五行占比。",
       "破除缺啥补啥：五星共振灵敏度（resonanceWeight）与调候扶抑喜忌（balanceNeed）严格拆离；调候喜忌必须由日主强弱与月令寒暖燥湿综合决定。",
-      "整宫制同构：以物理上升点（ASC）所在 30° 星座为第 1 宫（命宫），依次排布十二宫，在南北极圈等高纬度地区同样 100% 数学稳定。"
+      "整宫制同构：以物理上升点（ASC）所在 30° 星座为第 1 宫（命宫），依次排布十二宫，在南北极圈等高纬度地区同样 100% 数学稳定。",
+      "热带与南半球方位边界：南半球罗盘南北翻转属于传统符号布局惯例；在南北回归线之间（|latitude| <= 23.4367°）正午太阳方位随赤纬在正北、天顶与正南间切换，严禁做普遍的“南半球正午恒偏北”物理断言。"
     ]
   },
   "equinoxSolsticeAnchors": [
@@ -68,16 +70,33 @@
       "westernModality": "cardinal",
       "westernModalityCn": "开创",
       "earthlyBranch": "卯",
+      "anchorBranchRole": "0° 中气锚点地支（春分/卯正），仅标定星座起点；整段 30° 跨越卯月与辰月两段交节月令",
       "laterHeavenBagua": "震",
       "baguaDirectionNorthern": "正东",
       "principalSolarTermCn": "春分",
       "principalSolarTermLonDeg": 0,
       "sectionalSolarTermCn": "清明",
       "sectionalSolarTermLonDeg": 15,
-      "seasonQuarter": "仲春",
+      "firstHalfJieMonth": {
+        "rangeDeg": [0, 15],
+        "solarTermCn": "春分",
+        "earthlyBranch": "卯",
+        "seasonQuarter": "仲春",
+        "seasonalWuXing": "wood",
+        "laterHeavenBagua": "震"
+      },
+      "secondHalfJieMonth": {
+        "rangeDeg": [15, 30],
+        "solarTermCn": "清明",
+        "earthlyBranch": "辰",
+        "seasonQuarter": "季春",
+        "seasonalWuXing": "earth",
+        "laterHeavenBagua": "巽"
+      },
+      "seasonQuarter": "仲春至季春交接（春分卯正起，清明转辰）",
       "seasonalWuXing": "wood",
-      "seasonalWuXingCn": "木（仲春生发）",
-      "dimensionComplementNote": "白羊座在西方占星属火象开创星座（象征行动爆发力与自我开启模式），绝非“木属性星座”；而太阳行经黄经 0°–30°（春分至谷雨前）对应东方仲春卯月木旺时令（表征北半球阳气升发、草木萌动的气候节律）。西方心理象性与东方时令气候五行属维度互补，绝不画等号。"
+      "seasonalWuXingCn": "锚点：木（0°–15° 仲春卯月）；15° 清明起转入土（季春辰月）",
+      "dimensionComplementNote": "白羊座（黄经 0°–30°）在西方占星属火象开创星座（象征行动爆发力与自我开启模式），绝非“木属性星座”；其 0° 起点锚定东方春分/卯正/震卦，但按东方十二节月令口径，0°–15°（春分至清明前）属仲春卯月木旺，15° 清明起至 30° 谷雨前已切换为季春辰月湿土过渡时令。西方心理象性与东方交节气候五行维度互补、起算边界相错 15°，绝不画等号。"
     },
     {
       "sectorIndex": 1,
@@ -90,16 +109,33 @@
       "westernModality": "fixed",
       "westernModalityCn": "固定",
       "earthlyBranch": "辰",
+      "anchorBranchRole": "30° 中气锚点地支（谷雨/辰中），仅标定星座起点；整段 30° 跨越辰月与巳月两段交节月令",
       "laterHeavenBagua": "巽",
       "baguaDirectionNorthern": "东南",
       "principalSolarTermCn": "谷雨",
       "principalSolarTermLonDeg": 30,
       "sectionalSolarTermCn": "立夏",
       "sectionalSolarTermLonDeg": 45,
-      "seasonQuarter": "季春",
+      "firstHalfJieMonth": {
+        "rangeDeg": [30, 45],
+        "solarTermCn": "谷雨",
+        "earthlyBranch": "辰",
+        "seasonQuarter": "季春",
+        "seasonalWuXing": "earth",
+        "laterHeavenBagua": "巽"
+      },
+      "secondHalfJieMonth": {
+        "rangeDeg": [45, 60],
+        "solarTermCn": "立夏",
+        "earthlyBranch": "巳",
+        "seasonQuarter": "孟夏",
+        "seasonalWuXing": "fire",
+        "laterHeavenBagua": "巽"
+      },
+      "seasonQuarter": "季春至孟夏交接（谷雨辰中起，立夏转巳）",
       "seasonalWuXing": "earth",
-      "seasonalWuXingCn": "土（季春湿土，带木余气）",
-      "dimensionComplementNote": "金牛座在西方占星属土象固定星座（象征物质稳定与感官累积）；太阳行经黄经 30°–60°（谷雨至小满前）对应东方季春辰月湿土过渡时令（承接春木余气、过渡入夏）。两者分别刻画心理固着模式与季节承转气候，虽字面皆见“土”而内涵分属不同体系，仍为维度互补关系。"
+      "seasonalWuXingCn": "锚点：土（30°–45° 季春辰月）；45° 立夏起转入火（孟夏巳月）",
+      "dimensionComplementNote": "金牛座（黄经 30°–60°）在西方占星属土象固定星座（象征物质稳定与感官累积）；其 30° 起点锚定谷雨/辰中，按东方十二节月令口径，30°–45°（谷雨至立夏前）属季春辰月湿土（带春木余气），45° 立夏起至 60° 小满前已切换为孟夏巳月火升时令。西方心理象性与东方交节气候五行分属不同体系且边界相错 15°，二者维度互补、绝不画等号。"
     },
     {
       "sectorIndex": 2,
@@ -112,16 +148,33 @@
       "westernModality": "mutable",
       "westernModalityCn": "变动",
       "earthlyBranch": "巳",
+      "anchorBranchRole": "60° 中气锚点地支（小满/巳中），仅标定星座起点；整段 30° 跨越巳月与午月两段交节月令",
       "laterHeavenBagua": "巽",
       "baguaDirectionNorthern": "东南",
       "principalSolarTermCn": "小满",
       "principalSolarTermLonDeg": 60,
       "sectionalSolarTermCn": "芒种",
       "sectionalSolarTermLonDeg": 75,
-      "seasonQuarter": "孟夏",
+      "firstHalfJieMonth": {
+        "rangeDeg": [60, 75],
+        "solarTermCn": "小满",
+        "earthlyBranch": "巳",
+        "seasonQuarter": "孟夏",
+        "seasonalWuXing": "fire",
+        "laterHeavenBagua": "巽"
+      },
+      "secondHalfJieMonth": {
+        "rangeDeg": [75, 90],
+        "solarTermCn": "芒种",
+        "earthlyBranch": "午",
+        "seasonQuarter": "仲夏",
+        "seasonalWuXing": "fire",
+        "laterHeavenBagua": "离"
+      },
+      "seasonQuarter": "孟夏至仲夏交接（小满巳中起，芒种转午）",
       "seasonalWuXing": "fire",
-      "seasonalWuXingCn": "火（孟夏阳升）",
-      "dimensionComplementNote": "双子座在西方占星属风象变动星座（象征信息流通、思辨与多维连接）；太阳行经黄经 60°–90°（小满至夏至前）对应东方孟夏巳月火升时令（北半球日照趋长、温热渐盛）。西方风象思维特质与东方孟夏火令气候分属不同观察维度，互为参照而不等价。"
+      "seasonalWuXingCn": "锚点：火（60°–75° 孟夏巳月）；75° 芒种起转入仲夏午月火旺",
+      "dimensionComplementNote": "双子座（黄经 60°–90°）在西方占星属风象变动星座（象征信息流通、思辨与多维连接）；其 60° 起点锚定小满/巳中，按东方十二节月令口径，60°–75°（小满至芒种前）属孟夏巳月，75° 芒种起至 90° 夏至前已进入仲夏午月。西方风象思维特质与东方夏火交节气候分属不同维度且起算边界相错 15°，互为参照而不等价。"
     },
     {
       "sectorIndex": 3,
@@ -134,16 +187,33 @@
       "westernModality": "cardinal",
       "westernModalityCn": "开创",
       "earthlyBranch": "午",
+      "anchorBranchRole": "90° 中气锚点地支（夏至/午正），仅标定星座起点；整段 30° 跨越午月与未月两段交节月令",
       "laterHeavenBagua": "离",
       "baguaDirectionNorthern": "正南",
       "principalSolarTermCn": "夏至",
       "principalSolarTermLonDeg": 90,
       "sectionalSolarTermCn": "小暑",
       "sectionalSolarTermLonDeg": 105,
-      "seasonQuarter": "仲夏",
+      "firstHalfJieMonth": {
+        "rangeDeg": [90, 105],
+        "solarTermCn": "夏至",
+        "earthlyBranch": "午",
+        "seasonQuarter": "仲夏",
+        "seasonalWuXing": "fire",
+        "laterHeavenBagua": "离"
+      },
+      "secondHalfJieMonth": {
+        "rangeDeg": [105, 120],
+        "solarTermCn": "小暑",
+        "earthlyBranch": "未",
+        "seasonQuarter": "季夏",
+        "seasonalWuXing": "earth",
+        "laterHeavenBagua": "坤"
+      },
+      "seasonQuarter": "仲夏至季夏交接（夏至午正起，小暑转未）",
       "seasonalWuXing": "fire",
-      "seasonalWuXingCn": "火（仲夏极旺）",
-      "dimensionComplementNote": "巨蟹座在西方占星属水象开创星座（象征情感滋养、归属感与内在保护）；而太阳行经黄经 90°–120°（夏至至大暑前）正是东方仲夏午月离火极旺之令。水象原型与盛夏离火并置最能直观说明：西方四元素与东方时令五行绝非同一维度，不可混淆等同。"
+      "seasonalWuXingCn": "锚点：火（90°–105° 仲夏午月）；105° 小暑起转入土（季夏未月）",
+      "dimensionComplementNote": "巨蟹座（黄经 90°–120°）在西方占星属水象开创星座（象征情感滋养、归属感与内在保护）；其 90° 起点与东方夏至/午正/离卦物理重合，按东方十二节月令口径，90°–105°（夏至至小暑前）属仲夏午月离火极旺，105° 小暑起至 120° 大暑前已切换为季夏未月燥土时令。水象原型与盛夏火土并置直观证明：西方四元素与东方交节五行维度互补、边界相错 15°，绝不可等同。"
     },
     {
       "sectorIndex": 4,
@@ -156,16 +226,33 @@
       "westernModality": "fixed",
       "westernModalityCn": "固定",
       "earthlyBranch": "未",
+      "anchorBranchRole": "120° 中气锚点地支（大暑/未中），仅标定星座起点；整段 30° 跨越未月与申月两段交节月令",
       "laterHeavenBagua": "坤",
       "baguaDirectionNorthern": "西南",
       "principalSolarTermCn": "大暑",
       "principalSolarTermLonDeg": 120,
       "sectionalSolarTermCn": "立秋",
       "sectionalSolarTermLonDeg": 135,
-      "seasonQuarter": "季夏",
+      "firstHalfJieMonth": {
+        "rangeDeg": [120, 135],
+        "solarTermCn": "大暑",
+        "earthlyBranch": "未",
+        "seasonQuarter": "季夏",
+        "seasonalWuXing": "earth",
+        "laterHeavenBagua": "坤"
+      },
+      "secondHalfJieMonth": {
+        "rangeDeg": [135, 150],
+        "solarTermCn": "立秋",
+        "earthlyBranch": "申",
+        "seasonQuarter": "孟秋",
+        "seasonalWuXing": "metal",
+        "laterHeavenBagua": "坤"
+      },
+      "seasonQuarter": "季夏至孟秋交接（大暑未中起，立秋转申）",
       "seasonalWuXing": "earth",
-      "seasonalWuXingCn": "土（季夏燥土，带火余气）",
-      "dimensionComplementNote": "狮子座在西方占星属火象固定星座（象征意志表达、创造力与舞台核心）；太阳行经黄经 120°–150°（大暑至处暑前）对应东方季夏未月燥土时令（盛夏火气未退而转入土季收藏）。心理火象与季夏未土余火分属心性表达与气候转换两重维度。"
+      "seasonalWuXingCn": "锚点：土（120°–135° 季夏未月）；135° 立秋起转入金（孟秋申月）",
+      "dimensionComplementNote": "狮子座（黄经 120°–150°）在西方占星属火象固定星座（象征意志表达、创造力与舞台核心）；其 120° 起点锚定大暑/未中，按东方十二节月令口径，120°–135°（大暑至立秋前）属季夏未月燥土（带火余气），135° 立秋起至 150° 处暑前已切换为孟秋申月金起时令。心理火象与东方未土/申金交节转换分属不同维度，互补而不画等号。"
     },
     {
       "sectorIndex": 5,
@@ -178,16 +265,33 @@
       "westernModality": "mutable",
       "westernModalityCn": "变动",
       "earthlyBranch": "申",
+      "anchorBranchRole": "150° 中气锚点地支（处暑/申中），仅标定星座起点；整段 30° 跨越申月与酉月两段交节月令",
       "laterHeavenBagua": "坤",
       "baguaDirectionNorthern": "西南",
       "principalSolarTermCn": "处暑",
       "principalSolarTermLonDeg": 150,
       "sectionalSolarTermCn": "白露",
       "sectionalSolarTermLonDeg": 165,
-      "seasonQuarter": "孟秋",
+      "firstHalfJieMonth": {
+        "rangeDeg": [150, 165],
+        "solarTermCn": "处暑",
+        "earthlyBranch": "申",
+        "seasonQuarter": "孟秋",
+        "seasonalWuXing": "metal",
+        "laterHeavenBagua": "坤"
+      },
+      "secondHalfJieMonth": {
+        "rangeDeg": [165, 180],
+        "solarTermCn": "白露",
+        "earthlyBranch": "酉",
+        "seasonQuarter": "仲秋",
+        "seasonalWuXing": "metal",
+        "laterHeavenBagua": "兑"
+      },
+      "seasonQuarter": "孟秋至仲秋交接（处暑申中起，白露转酉）",
       "seasonalWuXing": "metal",
-      "seasonalWuXingCn": "金（孟秋肃降）",
-      "dimensionComplementNote": "处女座在西方占星属土象变动星座（象征精密分析、秩序整理与实用完善）；太阳行经黄经 150°–180°（处暑至秋分前）对应东方孟秋申月金起时令（暑气渐退、秋凉肃敛初显）。西方土象精密模式与东方孟秋金气收敛互为补充，而非元素等同。"
+      "seasonalWuXingCn": "锚点：金（150°–165° 孟秋申月）；165° 白露起转入仲秋酉月金旺",
+      "dimensionComplementNote": "处女座（黄经 150°–180°）在西方占星属土象变动星座（象征精密分析、秩序整理与实用完善）；其 150° 起点锚定处暑/申中，按东方十二节月令口径，150°–165°（处暑至白露前）属孟秋申月，165° 白露起至 180° 秋分前已进入仲秋酉月。西方土象精密模式与东方秋金交节肃降互为补充、边界相错 15°，并非元素等同。"
     },
     {
       "sectorIndex": 6,
@@ -200,16 +304,33 @@
       "westernModality": "cardinal",
       "westernModalityCn": "开创",
       "earthlyBranch": "酉",
+      "anchorBranchRole": "180° 中气锚点地支（秋分/酉正），仅标定星座起点；整段 30° 跨越酉月与戌月两段交节月令",
       "laterHeavenBagua": "兑",
       "baguaDirectionNorthern": "正西",
       "principalSolarTermCn": "秋分",
       "principalSolarTermLonDeg": 180,
       "sectionalSolarTermCn": "寒露",
       "sectionalSolarTermLonDeg": 195,
-      "seasonQuarter": "仲秋",
+      "firstHalfJieMonth": {
+        "rangeDeg": [180, 195],
+        "solarTermCn": "秋分",
+        "earthlyBranch": "酉",
+        "seasonQuarter": "仲秋",
+        "seasonalWuXing": "metal",
+        "laterHeavenBagua": "兑"
+      },
+      "secondHalfJieMonth": {
+        "rangeDeg": [195, 210],
+        "solarTermCn": "寒露",
+        "earthlyBranch": "戌",
+        "seasonQuarter": "季秋",
+        "seasonalWuXing": "earth",
+        "laterHeavenBagua": "乾"
+      },
+      "seasonQuarter": "仲秋至季秋交接（秋分酉正起，寒露转戌）",
       "seasonalWuXing": "metal",
-      "seasonalWuXingCn": "金（仲秋正旺）",
-      "dimensionComplementNote": "天秤座在西方占星属风象开创星座（象征关系衡平、契约审美与理性协商）；太阳行经黄经 180°–210°（秋分至霜降前）对应东方仲秋酉月兑金正旺时令（昼夜平分后阴气渐长、万物成熟收敛）。风象社交维度与秋金肃降节律并行互补，绝不画等号。"
+      "seasonalWuXingCn": "锚点：金（180°–195° 仲秋酉月）；195° 寒露起转入土（季秋戌月）",
+      "dimensionComplementNote": "天秤座（黄经 180°–210°）在西方占星属风象开创星座（象征关系衡平、契约审美与理性协商）；其 180° 起点与东方秋分/酉正/兑卦物理重合，按东方十二节月令口径，180°–195°（秋分至寒露前）属仲秋酉月兑金正旺，195° 寒露起至 210° 霜降前已切换为季秋戌月燥土时令。风象社交维度与东方酉金/戌土交节节律并行互补、边界相错 15°，绝不画等号。"
     },
     {
       "sectorIndex": 7,
@@ -222,16 +343,33 @@
       "westernModality": "fixed",
       "westernModalityCn": "固定",
       "earthlyBranch": "戌",
+      "anchorBranchRole": "210° 中气锚点地支（霜降/戌中），仅标定星座起点；整段 30° 跨越戌月与亥月两段交节月令",
       "laterHeavenBagua": "乾",
       "baguaDirectionNorthern": "西北",
       "principalSolarTermCn": "霜降",
       "principalSolarTermLonDeg": 210,
       "sectionalSolarTermCn": "立冬",
       "sectionalSolarTermLonDeg": 225,
-      "seasonQuarter": "季秋",
+      "firstHalfJieMonth": {
+        "rangeDeg": [210, 225],
+        "solarTermCn": "霜降",
+        "earthlyBranch": "戌",
+        "seasonQuarter": "季秋",
+        "seasonalWuXing": "earth",
+        "laterHeavenBagua": "乾"
+      },
+      "secondHalfJieMonth": {
+        "rangeDeg": [225, 240],
+        "solarTermCn": "立冬",
+        "earthlyBranch": "亥",
+        "seasonQuarter": "孟冬",
+        "seasonalWuXing": "water",
+        "laterHeavenBagua": "乾"
+      },
+      "seasonQuarter": "季秋至孟冬交接（霜降戌中起，立冬转亥）",
       "seasonalWuXing": "earth",
-      "seasonalWuXingCn": "土（季秋燥土，带金余气）",
-      "dimensionComplementNote": "天蝎座在西方占星属水象固定星座（象征深度洞察、情感凝聚与转化韧性）；太阳行经黄经 210°–240°（霜降至小雪前）对应东方季秋戌月燥土时令（秋金余气入库、寒意将至）。心理水象与季秋戌土气候分属两个独立坐标系。"
+      "seasonalWuXingCn": "锚点：土（210°–225° 季秋戌月）；225° 立冬起转入水（孟冬亥月）",
+      "dimensionComplementNote": "天蝎座（黄经 210°–240°）在西方占星属水象固定星座（象征深度洞察、情感凝聚与转化韧性）；其 210° 起点锚定霜降/戌中，按东方十二节月令口径，210°–225°（霜降至立冬前）属季秋戌月燥土（带金余气），225° 立冬起至 240° 小雪前已切换为孟冬亥月寒水初起时令。心理水象与东方戌土/亥水交节气候分属两个独立维度，绝不画等号。"
     },
     {
       "sectorIndex": 8,
@@ -244,16 +382,33 @@
       "westernModality": "mutable",
       "westernModalityCn": "变动",
       "earthlyBranch": "亥",
+      "anchorBranchRole": "240° 中气锚点地支（小雪/亥中），仅标定星座起点；整段 30° 跨越亥月与子月两段交节月令",
       "laterHeavenBagua": "乾",
       "baguaDirectionNorthern": "西北",
       "principalSolarTermCn": "小雪",
       "principalSolarTermLonDeg": 240,
       "sectionalSolarTermCn": "大雪",
       "sectionalSolarTermLonDeg": 255,
-      "seasonQuarter": "孟冬",
+      "firstHalfJieMonth": {
+        "rangeDeg": [240, 255],
+        "solarTermCn": "小雪",
+        "earthlyBranch": "亥",
+        "seasonQuarter": "孟冬",
+        "seasonalWuXing": "water",
+        "laterHeavenBagua": "乾"
+      },
+      "secondHalfJieMonth": {
+        "rangeDeg": [255, 270],
+        "solarTermCn": "大雪",
+        "earthlyBranch": "子",
+        "seasonQuarter": "仲冬",
+        "seasonalWuXing": "water",
+        "laterHeavenBagua": "坎"
+      },
+      "seasonQuarter": "孟冬至仲冬交接（小雪亥中起，大雪转子）",
       "seasonalWuXing": "water",
-      "seasonalWuXingCn": "水（孟冬水起）",
-      "dimensionComplementNote": "射手座在西方占星属火象变动星座（象征远见探索、哲学视野与理想张力）；太阳行经黄经 240°–270°（小雪至冬至前）对应东方孟冬亥月水旺初起时令（寒气渐深、阳气潜藏）。火象探索原型与孟冬寒水气候形成鲜明对照，体现两套体系的维度互补。"
+      "seasonalWuXingCn": "锚点：水（240°–255° 孟冬亥月）；255° 大雪起转入仲冬子月水旺",
+      "dimensionComplementNote": "射手座（黄经 240°–270°）在西方占星属火象变动星座（象征远见探索、哲学视野与理想张力）；其 240° 起点锚定小雪/亥中，按东方十二节月令口径，240°–255°（小雪至大雪前）属孟冬亥月，255° 大雪起至 270° 冬至前已进入仲冬子月。火象探索原型与东方寒冬水令鲜明对照，体现两套体系维度互补、边界相错 15°。"
     },
     {
       "sectorIndex": 9,
@@ -266,16 +421,33 @@
       "westernModality": "cardinal",
       "westernModalityCn": "开创",
       "earthlyBranch": "子",
+      "anchorBranchRole": "270° 中气锚点地支（冬至/子正），仅标定星座起点；整段 30° 跨越子月与丑月两段交节月令",
       "laterHeavenBagua": "坎",
       "baguaDirectionNorthern": "正北",
       "principalSolarTermCn": "冬至",
       "principalSolarTermLonDeg": 270,
       "sectionalSolarTermCn": "小寒",
       "sectionalSolarTermLonDeg": 285,
-      "seasonQuarter": "仲冬",
+      "firstHalfJieMonth": {
+        "rangeDeg": [270, 285],
+        "solarTermCn": "冬至",
+        "earthlyBranch": "子",
+        "seasonQuarter": "仲冬",
+        "seasonalWuXing": "water",
+        "laterHeavenBagua": "坎"
+      },
+      "secondHalfJieMonth": {
+        "rangeDeg": [285, 300],
+        "solarTermCn": "小寒",
+        "earthlyBranch": "丑",
+        "seasonQuarter": "季冬",
+        "seasonalWuXing": "earth",
+        "laterHeavenBagua": "艮"
+      },
+      "seasonQuarter": "仲冬至季冬交接（冬至子正起，小寒转丑）",
       "seasonalWuXing": "water",
-      "seasonalWuXingCn": "水（仲冬极旺）",
-      "dimensionComplementNote": "摩羯座在西方占星属土象开创星座（象征结构建构、长远责任与现实攀登）；太阳行经黄经 270°–300°（冬至至大寒前）对应东方仲冬子月坎水极旺、一阳初生之时令。土象结构模式与仲冬水旺气候属于不同描述维度，互为映照而不等同。"
+      "seasonalWuXingCn": "锚点：水（270°–285° 仲冬子月）；285° 小寒起转入土（季冬丑月）",
+      "dimensionComplementNote": "摩羯座（黄经 270°–300°）在西方占星属土象开创星座（象征结构建构、长远责任与现实攀登）；其 270° 起点与东方冬至/子正/坎卦物理重合，按东方十二节月令口径，270°–285°（冬至至小寒前）属仲冬子月坎水极旺，285° 小寒起至 300° 大寒前已切换为季冬丑月寒土时令。土象结构模式与东方子水/丑土交节气候维度互补、边界相错 15°，绝不等同。"
     },
     {
       "sectorIndex": 10,
@@ -288,16 +460,33 @@
       "westernModality": "fixed",
       "westernModalityCn": "固定",
       "earthlyBranch": "丑",
+      "anchorBranchRole": "300° 中气锚点地支（大寒/丑中），仅标定星座起点；整段 30° 跨越丑月与寅月两段交节月令",
       "laterHeavenBagua": "艮",
       "baguaDirectionNorthern": "东北",
       "principalSolarTermCn": "大寒",
       "principalSolarTermLonDeg": 300,
       "sectionalSolarTermCn": "立春",
       "sectionalSolarTermLonDeg": 315,
-      "seasonQuarter": "季冬",
+      "firstHalfJieMonth": {
+        "rangeDeg": [300, 315],
+        "solarTermCn": "大寒",
+        "earthlyBranch": "丑",
+        "seasonQuarter": "季冬",
+        "seasonalWuXing": "earth",
+        "laterHeavenBagua": "艮"
+      },
+      "secondHalfJieMonth": {
+        "rangeDeg": [315, 330],
+        "solarTermCn": "立春",
+        "earthlyBranch": "寅",
+        "seasonQuarter": "孟春",
+        "seasonalWuXing": "wood",
+        "laterHeavenBagua": "艮"
+      },
+      "seasonQuarter": "季冬至孟春交接（大寒丑中起，立春转寅）",
       "seasonalWuXing": "earth",
-      "seasonalWuXingCn": "土（季冬寒土，带水余气）",
-      "dimensionComplementNote": "水瓶座在西方占星属风象固定星座（象征系统革新、抽离视角与群体愿景）；太阳行经黄经 300°–330°（大寒至雨水前）对应东方季冬丑月寒土时令（隆冬水气将退、孕育立春转折）。风象思维原型与季冬寒土气候分属不同维度，绝不混为一谈。"
+      "seasonalWuXingCn": "锚点：土（300°–315° 季冬丑月）；315° 立春起转入木（孟春寅月）",
+      "dimensionComplementNote": "水瓶座（黄经 300°–330°）在西方占星属风象固定星座（象征系统革新、抽离视角与群体愿景）；其 300° 起点锚定大寒/丑中，按东方十二节月令口径，300°–315°（大寒至立春前）属季冬丑月寒土，315° 立春起至 330° 雨水前已切换为新一岁孟春寅月木气初生时令。风象思维原型与东方丑土/寅木岁首交节维度互补、边界相错 15°，绝不混为一谈。"
     },
     {
       "sectorIndex": 11,
@@ -310,43 +499,60 @@
       "westernModality": "mutable",
       "westernModalityCn": "变动",
       "earthlyBranch": "寅",
+      "anchorBranchRole": "330° 中气锚点地支（雨水/寅中），仅标定星座起点；整段 30° 跨越寅月与卯月两段交节月令",
       "laterHeavenBagua": "艮",
       "baguaDirectionNorthern": "东北",
       "principalSolarTermCn": "雨水",
       "principalSolarTermLonDeg": 330,
       "sectionalSolarTermCn": "惊蛰",
       "sectionalSolarTermLonDeg": 345,
-      "seasonQuarter": "孟春",
+      "firstHalfJieMonth": {
+        "rangeDeg": [330, 345],
+        "solarTermCn": "雨水",
+        "earthlyBranch": "寅",
+        "seasonQuarter": "孟春",
+        "seasonalWuXing": "wood",
+        "laterHeavenBagua": "艮"
+      },
+      "secondHalfJieMonth": {
+        "rangeDeg": [345, 360],
+        "solarTermCn": "惊蛰",
+        "earthlyBranch": "卯",
+        "seasonQuarter": "仲春",
+        "seasonalWuXing": "wood",
+        "laterHeavenBagua": "震"
+      },
+      "seasonQuarter": "孟春至仲春交接（雨水寅中起，惊蛰转卯）",
       "seasonalWuXing": "wood",
-      "seasonalWuXingCn": "木（孟春初生）",
-      "dimensionComplementNote": "双鱼座在西方占星属水象变动星座（象征共情边界消融、艺术直觉与精神包容）；太阳行经黄经 330°–360°（雨水至春分前）对应东方孟春寅月木气初生时令（冰雪消融、雷动蛰醒）。西方水象直觉与东方孟春木生气候各司其维，互补而非等价。"
+      "seasonalWuXingCn": "锚点：木（330°–345° 孟春寅月）；345° 惊蛰起转入仲春卯月木旺",
+      "dimensionComplementNote": "双鱼座（黄经 330°–360°）在西方占星属水象变动星座（象征共情边界消融、艺术直觉与精神包容）；其 330° 起点锚定雨水/寅中，按东方十二节月令口径，330°–345°（雨水至惊蛰前）属孟春寅月，345° 惊蛰起至 360° 春分前已进入仲春卯月。西方水象直觉与东方春木交节气候各司其维、边界相错 15°，互补而非等价。"
     }
   ],
   "solarTerms24": [
-    { "index": 0, "longitudeDeg": 0, "nameCn": "春分", "nameEn": "Vernal Equinox", "kind": "qi", "zodiacId": "Aries", "earthlyBranch": "卯" },
-    { "index": 1, "longitudeDeg": 15, "nameCn": "清明", "nameEn": "Pure Brightness", "kind": "jie", "zodiacId": "Aries", "earthlyBranch": "辰" },
-    { "index": 2, "longitudeDeg": 30, "nameCn": "谷雨", "nameEn": "Grain Rain", "kind": "qi", "zodiacId": "Taurus", "earthlyBranch": "辰" },
-    { "index": 3, "longitudeDeg": 45, "nameCn": "立夏", "nameEn": "Start of Summer", "kind": "jie", "zodiacId": "Taurus", "earthlyBranch": "巳" },
-    { "index": 4, "longitudeDeg": 60, "nameCn": "小满", "nameEn": "Grain Buds", "kind": "qi", "zodiacId": "Gemini", "earthlyBranch": "巳" },
-    { "index": 5, "longitudeDeg": 75, "nameCn": "芒种", "nameEn": "Grain in Ear", "kind": "jie", "zodiacId": "Gemini", "earthlyBranch": "午" },
-    { "index": 6, "longitudeDeg": 90, "nameCn": "夏至", "nameEn": "Summer Solstice", "kind": "qi", "zodiacId": "Cancer", "earthlyBranch": "午" },
-    { "index": 7, "longitudeDeg": 105, "nameCn": "小暑", "nameEn": "Minor Heat", "kind": "jie", "zodiacId": "Cancer", "earthlyBranch": "未" },
-    { "index": 8, "longitudeDeg": 120, "nameCn": "大暑", "nameEn": "Major Heat", "kind": "qi", "zodiacId": "Leo", "earthlyBranch": "未" },
-    { "index": 9, "longitudeDeg": 135, "nameCn": "立秋", "nameEn": "Start of Autumn", "kind": "jie", "zodiacId": "Leo", "earthlyBranch": "申" },
-    { "index": 10, "longitudeDeg": 150, "nameCn": "处暑", "nameEn": "End of Heat", "kind": "qi", "zodiacId": "Virgo", "earthlyBranch": "申" },
-    { "index": 11, "longitudeDeg": 165, "nameCn": "白露", "nameEn": "White Dew", "kind": "jie", "zodiacId": "Virgo", "earthlyBranch": "酉" },
-    { "index": 12, "longitudeDeg": 180, "nameCn": "秋分", "nameEn": "Autumnal Equinox", "kind": "qi", "zodiacId": "Libra", "earthlyBranch": "酉" },
-    { "index": 13, "longitudeDeg": 195, "nameCn": "寒露", "nameEn": "Cold Dew", "kind": "jie", "zodiacId": "Libra", "earthlyBranch": "戌" },
-    { "index": 14, "longitudeDeg": 210, "nameCn": "霜降", "nameEn": "Frost Descent", "kind": "qi", "zodiacId": "Scorpio", "earthlyBranch": "戌" },
-    { "index": 15, "longitudeDeg": 225, "nameCn": "立冬", "nameEn": "Start of Winter", "kind": "jie", "zodiacId": "Scorpio", "earthlyBranch": "亥" },
-    { "index": 16, "longitudeDeg": 240, "nameCn": "小雪", "nameEn": "Minor Snow", "kind": "qi", "zodiacId": "Sagittarius", "earthlyBranch": "亥" },
-    { "index": 17, "longitudeDeg": 255, "nameCn": "大雪", "nameEn": "Major Snow", "kind": "jie", "zodiacId": "Sagittarius", "earthlyBranch": "子" },
-    { "index": 18, "longitudeDeg": 270, "nameCn": "冬至", "nameEn": "Winter Solstice", "kind": "qi", "zodiacId": "Capricorn", "earthlyBranch": "子" },
-    { "index": 19, "longitudeDeg": 285, "nameCn": "小寒", "nameEn": "Minor Cold", "kind": "jie", "zodiacId": "Capricorn", "earthlyBranch": "丑" },
-    { "index": 20, "longitudeDeg": 300, "nameCn": "大寒", "nameEn": "Major Cold", "kind": "qi", "zodiacId": "Aquarius", "earthlyBranch": "丑" },
-    { "index": 21, "longitudeDeg": 315, "nameCn": "立春", "nameEn": "Start of Spring", "kind": "jie", "zodiacId": "Aquarius", "earthlyBranch": "寅" },
-    { "index": 22, "longitudeDeg": 330, "nameCn": "雨水", "nameEn": "Rain Water", "kind": "qi", "zodiacId": "Pisces", "earthlyBranch": "寅" },
-    { "index": 23, "longitudeDeg": 345, "nameCn": "惊蛰", "nameEn": "Awakening of Insects", "kind": "jie", "zodiacId": "Pisces", "earthlyBranch": "卯" }
+    { "index": 0, "longitudeDeg": 0, "nameCn": "春分", "nameEn": "Vernal Equinox", "kind": "qi", "zodiacId": "Aries", "earthlyBranch": "卯", "seasonalWuXing": "wood", "seasonalWuXingCn": "木（仲春卯月）", "laterHeavenBagua": "震", "seasonQuarter": "仲春" },
+    { "index": 1, "longitudeDeg": 15, "nameCn": "清明", "nameEn": "Pure Brightness", "kind": "jie", "zodiacId": "Aries", "earthlyBranch": "辰", "seasonalWuXing": "earth", "seasonalWuXingCn": "土（季春辰月，带木余气）", "laterHeavenBagua": "巽", "seasonQuarter": "季春" },
+    { "index": 2, "longitudeDeg": 30, "nameCn": "谷雨", "nameEn": "Grain Rain", "kind": "qi", "zodiacId": "Taurus", "earthlyBranch": "辰", "seasonalWuXing": "earth", "seasonalWuXingCn": "土（季春辰月，带木余气）", "laterHeavenBagua": "巽", "seasonQuarter": "季春" },
+    { "index": 3, "longitudeDeg": 45, "nameCn": "立夏", "nameEn": "Start of Summer", "kind": "jie", "zodiacId": "Taurus", "earthlyBranch": "巳", "seasonalWuXing": "fire", "seasonalWuXingCn": "火（孟夏巳月）", "laterHeavenBagua": "巽", "seasonQuarter": "孟夏" },
+    { "index": 4, "longitudeDeg": 60, "nameCn": "小满", "nameEn": "Grain Buds", "kind": "qi", "zodiacId": "Gemini", "earthlyBranch": "巳", "seasonalWuXing": "fire", "seasonalWuXingCn": "火（孟夏巳月）", "laterHeavenBagua": "巽", "seasonQuarter": "孟夏" },
+    { "index": 5, "longitudeDeg": 75, "nameCn": "芒种", "nameEn": "Grain in Ear", "kind": "jie", "zodiacId": "Gemini", "earthlyBranch": "午", "seasonalWuXing": "fire", "seasonalWuXingCn": "火（仲夏午月）", "laterHeavenBagua": "离", "seasonQuarter": "仲夏" },
+    { "index": 6, "longitudeDeg": 90, "nameCn": "夏至", "nameEn": "Summer Solstice", "kind": "qi", "zodiacId": "Cancer", "earthlyBranch": "午", "seasonalWuXing": "fire", "seasonalWuXingCn": "火（仲夏午月）", "laterHeavenBagua": "离", "seasonQuarter": "仲夏" },
+    { "index": 7, "longitudeDeg": 105, "nameCn": "小暑", "nameEn": "Minor Heat", "kind": "jie", "zodiacId": "Cancer", "earthlyBranch": "未", "seasonalWuXing": "earth", "seasonalWuXingCn": "土（季夏未月，带火余气）", "laterHeavenBagua": "坤", "seasonQuarter": "季夏" },
+    { "index": 8, "longitudeDeg": 120, "nameCn": "大暑", "nameEn": "Major Heat", "kind": "qi", "zodiacId": "Leo", "earthlyBranch": "未", "seasonalWuXing": "earth", "seasonalWuXingCn": "土（季夏未月，带火余气）", "laterHeavenBagua": "坤", "seasonQuarter": "季夏" },
+    { "index": 9, "longitudeDeg": 135, "nameCn": "立秋", "nameEn": "Start of Autumn", "kind": "jie", "zodiacId": "Leo", "earthlyBranch": "申", "seasonalWuXing": "metal", "seasonalWuXingCn": "金（孟秋申月）", "laterHeavenBagua": "坤", "seasonQuarter": "孟秋" },
+    { "index": 10, "longitudeDeg": 150, "nameCn": "处暑", "nameEn": "End of Heat", "kind": "qi", "zodiacId": "Virgo", "earthlyBranch": "申", "seasonalWuXing": "metal", "seasonalWuXingCn": "金（孟秋申月）", "laterHeavenBagua": "坤", "seasonQuarter": "孟秋" },
+    { "index": 11, "longitudeDeg": 165, "nameCn": "白露", "nameEn": "White Dew", "kind": "jie", "zodiacId": "Virgo", "earthlyBranch": "酉", "seasonalWuXing": "metal", "seasonalWuXingCn": "金（仲秋酉月）", "laterHeavenBagua": "兑", "seasonQuarter": "仲秋" },
+    { "index": 12, "longitudeDeg": 180, "nameCn": "秋分", "nameEn": "Autumnal Equinox", "kind": "qi", "zodiacId": "Libra", "earthlyBranch": "酉", "seasonalWuXing": "metal", "seasonalWuXingCn": "金（仲秋酉月）", "laterHeavenBagua": "兑", "seasonQuarter": "仲秋" },
+    { "index": 13, "longitudeDeg": 195, "nameCn": "寒露", "nameEn": "Cold Dew", "kind": "jie", "zodiacId": "Libra", "earthlyBranch": "戌", "seasonalWuXing": "earth", "seasonalWuXingCn": "土（季秋戌月，带金余气）", "laterHeavenBagua": "乾", "seasonQuarter": "季秋" },
+    { "index": 14, "longitudeDeg": 210, "nameCn": "霜降", "nameEn": "Frost Descent", "kind": "qi", "zodiacId": "Scorpio", "earthlyBranch": "戌", "seasonalWuXing": "earth", "seasonalWuXingCn": "土（季秋戌月，带金余气）", "laterHeavenBagua": "乾", "seasonQuarter": "季秋" },
+    { "index": 15, "longitudeDeg": 225, "nameCn": "立冬", "nameEn": "Start of Winter", "kind": "jie", "zodiacId": "Scorpio", "earthlyBranch": "亥", "seasonalWuXing": "water", "seasonalWuXingCn": "水（孟冬亥月）", "laterHeavenBagua": "乾", "seasonQuarter": "孟冬" },
+    { "index": 16, "longitudeDeg": 240, "nameCn": "小雪", "nameEn": "Minor Snow", "kind": "qi", "zodiacId": "Sagittarius", "earthlyBranch": "亥", "seasonalWuXing": "water", "seasonalWuXingCn": "水（孟冬亥月）", "laterHeavenBagua": "乾", "seasonQuarter": "孟冬" },
+    { "index": 17, "longitudeDeg": 255, "nameCn": "大雪", "nameEn": "Major Snow", "kind": "jie", "zodiacId": "Sagittarius", "earthlyBranch": "子", "seasonalWuXing": "water", "seasonalWuXingCn": "水（仲冬子月）", "laterHeavenBagua": "坎", "seasonQuarter": "仲冬" },
+    { "index": 18, "longitudeDeg": 270, "nameCn": "冬至", "nameEn": "Winter Solstice", "kind": "qi", "zodiacId": "Capricorn", "earthlyBranch": "子", "seasonalWuXing": "water", "seasonalWuXingCn": "水（仲冬子月）", "laterHeavenBagua": "坎", "seasonQuarter": "仲冬" },
+    { "index": 19, "longitudeDeg": 285, "nameCn": "小寒", "nameEn": "Minor Cold", "kind": "jie", "zodiacId": "Capricorn", "earthlyBranch": "丑", "seasonalWuXing": "earth", "seasonalWuXingCn": "土（季冬丑月，带水余气）", "laterHeavenBagua": "艮", "seasonQuarter": "季冬" },
+    { "index": 20, "longitudeDeg": 300, "nameCn": "大寒", "nameEn": "Major Cold", "kind": "qi", "zodiacId": "Aquarius", "earthlyBranch": "丑", "seasonalWuXing": "earth", "seasonalWuXingCn": "土（季冬丑月，带水余气）", "laterHeavenBagua": "艮", "seasonQuarter": "季冬" },
+    { "index": 21, "longitudeDeg": 315, "nameCn": "立春", "nameEn": "Start of Spring", "kind": "jie", "zodiacId": "Aquarius", "earthlyBranch": "寅", "seasonalWuXing": "wood", "seasonalWuXingCn": "木（孟春寅月）", "laterHeavenBagua": "艮", "seasonQuarter": "孟春" },
+    { "index": 22, "longitudeDeg": 330, "nameCn": "雨水", "nameEn": "Rain Water", "kind": "qi", "zodiacId": "Pisces", "earthlyBranch": "寅", "seasonalWuXing": "wood", "seasonalWuXingCn": "木（孟春寅月）", "laterHeavenBagua": "艮", "seasonQuarter": "孟春" },
+    { "index": 23, "longitudeDeg": 345, "nameCn": "惊蛰", "nameEn": "Awakening of Insects", "kind": "jie", "zodiacId": "Pisces", "earthlyBranch": "卯", "seasonalWuXing": "wood", "seasonalWuXingCn": "木（仲春卯月）", "laterHeavenBagua": "震", "seasonQuarter": "仲春" }
   ],
   "easternPalaces": [
     { "houseNumber": 1, "nameCn": "命宫", "westernTheme": "Self & Vitality (ASC)", "qizhengCorrespondence": "第一宫 · 命度所在" },
@@ -469,7 +675,8 @@
       "rangeYears": [1603, 1802],
       "startUtcIso": "1603-12-17T00:00:00.000Z",
       "endUtcIso": "1802-07-17T00:00:00.000Z",
-      "note": "1603–1802 年木土大合主要落于火象星座。"
+      "conjunctionBasis": "geocentric_apparent_ecliptic_longitude_0deg",
+      "note": "1603–1802 年木土大合主要落于火象星座（按地心视黄经 0° 合相口径划分）。"
     },
     {
       "element": "earth",
@@ -477,7 +684,8 @@
       "rangeYears": [1802, 2020],
       "startUtcIso": "1802-07-17T00:00:00.000Z",
       "endUtcIso": "2020-12-21T18:20:00.000Z",
-      "note": "1802 年首入土象（1842–2000 年连续纯土象周期），跨越工业化与实体资本建构时代，直至 2020 年冬至换入风象。"
+      "conjunctionBasis": "geocentric_apparent_ecliptic_longitude_0deg",
+      "note": "1802 年首入土象（1842–2000 年连续纯土象周期），跨越工业化与实体资本建构时代，直至 2020-12-21T18:20Z 地心视黄经精确 0° 合相换入风象。"
     },
     {
       "element": "air",
@@ -485,7 +693,8 @@
       "rangeYears": [2020, 2199],
       "startUtcIso": "2020-12-21T18:20:00.000Z",
       "endUtcIso": "2199-12-31T23:59:59.000Z",
-      "note": "2020 年 12 月 21 日木土大合于水瓶座 0°29' 开启约两百年风象时代，侧重信息网络、算法协作与分布式结构。"
+      "conjunctionBasis": "geocentric_apparent_ecliptic_longitude_0deg",
+      "note": "以 2020-12-21T18:20Z 木土大合地心视黄经精确 0° 合相于水瓶座 0°29' 为物理切换锚点，开启约两百年风象时代。"
     },
     {
       "element": "water",
@@ -493,7 +702,8 @@
       "rangeYears": [2200, 2399],
       "startUtcIso": "2200-01-01T00:00:00.000Z",
       "endUtcIso": "2399-12-31T23:59:59.000Z",
-      "note": "下一轮木土大合水象周期（2200 年起）。"
+      "conjunctionBasis": "geocentric_apparent_ecliptic_longitude_0deg",
+      "note": "下一轮木土大合水象周期（2200 年起，按地心视黄经 0° 合相口径）。"
     }
   ],
   "outerPlanetsBackdrop": {
