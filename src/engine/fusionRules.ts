@@ -1,0 +1,342 @@
+import knowledgeDict from '../data/knowledgeDict.json';
+import { computeBaZiAndQuantification, resolveSanyuanJiuyunForYear } from './bazi';
+import {
+  SCHEMA_VERSION,
+  type BaZiChart,
+  type ClassicalSevenBodyId,
+  type DignityStatus,
+  type EastWestWheelAlignment,
+  type GeocentricBodyId,
+  type MetaphysicsFusionPayload,
+  type OuterPlanetId,
+  type PhysicalAstroPayload,
+  type QiZhengEntry,
+  type WesternElement,
+  type WesternModality,
+  type WholeSignHouseEntry,
+  type WuXing,
+  type ZodiacSignId,
+} from '../../types/cosmos.schema';
+
+// ============================================================================
+// Constants & Lookup Helpers (Zero Astronomical Recalculation)
+// ============================================================================
+
+const CLASSICAL_SEVEN_BODIES: readonly ClassicalSevenBodyId[] = [
+  'Sun',
+  'Moon',
+  'Mercury',
+  'Venus',
+  'Mars',
+  'Jupiter',
+  'Saturn',
+] as const;
+
+const OUTER_PLANETS: readonly OuterPlanetId[] = ['Uranus', 'Neptune', 'Pluto'] as const;
+
+const ALL_GEOCENTRIC_BODIES: readonly GeocentricBodyId[] = [
+  ...CLASSICAL_SEVEN_BODIES,
+  ...OUTER_PLANETS,
+] as const;
+
+interface ZodiacSectorDictEntry {
+  sectorIndex: number;
+  zodiacId: ZodiacSignId;
+  zodiacCn: string;
+  startLonDeg: number;
+  endLonDeg: number;
+  westernElement: WesternElement;
+  westernModality: WesternModality;
+  earthlyBranch: string;
+  laterHeavenBagua: string;
+  seasonalWuXing: WuXing;
+  dimensionComplementNote: string;
+}
+
+const ZODIAC_SECTORS = knowledgeDict.zodiacSectors as readonly ZodiacSectorDictEntry[];
+
+function normalizeLonDeg(deg: number): number {
+  if (!Number.isFinite(deg)) {
+    throw new Error(`Expected finite ecliptic longitude in degrees, received: ${String(deg)}`);
+  }
+  const mod = ((deg % 360) + 360) % 360;
+  return mod === 360 || Object.is(mod, -0) ? 0 : mod;
+}
+
+function getSectorIndex(lonDeg: number): number {
+  const normalized = normalizeLonDeg(lonDeg);
+  return Math.floor(normalized / 30) % 12;
+}
+
+function getSectorByIndex(index: number): ZodiacSectorDictEntry {
+  const safeIndex = ((index % 12) + 12) % 12;
+  const entry = ZODIAC_SECTORS[safeIndex];
+  if (!entry) {
+    throw new Error(`Missing zodiac sector entry for index ${safeIndex}`);
+  }
+  return entry;
+}
+
+function getSectorByLon(lonDeg: number): ZodiacSectorDictEntry {
+  return getSectorByIndex(getSectorIndex(lonDeg));
+}
+
+function resolveDignity(body: ClassicalSevenBodyId, zodiacId: ZodiacSignId): DignityStatus {
+  const table = knowledgeDict.classicalDignities[body];
+  if (table.domicile.includes(zodiacId)) return 'domicile';
+  if (table.exaltation.includes(zodiacId)) return 'exaltation';
+  if (table.detriment.includes(zodiacId)) return 'detriment';
+  if (table.fall.includes(zodiacId)) return 'fall';
+  return 'peregrine';
+}
+
+function resolveJupiterSaturnEra(referenceUtcIso: string): {
+  element: WesternElement;
+  label: string;
+  rangeYears: [number, number];
+} {
+  const refMs = Date.parse(referenceUtcIso);
+  for (const era of knowledgeDict.jupiterSaturnEras) {
+    const startMs = Date.parse(era.startUtcIso);
+    const endMs = Date.parse(era.endUtcIso);
+    if (!Number.isNaN(refMs) && refMs >= startMs && refMs < endMs) {
+      return {
+        element: era.element as WesternElement,
+        label: era.label,
+        rangeYears: [era.rangeYears[0]!, era.rangeYears[1]!],
+      };
+    }
+  }
+
+  // Fallback by year for historical or far-future dates
+  const year = !Number.isNaN(refMs) ? new Date(refMs).getUTCFullYear() : 2024;
+  if (year >= 2020 && year <= 2199) {
+    return {
+      element: 'air',
+      label: '风象时代（木土大合风象周期）',
+      rangeYears: [2020, 2199],
+    };
+  }
+  if (year >= 1802 && year < 2020) {
+    return {
+      element: 'earth',
+      label: '土象时代（木土大合土象周期）',
+      rangeYears: [1802, 2020],
+    };
+  }
+  const cycleIndex = (((Math.floor((year - 1603) / 200) % 4) + 4) % 4);
+  const elements: readonly WesternElement[] = ['fire', 'earth', 'air', 'water'] as const;
+  const labels = [
+    '火象时代（木土大合火象周期）',
+    '土象时代（木土大合土象周期）',
+    '风象时代（木土大合风象周期）',
+    '水象时代（木土大合水象周期）',
+  ] as const;
+  const startYear = 1603 + Math.floor((year - 1603) / 200) * 200;
+  return {
+    element: elements[cycleIndex]!,
+    label: labels[cycleIndex]!,
+    rangeYears: [startYear, startYear + 199],
+  };
+}
+
+// ============================================================================
+// Public Export 1: East-West Wheel Alignment (Whole Sign + QiZheng SiYu + Era)
+// ============================================================================
+
+export function computeEastWestWheelAlignment(
+  physical: PhysicalAstroPayload,
+  bazi: BaZiChart
+): EastWestWheelAlignment {
+  // 1. Sun Alignment on the 0°-90°-180°-270° Tropical/Solar-Term/Bagua Co-Origin Wheel
+  const sunLon = normalizeLonDeg(physical.geocentric.Sun.apparentEclipticLongitudeDeg);
+  const sunSectorIndex = getSectorIndex(sunLon);
+  const sunSector = getSectorByIndex(sunSectorIndex);
+  const solarTermIndex = Math.floor(sunLon / 15) % 24;
+  const solarTermEntry = knowledgeDict.solarTerms24[solarTermIndex];
+
+  const sunAlignment: EastWestWheelAlignment['sunAlignment'] = {
+    sectorIndex: sunSector.sectorIndex,
+    zodiacId: sunSector.zodiacId,
+    zodiacCn: sunSector.zodiacCn,
+    westernElement: sunSector.westernElement,
+    westernModality: sunSector.westernModality,
+    solarTermCn: solarTermEntry ? solarTermEntry.nameCn : sunSector.earthlyBranch,
+    earthlyBranch: sunSector.earthlyBranch,
+    laterHeavenBagua: sunSector.laterHeavenBagua,
+    seasonalWuXing: sunSector.seasonalWuXing,
+    dimensionComplementNote: sunSector.dimensionComplementNote,
+  };
+
+  // 2. Hemisphere-Aware Compass Cardinal Orientation
+  const isSouthernFlip = physical.horizon.hemisphere === 'southern';
+  const compassOrientation: EastWestWheelAlignment['compassOrientation'] = isSouthernFlip
+    ? {
+        topLabel: '正北 · 坎卦 · 天顶 / 正午日高点 (MC · 南半球镜像)',
+        bottomLabel: '正南 · 离卦 · 天底 (IC · 南半球镜像)',
+        leftLabel: '正东 · 震卦 · 上升 (ASC)',
+        rightLabel: '正西 · 兑卦 · 下降 (DSC)',
+        isSouthernFlip: true,
+      }
+    : {
+        topLabel: '正南 · 离卦 · 天顶 (MC)',
+        bottomLabel: '正北 · 坎卦 · 天底 (IC)',
+        leftLabel: '正东 · 震卦 · 上升 (ASC)',
+        rightLabel: '正西 · 兑卦 · 下降 (DSC)',
+        isSouthernFlip: false,
+      };
+
+  // 3. Whole Sign 12 Houses (100% mathematically stable even inside polar circles)
+  const ascLon = normalizeLonDeg(physical.horizon.ascendantLonDeg);
+  const ascSectorIndex = getSectorIndex(ascLon);
+
+  const bodiesBySector: GeocentricBodyId[][] = Array.from({ length: 12 }, () => []);
+  for (const body of ALL_GEOCENTRIC_BODIES) {
+    const lon = normalizeLonDeg(physical.geocentric[body].apparentEclipticLongitudeDeg);
+    const secIdx = getSectorIndex(lon);
+    bodiesBySector[secIdx]!.push(body);
+  }
+
+  const wholeSignHouses: WholeSignHouseEntry[] = [];
+  for (let i = 0; i < 12; i++) {
+    const sectorIdx = (ascSectorIndex + i) % 12;
+    const sector = getSectorByIndex(sectorIdx);
+    const palace = knowledgeDict.easternPalaces[i];
+    if (!palace) {
+      throw new Error(`Missing eastern palace entry for house index ${i}`);
+    }
+
+    wholeSignHouses.push({
+      houseNumber: i + 1,
+      zodiacId: sector.zodiacId,
+      zodiacCn: sector.zodiacCn,
+      westernElement: sector.westernElement,
+      easternPalaceName: palace.nameCn,
+      earthlyBranch: sector.earthlyBranch,
+      startLonDeg: sector.startLonDeg,
+      endLonDeg: sector.endLonDeg,
+      bodiesInHouse: [...bodiesBySector[sectorIdx]!],
+    });
+  }
+
+  // 4. Seven Governors (七政) & Four Remainders (四余) + Classical Dignities
+  const qizheng: QiZhengEntry[] = CLASSICAL_SEVEN_BODIES.map((body) => {
+    const state = physical.geocentric[body];
+    const lon = normalizeLonDeg(state.apparentEclipticLongitudeDeg);
+    const sectorIdx = getSectorIndex(lon);
+    const sector = getSectorByIndex(sectorIdx);
+    const houseNumber = ((sectorIdx - ascSectorIndex + 12) % 12) + 1;
+    const dignity = resolveDignity(body, sector.zodiacId);
+    const dignityCn = knowledgeDict.dignityLabels[dignity];
+    const dictMeta = knowledgeDict.qizhengSiyu.qizheng[body];
+
+    return {
+      body,
+      easternName: dictMeta.easternName,
+      wuXing: dictMeta.wuXing as WuXing | 'yang_luminary' | 'yin_luminary',
+      zodiacId: sector.zodiacId,
+      zodiacCn: sector.zodiacCn,
+      dignity,
+      dignityCn,
+      houseNumber,
+      apparentLongitudeDeg: lon,
+      isRetrograde: state.isRetrograde,
+    };
+  });
+
+  const luohouLon = normalizeLonDeg(physical.lunarAux.meanNorthNodeLonDeg);
+  const jiduLon = normalizeLonDeg(physical.lunarAux.meanSouthNodeLonDeg);
+  const yuebeiLon = normalizeLonDeg(physical.lunarAux.lunarApogeeLonDeg);
+
+  const sevenGovernorsAndFourRemainders: EastWestWheelAlignment['sevenGovernorsAndFourRemainders'] = {
+    qizheng,
+    siyu: {
+      luohou: {
+        name: '罗睺',
+        astronomicalBasis: 'Lunar North Node',
+        longitudeDeg: luohouLon,
+        zodiacId: getSectorByLon(luohouLon).zodiacId,
+      },
+      jidu: {
+        name: '计都',
+        astronomicalBasis: 'Lunar South Node',
+        longitudeDeg: jiduLon,
+        zodiacId: getSectorByLon(jiduLon).zodiacId,
+      },
+      yuebei: {
+        name: '月孛',
+        astronomicalBasis: 'Mean Lunar Apogee',
+        longitudeDeg: yuebeiLon,
+        zodiacId: getSectorByLon(yuebeiLon).zodiacId,
+      },
+      ziqi: {
+        name: '紫炁',
+        astronomicalBasis: 'Classical virtual 28-year cycle (non-physical marker)',
+        note: knowledgeDict.qizhengSiyu.siyu.ziqi.note,
+      },
+    },
+  };
+
+  // 5. Macro Era Context (Sanyuan Jiuyun, Jupiter-Saturn Era, Outer Planets non-WuXing layer)
+  const birthPeriodNumber = bazi.currentTimeline.sanyuanJiuyun.birthYun;
+  const birthPeriodEntry =
+    knowledgeDict.sanyuanJiuyun.periods[birthPeriodNumber - 1] ??
+    knowledgeDict.sanyuanJiuyun.periods[0]!;
+  const currentSanyuan = resolveSanyuanJiuyunForYear(bazi.currentTimeline.liunian.year);
+
+  const jupiterSaturnEra = resolveJupiterSaturnEra(bazi.currentTimeline.referenceUtcIso);
+
+  const outerPlanetsEraLayer: EastWestWheelAlignment['macroEraContext']['outerPlanetsEraLayer'] =
+    OUTER_PLANETS.map((body) => {
+      const state = physical.geocentric[body];
+      const lon = normalizeLonDeg(state.apparentEclipticLongitudeDeg);
+      const sector = getSectorByLon(lon);
+      const meta = knowledgeDict.outerPlanetsBackdrop.bodies[body];
+
+      return {
+        body,
+        zodiacId: sector.zodiacId,
+        zodiacCn: sector.zodiacCn,
+        apparentLongitudeDeg: lon,
+        wuXingAssigned: false as const,
+        eraNote: `${meta.nameCn}落于${sector.zodiacCn}（${lon.toFixed(2)}°）：${meta.eraNote}`,
+      };
+    });
+
+  return {
+    sunAlignment,
+    compassOrientation,
+    wholeSignHouses,
+    sevenGovernorsAndFourRemainders,
+    macroEraContext: {
+      sanyuanJiuyun: {
+        birthPeriodNumber,
+        birthLabel: birthPeriodEntry.label,
+        currentPeriodNumber: currentSanyuan.periodNumber,
+        currentLabel: currentSanyuan.label,
+        currentRangeYears: currentSanyuan.rangeYears,
+      },
+      jupiterSaturnEra,
+      outerPlanetsEraLayer,
+    },
+  };
+}
+
+// ============================================================================
+// Public Export 2: Complete Layer 2 Metaphysics Fusion Payload
+// ============================================================================
+
+export function computeMetaphysicsFusionPayload(
+  physical: PhysicalAstroPayload,
+  referenceUtcIso?: string
+): MetaphysicsFusionPayload {
+  const baziResult = computeBaZiAndQuantification(physical, referenceUtcIso);
+  const wheelAlignment = computeEastWestWheelAlignment(physical, baziResult.bazi);
+
+  return {
+    layer: 'layer2_symbolic',
+    schemaVersion: SCHEMA_VERSION,
+    ...baziResult,
+    wheelAlignment,
+  };
+}
