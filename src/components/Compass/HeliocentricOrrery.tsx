@@ -55,10 +55,17 @@ export const HeliocentricOrrery: React.FC<HeliocentricOrreryProps> = ({
   const nodes = useMemo(() => {
     const raw = ORBIT_BODIES.map((body) => {
       const pos = ephemeris.heliocentric[body];
+      const meta = BODY_DISPLAY_META[body];
       const r = auToRadius(pos.distanceAu);
       const rad = helioAngleRad(pos.longitudeDeg);
       const x = CX + r * Math.cos(rad);
       const y = CY + r * Math.sin(rad);
+      const anchor: 'start' | 'end' = Math.cos(rad) >= -0.1 ? 'start' : 'end';
+      const labelTitle = `${meta.glyph} ${meta.westernCn}${!meta.isOuterEraOnly && body !== 'Earth' ? `·${meta.easternName}` : ''}`;
+      const labelSub = `${pos.longitudeDeg.toFixed(1)}° · ${pos.distanceAu.toFixed(2)}AU`;
+      const estW = Math.max(labelTitle.length * 10, labelSub.length * 6.5) + 8;
+      const lx = x + (anchor === 'start' ? 12 : -12);
+      const ly = y;
       return {
         body,
         pos,
@@ -66,17 +73,69 @@ export const HeliocentricOrrery: React.FC<HeliocentricOrreryProps> = ({
         rad,
         x,
         y,
-        labelLon: pos.longitudeDeg,
+        lx,
+        ly,
+        cxBox: anchor === 'start' ? lx + estW / 2 : lx - estW / 2,
+        cyBox: ly + 4,
+        hw: estW / 2,
+        hh: 14,
+        anchor,
       };
     });
 
-    // Simple visual label offset so inner/outer labels never overlap
-    return raw.map((item) => {
-      const lx = item.x + 12 * Math.cos(item.rad);
-      const ly = item.y + 12 * Math.sin(item.rad);
-      const anchor: 'start' | 'end' = Math.cos(item.rad) >= -0.1 ? 'start' : 'end';
-      return { ...item, lx, ly, anchor };
-    });
+    // Fixed static obstacles: AU labels (along vertical top axis) + 4 cardinal axis labels
+    const staticObstacles = [
+      ...AU_RINGS.map((au) => {
+        const rr = auToRadius(au);
+        return { cxBox: CX + 22, cyBox: CY - rr + 8, hw: 24, hh: 9 };
+      }),
+      { cxBox: CX + 388, cyBox: CY, hw: 58, hh: 12 },
+      { cxBox: CX - 388, cyBox: CY, hw: 58, hh: 12 },
+      { cxBox: CX, cyBox: CY - 392, hw: 54, hh: 12 },
+      { cxBox: CX, cyBox: CY + 392, hw: 54, hh: 12 },
+      { cxBox: CX, cyBox: CY + 12, hw: 58, hh: 26 },
+    ];
+
+    // 2D AABB relaxation so close heliocentric alignments and AU/axis labels never overlap
+    for (let pass = 0; pass < 50; pass += 1) {
+      let moved = false;
+      for (let i = 0; i < raw.length; i += 1) {
+        for (let j = i + 1; j < raw.length; j += 1) {
+          const a = raw[i]!;
+          const b = raw[j]!;
+          const dx = b.cxBox - a.cxBox;
+          const dy = b.cyBox - a.cyBox;
+          const ox = a.hw + b.hw - Math.abs(dx);
+          const oy = a.hh + b.hh - Math.abs(dy);
+          if (ox > 0 && oy > 0) {
+            moved = true;
+            const signY = dy === 0 ? (i % 2 === 0 ? 1 : -1) : Math.sign(dy);
+            const push = oy * 0.55;
+            a.ly -= signY * push;
+            a.cyBox -= signY * push;
+            b.ly += signY * push;
+            b.cyBox += signY * push;
+          }
+        }
+        const a = raw[i]!;
+        for (const obs of staticObstacles) {
+          const dx = a.cxBox - obs.cxBox;
+          const dy = a.cyBox - obs.cyBox;
+          const ox = a.hw + obs.hw - Math.abs(dx);
+          const oy = a.hh + obs.hh - Math.abs(dy);
+          if (ox > 0 && oy > 0) {
+            moved = true;
+            const signY = dy === 0 ? 1 : Math.sign(dy);
+            const push = oy + 1.2;
+            a.ly += signY * push;
+            a.cyBox += signY * push;
+          }
+        }
+      }
+      if (!moved) break;
+    }
+
+    return raw;
   }, [ephemeris.heliocentric]);
 
   const earthNode = nodes.find((n) => n.body === 'Earth');
@@ -109,18 +168,26 @@ export const HeliocentricOrrery: React.FC<HeliocentricOrreryProps> = ({
 
       {/* Ecliptic 0° / 90° / 180° / 270° Vernal Equinox Coordinate Axes */}
       {[
-        { deg: 0, label: '0° 春分点 (♈ 方向)' },
-        { deg: 90, label: '90° 夏至方向' },
-        { deg: 180, label: '180° 秋分方向' },
-        { deg: 270, label: '270° 冬至方向' },
+        { deg: 0, label: '0° 春分 (♈)' },
+        { deg: 90, label: '90° 夏至' },
+        { deg: 180, label: '180° 秋分' },
+        { deg: 270, label: '270° 冬至' },
       ].map((axis) => {
         const rad = helioAngleRad(axis.deg);
         const x1 = CX + 34 * Math.cos(rad);
         const y1 = CY + 34 * Math.sin(rad);
         const x2 = CX + 374 * Math.cos(rad);
         const y2 = CY + 374 * Math.sin(rad);
-        const tx = CX + 392 * Math.cos(rad);
-        const ty = CY + 392 * Math.sin(rad);
+        const tx =
+          axis.deg === 0
+            ? CX + 346
+            : axis.deg === 180
+              ? CX - 346
+              : CX + 392 * Math.cos(rad);
+        const ty =
+          axis.deg === 0 || axis.deg === 180
+            ? CY - 12
+            : CY + 392 * Math.sin(rad);
         return (
           <g key={axis.deg}>
             <line
@@ -136,7 +203,7 @@ export const HeliocentricOrrery: React.FC<HeliocentricOrreryProps> = ({
               x={tx}
               y={ty}
               fill="rgba(171, 164, 149, 0.85)"
-              fontSize="11"
+              fontSize="10.5"
               fontFamily="var(--font-mono)"
               textAnchor="middle"
               dominantBaseline="middle"
@@ -308,16 +375,16 @@ export const HeliocentricOrrery: React.FC<HeliocentricOrreryProps> = ({
         );
       })}
 
-      {/* Bottom Precision Reference Legend */}
+      {/* Top-Left Subtle Geocentric Sun Longitude Note (Zero Overlap with 270° Axis) */}
       <text
-        x={CX}
-        y={806}
+        x={18}
+        y={22}
         fill="rgba(114, 161, 201, 0.85)"
-        fontSize="10.5"
+        fontSize="10"
         fontFamily="var(--font-mono)"
-        textAnchor="middle"
+        textAnchor="start"
       >
-        日心当历元真黄道 (True Ecliptic of Date · 对数径向缩放) · 地心视太阳黄经 {sunGeoLon.toFixed(2)}°
+        对数径向缩放 · 地心视太阳黄经 {sunGeoLon.toFixed(2)}°
       </text>
     </svg>
   );

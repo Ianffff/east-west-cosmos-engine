@@ -22,6 +22,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .compass-toggle-btn {
@@ -38,6 +40,10 @@
   font-family: var(--font-sans);
   cursor: pointer;
   transition: all 0.16s ease;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.35;
 }
 
 .compass-toggle-btn:hover {
@@ -142,6 +148,11 @@
   align-items: start;
 }
 
+.compass-stage-grid > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .compass-canvas-box {
   background: radial-gradient(circle at 50% 50%, #141820 0%, #0c0e12 72%);
   border: 1px solid var(--border-bronze);
@@ -152,6 +163,8 @@
   align-items: center;
   gap: 10px;
   position: relative;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .compass-svg-stage {
@@ -321,8 +334,43 @@
   color: var(--text-muted);
 }
 
+.selected-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.selected-helio-line {
+  padding-top: 6px;
+  border-top: 1px solid var(--border-ink);
+  font-size: 11px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.selected-symbolic-subblock {
+  padding-top: 8px;
+  margin-top: 4px;
+  border-top: 1px solid var(--border-bronze);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
 @media (max-width: 1080px) {
   .compass-stage-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .compass-canvas-box {
+    padding: 8px;
+  }
+
+  .selected-metrics-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
