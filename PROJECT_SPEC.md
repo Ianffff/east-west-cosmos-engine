@@ -88,9 +88,27 @@
   - 结构化双语知识字典（节气/地支/后天八卦/回归黄道同源表、七政四余表、庙旺落陷表、三元九运与木土大合时代对照表、反伪重合说明）
 
 ### Agent 6 交付模块
-- `tests/goldenCases.json`（至少 15–20 组极端边界黄金测试用例，含权威基准真值与溯源依据）
-- `tests/time.spec.ts`、`tests/ephemeris.spec.ts`、`tests/transits.spec.ts`、`tests/bazi.spec.ts`、`tests/fusionRules.spec.ts`
-- `AUDIT_REPORT.md`（Gate 1 裁决 `PASS` / `BLOCKED` + 实测 vs. 基准误差表 + 红线审查清单）
+- `tests/goldenCases.json`（52 组极端边界黄金测试用例，含权威基准真值与溯源依据）
+- `tests/time.spec.ts`、`tests/ephemeris.spec.ts`、`tests/transits.spec.ts`、`tests/bazi.spec.ts`、`tests/fusionRules.spec.ts`、`tests/redlines.spec.ts`
+- `AUDIT_REPORT.md`（Gate 1 裁决：**`PASS`**，383/383 测试全绿，87,201 IANA + 147 独立星历 + 732 秒级交节样本全通过；Gate 2 & 3 红队审计待执行）
+
+### Agent 5 交付模块（第二阶段 · Layer 3 宇宙观与交叉评分引擎）
+- `src/engine/advisorMatrix.ts`
+  - `computePersonalCosmology(layer1: PhysicalAstroPayload, layer2: MetaphysicsFusionPayload, referenceUtcIso?: string): PersonalCosmologyPayload`
+- `src/engine/snapshot.ts`
+  - `buildCosmosSnapshot(input: BirthInput, range?: TransitQueryRange, referenceUtcIso?: string): CosmosSnapshot`（纯函数组装 Layer 1 + Layer 2 + Layer 3）
+- `src/prompts/cosmology.md`
+  - 结构化个人宇宙能量报告 Prompt 与反宿命论生成模板
+- **强制红线**：所有面向用户的结论条目必须附带 `tag: '[物理观测]' | '[符号隐喻]' | '[行动参考]'`；严禁宿命论恐吓词（必破财/克亲/诸事不宜等）、严禁无视 `balanceNeed` 推荐补缺（火炎土燥极缺木严禁建议补木）、严禁伪造物理因果、严禁医疗诊断与具体金融投资建议。
+
+### Agent 4 交付模块（第二阶段 · 三幕剧体验与五层浑天八卦罗盘）
+- 前端入口：`index.html`、`src/main.tsx`、`src/App.tsx`、`src/styles/*`
+- 核心组件（严禁在前端编写任何天文或八字推算公式，100% 消费 `CosmosSnapshot` 与 Layer 1/2/3 导出接口）：
+  - `src/components/BirthInputForm/*`（第一幕输入：公历出生时间、预置全球/极端边界城市及自定义经纬度、性别、早晚子时流派、可选夏令时折返偏好）
+  - `src/components/Compass/*`（太阳系日心视角 + 五层同心浑天八卦罗盘：60fps Canvas/SVG、时间滑块实时重算/拖动、Local Space 方位射线、北半球默认上南离/天顶与南半球符号翻转提示）
+  - `src/components/ResonanceRadar/*`（第二幕：五芒星五行相生相克双层雷达图 + 五大行星共振倍率条 + 独立调候喜忌面板）
+  - `src/components/Timeline/*`（第三幕：东方大运流年流月 + 西方换座/庙旺落陷/水逆及 ±3 天停滞警示带/本命触发相位双轨时间轴）
+  - `src/components/CosmologyPanel/*`（Layer 3 个人宇宙观建议卡片与跨文化科普注脚，清晰标注 `[物理观测]` / `[符号隐喻]` / `[行动参考]` 来源标签，绝不使用恐怖红警）
 
 ---
 
