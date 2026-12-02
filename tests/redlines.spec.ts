@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import knowledge from '../src/data/knowledgeDict.json';
 import { computeMetaphysicsFusionPayload } from '../src/engine/fusionRules';
@@ -170,6 +171,86 @@ describe('Cross-layer veto checks', () => {
       expect(entry).not.toHaveProperty('wuXing');
       expect(entry).not.toHaveProperty('element');
       expect(entry).not.toHaveProperty('easternElement');
+    }
+  });
+});
+
+describe('Frontend and report prompt redlines', () => {
+  const sourceRoot = new URL('../src/', import.meta.url);
+  const frontendFiles = [
+    'App.tsx',
+    ...['components', 'ui'].flatMap((directory) =>
+      readdirSync(new URL(`${directory}/`, sourceRoot), { encoding: 'utf8', recursive: true })
+        .filter((file) => /\.tsx?$/.test(file))
+        .map((file) => `${directory}/${file}`),
+    ),
+  ];
+
+  function frontendAst(file: string) {
+    const contents = readFileSync(new URL(file, sourceRoot), 'utf8');
+    return ts.createSourceFile(file, contents, ts.ScriptTarget.Latest, true);
+  }
+
+  function walk(node: ts.Node, inspect: (node: ts.Node) => void): void {
+    inspect(node);
+    ts.forEachChild(node, (child) => walk(child, inspect));
+  }
+
+  it('keeps astronomy and calendrical libraries behind the engine', () => {
+    const violations: string[] = [];
+    for (const file of frontendFiles) {
+      const source = frontendAst(file);
+      walk(source, (node) => {
+        const target = ts.isImportDeclaration(node) || ts.isExportDeclaration(node) ? node.moduleSpecifier
+          : ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || node.expression.getText(source) === 'require')
+            ? node.arguments[0]
+            : undefined;
+        if (target && ts.isStringLiteralLike(target) && /^(?:astronomy-engine|lunar-javascript)(?:\/|$)/.test(target.text)) {
+          violations.push(`${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1} ${target.text}`);
+        }
+      });
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it('does not derive Julian dates, ephemeris coordinates or pillar values with frontend formulas', () => {
+    const computedEngineField = /^(?:julianDate|apparentEclipticLongitudeDeg|longitudeSpeedDegPerDay|ascendantLonDeg|midheavenLonDeg|ganZhi)$/;
+    const arithmetic = new Set([
+      ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken, ts.SyntaxKind.AsteriskToken,
+      ts.SyntaxKind.SlashToken, ts.SyntaxKind.PercentToken, ts.SyntaxKind.AsteriskAsteriskToken,
+    ]);
+    const violations: string[] = [];
+    for (const file of frontendFiles) {
+      const source = frontendAst(file);
+      walk(source, (node) => {
+        if (!ts.isPropertyAssignment(node) || !computedEngineField.test(node.name.getText(source))) return;
+        let computesValue = false;
+        walk(node.initializer, (expression) => {
+          if (ts.isBinaryExpression(expression) && arithmetic.has(expression.operatorToken.kind)) computesValue = true;
+        });
+        if (computesValue) {
+          violations.push(`${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1} ${node.getText(source)}`);
+        }
+      });
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it('explicitly prohibits the four unsafe writing patterns and uses all three tags in the example', () => {
+    const prompt = readFileSync(new URL('prompts/cosmology.md', sourceRoot), 'utf8');
+    const prohibitions = prompt.match(/^## 禁用表达\s+([\s\S]*?)(?=^## )/m)?.[1] ?? '';
+    expect(prohibitions).toMatch(/宿命.*恐吓/);
+    expect(prohibitions).toMatch(/伪物理因果.*引力.*磁场/);
+    expect(prohibitions).toMatch(/缺啥补啥.*缺木补木.*balanceNeed/);
+    expect(prohibitions).toMatch(/诊断.*治疗.*投资.*买卖/);
+
+    const example = prompt.match(/```text\n([\s\S]+?)\n```/)?.[1] ?? '';
+    const entries = example.split('\n').filter((line) => line.trim() && !line.startsWith('#'));
+    const tags = ['[物理观测]', '[符号隐喻]', '[行动参考]'];
+    expect(new Set(entries.map((line) => line.match(/^\[[^\]]+\]/)?.[0]))).toEqual(new Set(tags));
+    for (const line of entries) {
+      expect(line).not.toMatch(/必破财|克亲|血光|灾厄|诸事不宜|注定失败|大凶|缺木补木|增加木元素/);
+      if (line.startsWith('[物理观测]')) expect(line).not.toMatch(/五行|吉凶|宿命|庙旺|喜用|调候|共振/);
     }
   });
 });
