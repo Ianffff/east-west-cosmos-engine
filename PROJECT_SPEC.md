@@ -68,8 +68,10 @@
 ### Agent 2 交付模块
 - `src/engine/time.ts`
   - `resolveBirthTime(input: BirthInput): TimeResolution`
+  - `resolveUtcInstant(utcDateOrIso: Date | string, latitude: number, longitude: number, ianaTimezoneOverride?: string): TimeResolution`（SSOT v1.1.1 新增：直接按明确 UTC 瞬间查内嵌 IANA 2026f 规则输出无歧义民用时间、JD、DST 与真太阳时，供时间滑块与参考场消费，彻底消除折返往返误差与前端自算 JD）
   - `calculateEquationOfTimeMinutes(dateUtc: Date): number`
   - `calculateTrueSolarTime(utcDate: Date, longitudeDeg: number, civilLocalIso: string, actualOffsetMinutes: number): TrueSolarTime`
+  - **地理时区反查统一源（G2-03）**：Node 与浏览器统一采用纯 JS `@photostructure/tz-lookup`（零 `fs` 依赖、100% 同源同果），并保留 `ianaTimezoneOverride` 显式覆盖。
 - `src/engine/ephemeris.ts`
   - `normalizeAngleDeg(deg: number): number`
   - `computeSignedLongitudeDeltaDeg(lon1Deg: number, lon2Deg: number): number`
