@@ -13,6 +13,11 @@ interface HeliocentricOrreryProps {
 
 const CX = 410;
 const CY = 410;
+const VIEW_MIN_X = 16;
+const VIEW_MAX_X = 804;
+const VIEW_MIN_Y = 22;
+const VIEW_MAX_Y = 798;
+
 const ORBIT_BODIES: readonly SolarSystemBodyId[] = [
   'Mercury',
   'Venus',
@@ -33,8 +38,8 @@ const AU_RINGS = [0.4, 1, 1.5, 5.2, 9.5, 19.2, 30.1] as const;
  * longitude angle `longitudeDeg` is preserved 1:1 from Schema).
  */
 function auToRadius(au: number): number {
-  const minR = 54;
-  const maxR = 342;
+  const minR = 52;
+  const maxR = 316;
   const norm = Math.log1p(Math.max(0, au) * 2.15) / Math.log1p(33 * 2.15);
   return minR + norm * (maxR - minR);
 }
@@ -45,6 +50,17 @@ function auToRadius(au: number): number {
  */
 function helioAngleRad(lonDeg: number): number {
   return (-lonDeg * Math.PI) / 180;
+}
+
+/**
+ * Conservative SVG width estimate (in viewBox units) covering CJK, glyphs, and tabular monospace.
+ */
+function estimateOrreryTextWidth(text: string, fontSize: number): number {
+  let units = 0;
+  for (const ch of text) {
+    units += /[\u4e00-\u9fff]/.test(ch) ? 1.1 : 0.72;
+  }
+  return units * fontSize;
 }
 
 export const HeliocentricOrrery: React.FC<HeliocentricOrreryProps> = ({
@@ -60,12 +76,29 @@ export const HeliocentricOrrery: React.FC<HeliocentricOrreryProps> = ({
       const rad = helioAngleRad(pos.longitudeDeg);
       const x = CX + r * Math.cos(rad);
       const y = CY + r * Math.sin(rad);
-      const anchor: 'start' | 'end' = Math.cos(rad) >= -0.1 ? 'start' : 'end';
+
       const labelTitle = `${meta.glyph} ${meta.westernCn}${!meta.isOuterEraOnly && body !== 'Earth' ? `·${meta.easternName}` : ''}`;
       const labelSub = `${pos.longitudeDeg.toFixed(1)}° · ${pos.distanceAu.toFixed(2)}AU`;
-      const estW = Math.max(labelTitle.length * 10, labelSub.length * 6.5) + 8;
-      const lx = x + (anchor === 'start' ? 12 : -12);
-      const ly = y;
+      const estW =
+        Math.max(
+          estimateOrreryTextWidth(labelTitle, 10.2),
+          estimateOrreryTextWidth(labelSub, 8.6),
+        ) + 14;
+
+      // Smart anchor flip: never let outer-ring labels extend beyond SVG left/right borders (G2-05)
+      let anchor: 'start' | 'end' = Math.cos(rad) >= -0.1 ? 'start' : 'end';
+      if (anchor === 'start' && x + 12 + estW > VIEW_MAX_X) {
+        anchor = 'end';
+      } else if (anchor === 'end' && x - 12 - estW < VIEW_MIN_X) {
+        anchor = 'start';
+      }
+
+      const hw = estW / 2;
+      const hh = 16.5;
+      const initCx = anchor === 'start' ? x + 12 + hw : x - 12 - hw;
+      const cxBox = Math.max(VIEW_MIN_X + hw, Math.min(VIEW_MAX_X - hw, initCx));
+      const cyBox = Math.max(VIEW_MIN_Y + hh, Math.min(VIEW_MAX_Y - hh, y));
+
       return {
         body,
         pos,
@@ -73,31 +106,33 @@ export const HeliocentricOrrery: React.FC<HeliocentricOrreryProps> = ({
         rad,
         x,
         y,
-        lx,
-        ly,
-        cxBox: anchor === 'start' ? lx + estW / 2 : lx - estW / 2,
-        cyBox: ly + 4,
-        hw: estW / 2,
-        hh: 14,
+        labelTitle,
+        labelSub,
+        cxBox,
+        cyBox,
+        hw,
+        hh,
         anchor,
       };
     });
 
-    // Fixed static obstacles: AU labels (along vertical top axis) + 4 cardinal axis labels
+    // Fixed static obstacles: AU labels, 4 cardinal axis labels, Sun origin label, top-left note, planet discs
     const staticObstacles = [
       ...AU_RINGS.map((au) => {
         const rr = auToRadius(au);
-        return { cxBox: CX + 22, cyBox: CY - rr + 8, hw: 24, hh: 9 };
+        return { cxBox: CX + 24, cyBox: CY - rr + 7, hw: 30, hh: 12 };
       }),
-      { cxBox: CX + 388, cyBox: CY, hw: 58, hh: 12 },
-      { cxBox: CX - 388, cyBox: CY, hw: 58, hh: 12 },
-      { cxBox: CX, cyBox: CY - 392, hw: 54, hh: 12 },
-      { cxBox: CX, cyBox: CY + 392, hw: 54, hh: 12 },
-      { cxBox: CX, cyBox: CY + 12, hw: 58, hh: 26 },
+      { cxBox: CX + 332, cyBox: CY - 13, hw: 48, hh: 12 }, // 0° 春分
+      { cxBox: CX - 332, cyBox: CY - 13, hw: 48, hh: 12 }, // 180° 秋分
+      { cxBox: CX, cyBox: CY - 390, hw: 48, hh: 12 }, // 90° 夏至
+      { cxBox: CX, cyBox: CY + 390, hw: 48, hh: 12 }, // 270° 冬至
+      { cxBox: CX, cyBox: CY + 12, hw: 64, hh: 30 }, // Sun origin + label
+      { cxBox: 165, cyBox: 22, hw: 160, hh: 14 }, // Top-left note
+      ...raw.map((n) => ({ cxBox: n.x, cyBox: n.y, hw: 12, hh: 12 })), // Planet discs
     ];
 
-    // 2D AABB relaxation so close heliocentric alignments and AU/axis labels never overlap
-    for (let pass = 0; pass < 50; pass += 1) {
+    // 2D AABB relaxation with strict SVG viewport clamping on every pass
+    for (let pass = 0; pass < 120; pass += 1) {
       let moved = false;
       for (let i = 0; i < raw.length; i += 1) {
         for (let j = i + 1; j < raw.length; j += 1) {
@@ -109,14 +144,20 @@ export const HeliocentricOrrery: React.FC<HeliocentricOrreryProps> = ({
           const oy = a.hh + b.hh - Math.abs(dy);
           if (ox > 0 && oy > 0) {
             moved = true;
-            const signY = dy === 0 ? (i % 2 === 0 ? 1 : -1) : Math.sign(dy);
-            const push = oy * 0.55;
-            a.ly -= signY * push;
-            a.cyBox -= signY * push;
-            b.ly += signY * push;
-            b.cyBox += signY * push;
+            if (oy <= ox * 1.4) {
+              const signY = dy === 0 ? (i % 2 === 0 ? 1 : -1) : Math.sign(dy);
+              const push = oy * 0.56 + 0.4;
+              a.cyBox -= signY * push;
+              b.cyBox += signY * push;
+            } else {
+              const signX = dx === 0 ? (i % 2 === 0 ? 1 : -1) : Math.sign(dx);
+              const push = ox * 0.56 + 0.4;
+              a.cxBox -= signX * push;
+              b.cxBox += signX * push;
+            }
           }
         }
+
         const a = raw[i]!;
         for (const obs of staticObstacles) {
           const dx = a.cxBox - obs.cxBox;
@@ -125,24 +166,34 @@ export const HeliocentricOrrery: React.FC<HeliocentricOrreryProps> = ({
           const oy = a.hh + obs.hh - Math.abs(dy);
           if (ox > 0 && oy > 0) {
             moved = true;
-            const signY = dy === 0 ? 1 : Math.sign(dy);
-            const push = oy + 1.2;
-            a.ly += signY * push;
-            a.cyBox += signY * push;
+            if (ox < oy * 1.6) {
+              const signX = dx === 0 ? (a.cxBox <= obs.cxBox ? -1 : 1) : Math.sign(dx);
+              a.cxBox += signX * (ox + 1.5);
+            } else {
+              const signY = dy === 0 ? (a.cyBox >= CY ? 1 : -1) : Math.sign(dy);
+              a.cyBox += signY * (oy + 1.5);
+            }
           }
         }
+
+        // Strict SVG boundary clamp (zero edge clipping at any viewport width)
+        a.cxBox = Math.max(VIEW_MIN_X + a.hw, Math.min(VIEW_MAX_X - a.hw, a.cxBox));
+        a.cyBox = Math.max(VIEW_MIN_Y + a.hh, Math.min(VIEW_MAX_Y - a.hh, a.cyBox));
       }
       if (!moved) break;
     }
 
-    return raw;
+    return raw.map((item) => ({
+      ...item,
+      lx: item.cxBox,
+      ly: item.cyBox,
+    }));
   }, [ephemeris.heliocentric]);
 
   const earthNode = nodes.find((n) => n.body === 'Earth');
   const moonPos = ephemeris.heliocentric.Moon;
   const sunGeoLon = ephemeris.geocentric.Sun.apparentEclipticLongitudeDeg;
 
-  // Moon visual offset around Earth preserving geocentric Moon angle relative to Earth
   const moonRad = helioAngleRad(ephemeris.geocentric.Moon.apparentEclipticLongitudeDeg);
   const moonX = earthNode ? earthNode.x + 17 * Math.cos(moonRad) : CX;
   const moonY = earthNode ? earthNode.y + 17 * Math.sin(moonRad) : CY;
@@ -163,8 +214,8 @@ export const HeliocentricOrrery: React.FC<HeliocentricOrreryProps> = ({
       </defs>
 
       {/* Outer Ecliptic Reference Frame */}
-      <circle cx={CX} cy={CY} r={374} fill="none" stroke="rgba(201,166,107,0.34)" strokeWidth="1.2" />
-      <circle cx={CX} cy={CY} r={364} fill="none" stroke="rgba(236,229,213,0.1)" strokeWidth="0.8" />
+      <circle cx={CX} cy={CY} r={368} fill="none" stroke="rgba(201,166,107,0.34)" strokeWidth="1.2" />
+      <circle cx={CX} cy={CY} r={358} fill="none" stroke="rgba(236,229,213,0.1)" strokeWidth="0.8" />
 
       {/* Ecliptic 0° / 90° / 180° / 270° Vernal Equinox Coordinate Axes */}
       {[
@@ -176,18 +227,18 @@ export const HeliocentricOrrery: React.FC<HeliocentricOrreryProps> = ({
         const rad = helioAngleRad(axis.deg);
         const x1 = CX + 34 * Math.cos(rad);
         const y1 = CY + 34 * Math.sin(rad);
-        const x2 = CX + 374 * Math.cos(rad);
-        const y2 = CY + 374 * Math.sin(rad);
+        const x2 = CX + 368 * Math.cos(rad);
+        const y2 = CY + 368 * Math.sin(rad);
         const tx =
           axis.deg === 0
-            ? CX + 346
+            ? CX + 332
             : axis.deg === 180
-              ? CX - 346
-              : CX + 392 * Math.cos(rad);
+              ? CX - 332
+              : CX + 390 * Math.cos(rad);
         const ty =
           axis.deg === 0 || axis.deg === 180
-            ? CY - 12
-            : CY + 392 * Math.sin(rad);
+            ? CY - 13
+            : CY + 390 * Math.sin(rad);
         return (
           <g key={axis.deg}>
             <line
@@ -203,7 +254,7 @@ export const HeliocentricOrrery: React.FC<HeliocentricOrreryProps> = ({
               x={tx}
               y={ty}
               fill="rgba(171, 164, 149, 0.85)"
-              fontSize="10.5"
+              fontSize="10"
               fontFamily="var(--font-mono)"
               textAnchor="middle"
               dominantBaseline="middle"
@@ -217,14 +268,14 @@ export const HeliocentricOrrery: React.FC<HeliocentricOrreryProps> = ({
       {/* Degree Ticks Every 15° */}
       {Array.from({ length: 24 }, (_, idx) => idx * 15).map((deg) => {
         const rad = helioAngleRad(deg);
-        const inner = deg % 30 === 0 ? 364 : 368;
+        const inner = deg % 30 === 0 ? 358 : 362;
         return (
           <line
             key={deg}
             x1={CX + inner * Math.cos(rad)}
             y1={CY + inner * Math.sin(rad)}
-            x2={CX + 374 * Math.cos(rad)}
-            y2={CY + 374 * Math.sin(rad)}
+            x2={CX + 368 * Math.cos(rad)}
+            y2={CY + 368 * Math.sin(rad)}
             stroke={deg % 90 === 0 ? 'rgba(201,166,107,0.65)' : 'rgba(236,229,213,0.22)'}
             strokeWidth={deg % 90 === 0 ? 1.4 : 0.8}
           />
@@ -247,10 +298,10 @@ export const HeliocentricOrrery: React.FC<HeliocentricOrreryProps> = ({
               strokeWidth="0.9"
             />
             <text
-              x={CX + 5}
-              y={CY - r + 11}
+              x={CX + 6}
+              y={CY - r + 10}
               fill="rgba(118, 113, 102, 0.82)"
-              fontSize="9.5"
+              fontSize="9"
               fontFamily="var(--font-mono)"
             >
               {au} AU
@@ -274,15 +325,16 @@ export const HeliocentricOrrery: React.FC<HeliocentricOrreryProps> = ({
 
       {/* Sun at Heliocentric Origin (0, 0, 0) */}
       <g onClick={() => onSelectBody('Sun')} style={{ cursor: 'pointer' }}>
-        <circle cx={CX} cy={CY} r={26} fill="url(#sunCoreGlow)" />
-        <circle cx={CX} cy={CY} r={10} fill="#e8c37a" stroke="#fff4d6" strokeWidth="1.2" />
+        <circle cx={CX} cy={CY} r={24} fill="url(#sunCoreGlow)" />
+        <circle cx={CX} cy={CY} r={9.5} fill="#e8c37a" stroke="#fff4d6" strokeWidth="1.2" />
         <text
           x={CX}
           y={CY + 24}
           fill="#ece5d5"
-          fontSize="10.5"
+          fontSize="10"
           fontFamily="var(--font-mono)"
           textAnchor="middle"
+          dominantBaseline="middle"
         >
           ☉ 太阳原点 (0,0,0)
         </text>
@@ -317,6 +369,17 @@ export const HeliocentricOrrery: React.FC<HeliocentricOrreryProps> = ({
             onClick={() => onSelectBody(node.body)}
             style={{ cursor: 'pointer' }}
           >
+            {/* Subtle Leader Line Connecting Planet Disc to Clamped 2D Label */}
+            <line
+              x1={node.x}
+              y1={node.y}
+              x2={node.lx}
+              y2={node.ly}
+              stroke={meta.color}
+              strokeOpacity="0.32"
+              strokeDasharray="2 2"
+              strokeWidth="0.8"
+            />
             {isSelected && (
               <circle
                 cx={node.x}
@@ -351,38 +414,40 @@ export const HeliocentricOrrery: React.FC<HeliocentricOrreryProps> = ({
             />
             <text
               x={node.lx}
-              y={node.ly - 2}
+              y={node.ly - 6.8}
               fill={isSelected ? '#f5e8cc' : meta.color}
-              fontSize="11"
+              fontSize="10"
               fontWeight={isSelected ? 600 : 500}
               fontFamily="var(--font-sans)"
-              textAnchor={node.anchor}
+              textAnchor="middle"
+              dominantBaseline="middle"
             >
-              {meta.glyph} {meta.westernCn}
-              {!meta.isOuterEraOnly && node.body !== 'Earth' ? `·${meta.easternName}` : ''}
+              {node.labelTitle}
             </text>
             <text
               x={node.lx}
-              y={node.ly + 11}
-              fill="rgba(171,164,149,0.78)"
-              fontSize="9.5"
+              y={node.ly + 7.2}
+              fill="rgba(171,164,149,0.82)"
+              fontSize="8.4"
               fontFamily="var(--font-mono)"
-              textAnchor={node.anchor}
+              textAnchor="middle"
+              dominantBaseline="middle"
             >
-              {node.pos.longitudeDeg.toFixed(1)}° · {node.pos.distanceAu.toFixed(2)}AU
+              {node.labelSub}
             </text>
           </g>
         );
       })}
 
-      {/* Top-Left Subtle Geocentric Sun Longitude Note (Zero Overlap with 270° Axis) */}
+      {/* Top-Left Subtle Geocentric Sun Longitude Note */}
       <text
         x={18}
         y={22}
         fill="rgba(114, 161, 201, 0.85)"
-        fontSize="10"
+        fontSize="9.8"
         fontFamily="var(--font-mono)"
         textAnchor="start"
+        dominantBaseline="middle"
       >
         对数径向缩放 · 地心视太阳黄经 {sunGeoLon.toFixed(2)}°
       </text>
