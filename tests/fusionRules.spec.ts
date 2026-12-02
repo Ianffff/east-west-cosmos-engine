@@ -15,6 +15,10 @@ const referenceUtc = '2025-07-15T12:00:00.000Z';
 
 function physicalFor(prefix: string): PhysicalAstroPayload {
   const input = golden.cases.find(({ id }) => id.startsWith(prefix))!.input as BirthInput;
+  return physicalForInput(input);
+}
+
+function physicalForInput(input: BirthInput): PhysicalAstroPayload {
   const snapshot = computeBirthEphemeris(input);
   return {
     ...snapshot,
@@ -162,6 +166,79 @@ describe('Tropical geometry and bilingual rule mappings', () => {
       });
       expect(planet.apparentLongitudeDeg).toBeCloseTo(expected, 8);
       expect(planet.eraNote.trim().length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('G1-03 active solar month and G1-04 southern meridian', () => {
+  it('keeps Aries fixed at Qingming while the active month changes from Mao wood to Chen earth', () => {
+    const before = physicalFor('jie-qingming-before');
+    const after = physicalFor('jie-qingming-after');
+    const cases = [
+      [before, '卯', 'wood', '春分'], [after, '辰', 'earth', '清明'],
+    ] as const;
+    expect(before.geocentric.Sun.apparentEclipticLongitudeDeg).toBeLessThan(15);
+    expect(after.geocentric.Sun.apparentEclipticLongitudeDeg).toBeGreaterThan(15);
+    for (const [physical, earthlyBranch, seasonalWuXing, solarTermCn] of cases) {
+      const { bazi, wheelAlignment: { sunAlignment } } = computeMetaphysicsFusionPayload(physical, referenceUtc);
+      expect(sunAlignment).toMatchObject({ zodiacId: 'Aries', westernElement: 'fire', earthlyBranch, seasonalWuXing, solarTermCn });
+      expect(bazi.pillars.month.branch).toBe(earthlyBranch);
+      expect(sunAlignment.dimensionComplementNote).toContain(`${earthlyBranch}月`);
+    }
+    expect(wheelAtSunLongitude(after, 15).sunAlignment).toMatchObject({
+      zodiacId: 'Aries', earthlyBranch: '辰', seasonalWuXing: 'earth', solarTermCn: '清明',
+    });
+  });
+
+  it('does not report two active Jie months for the same Qingming birth instant', () => {
+    const physical = physicalForInput({
+      year: 2024, month: 4, day: 4, hour: 15, minute: 2, second: 16,
+      latitude: 31.2304, longitude: 121.4737, gender: 'female', ianaTimezoneOverride: 'Asia/Shanghai',
+    });
+    const { bazi, wheelAlignment: { sunAlignment } } = computeMetaphysicsFusionPayload(physical, referenceUtc);
+    expect(physical.time.utcIso).toBe('2024-04-04T07:02:16.000Z');
+    expect(sunAlignment.earthlyBranch, `wheel and BaZi at ${physical.time.utcIso}`).toBe(bazi.pillars.month.branch);
+  });
+
+  // Sea-level Swiss Ephemeris DE441: topocentric apparent Sun and geometric horizon.
+  it.each([
+    {
+      place: 'Darwin in December', latitude: -12.4634, longitude: 130.8456, month: 12, minute: 44, second: 43,
+      zone: 'Australia/Darwin', utcIso: '2024-12-21T03:14:43.000Z', azimuth: 179.986672, altitude: 79.024791,
+      tropic: true,
+    },
+    {
+      place: 'Darwin in June', latitude: -12.4634, longitude: 130.8456, month: 6, minute: 48, second: 28,
+      zone: 'Australia/Darwin', utcIso: '2024-06-21T03:18:28.000Z', azimuth: 359.99795, altitude: 54.097222,
+      tropic: true,
+    },
+    {
+      place: 'Sydney in December', latitude: -33.87, longitude: 151.2093, month: 12, minute: 53, second: 15,
+      zone: 'Australia/Sydney', utcIso: '2024-12-21T01:53:15.000Z', azimuth: 359.993399, altitude: 79.567563,
+      tropic: false,
+    },
+  ])('$place keeps the geometric noon bearing separate from the symbolic compass', (fixture) => {
+    const physical = physicalForInput({
+      year: 2024, day: 21, hour: 12, month: fixture.month, minute: fixture.minute, second: fixture.second,
+      latitude: fixture.latitude, longitude: fixture.longitude, ianaTimezoneOverride: fixture.zone, gender: 'female',
+    });
+    expect(physical.time.utcIso).toBe(fixture.utcIso);
+    const sun = physical.geocentric.Sun;
+    expect(Math.abs((sun.azimuthDeg - fixture.azimuth + 540) % 360 - 180)).toBeLessThan(0.02);
+    expect(Math.abs(sun.altitudeDeg - fixture.altitude)).toBeLessThan(0.02);
+
+    const { bazi: { hemisphereWarning }, wheelAlignment: { compassOrientation } } =
+      computeMetaphysicsFusionPayload(physical, referenceUtc);
+    expect(hemisphereWarning).toMatchObject({ active: true, hemisphere: 'southern' });
+    expect(compassOrientation.isSouthernFlip).toBe(true);
+    expect(compassOrientation.topLabel).toMatch(/正北.*符号/);
+    expect(compassOrientation.bottomLabel).toMatch(/正南.*符号/);
+    if (fixture.tropic) {
+      expect(hemisphereWarning!.message).toMatch(/热带.*正午太阳方位随.*正北.*正南/);
+      expect(compassOrientation.topLabel).toMatch(/热带.*随.*南北/);
+    } else {
+      expect(hemisphereWarning!.message).toMatch(/温寒带.*正午太阳.*正北/);
+      expect(compassOrientation.topLabel).not.toMatch(/热带|正午太阳/);
     }
   });
 });

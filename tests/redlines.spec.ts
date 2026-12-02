@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import knowledge from '../src/data/knowledgeDict.json';
 import { computeMetaphysicsFusionPayload } from '../src/engine/fusionRules';
 import { computePhysicalAstroPayload } from '../src/engine/transits';
 import type { BirthInput } from '../types/cosmos.schema';
@@ -13,6 +14,16 @@ const zodiacs = [
   'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces',
 ];
 const occidental = ['fire', 'earth', 'air', 'water'];
+const expectedTermNames = [
+  '春分', '清明', '谷雨', '立夏', '小满', '芒种', '夏至', '小暑', '大暑', '立秋', '处暑', '白露',
+  '秋分', '寒露', '霜降', '立冬', '小雪', '大雪', '冬至', '小寒', '大寒', '立春', '雨水', '惊蛰',
+] as const;
+const jieMonths = [
+  ['卯', 'wood', '震', '仲春'], ['辰', 'earth', '巽', '季春'], ['巳', 'fire', '巽', '孟夏'],
+  ['午', 'fire', '离', '仲夏'], ['未', 'earth', '坤', '季夏'], ['申', 'metal', '坤', '孟秋'],
+  ['酉', 'metal', '兑', '仲秋'], ['戌', 'earth', '乾', '季秋'], ['亥', 'water', '乾', '孟冬'],
+  ['子', 'water', '坎', '仲冬'], ['丑', 'earth', '艮', '季冬'], ['寅', 'wood', '艮', '孟春'],
+] as const;
 const namedClaims = [
   /(?:白羊座|\bAries\b)\s*[：:=—-]?\s*(?:(?:的?本命)?(?:五行|元素|属性)\s*(?:为|是|属|[：:])?\s*)?(?:为|属(?:于)?|属于|是|is|equals|has)\s*[“"「]?\s*(?:木(?:属性|象|行)?|wood\b)/i,
   /(?:西方)?四元素(?:与|和|\s*[=:＝]\s*)(?:东方)?五行\s*(?:完全相同|一一对应|等同|等价|相等)/,
@@ -56,6 +67,8 @@ describe('Cross-layer veto checks', () => {
     const nodes = records(parsed);
     const signRows = nodes.filter((record) => typeof record.zodiacId === 'string' && 'westernElement' in record);
     expect(new Set(signRows.map(({ zodiacId }) => zodiacId))).toEqual(new Set(zodiacs));
+    expect(knowledge.zodiacSectors).toHaveLength(12);
+    expect(knowledge.solarTerms24).toHaveLength(24);
     for (const row of signRows) {
       expect(row.westernElement, String(row.zodiacId)).toBe(occidental[zodiacs.indexOf(row.zodiacId as string) % 4]);
       expect(row).not.toHaveProperty('wuXing');
@@ -69,6 +82,51 @@ describe('Cross-layer veto checks', () => {
     }
     for (const claim of namedClaims) expect(source).not.toMatch(claim);
   });
+
+  it.each(zodiacs.map((zodiacId, index) => ({ zodiacId, index })))(
+    'G1-03 $zodiacId documents two different Jie months across its 30° sector',
+    ({ zodiacId, index }) => {
+      // The principal term opens the sign, and the next Jie switches the month at the midpoint.
+      const start = index * 30;
+      const middle = start + 15;
+      const end = start + 30;
+      const sector = knowledge.zodiacSectors[index]!;
+      const termIndex = index * 2;
+      const first = jieMonths[index]!;
+      const second = jieMonths[(index + 1) % 12]!;
+      const [firstBranch, firstElement, firstBagua] = first;
+      const [secondBranch] = second;
+      expect(sector).toMatchObject({
+        zodiacId, sectorIndex: index, startLonDeg: start, endLonDeg: end,
+        earthlyBranch: firstBranch, seasonalWuXing: firstElement, laterHeavenBagua: firstBagua,
+        principalSolarTermCn: expectedTermNames[termIndex], principalSolarTermLonDeg: start,
+        sectionalSolarTermCn: expectedTermNames[termIndex + 1], sectionalSolarTermLonDeg: middle,
+      });
+      expect(sector.anchorBranchRole).toMatch(/锚点.*星座起点/);
+      expect(sector.anchorBranchRole).toContain(`${firstBranch}月与${secondBranch}月`);
+
+      for (const [half, month, entryIndex, kind, rangeDeg] of [
+        [sector.firstHalfJieMonth, first, termIndex, 'qi', [start, middle]],
+        [sector.secondHalfJieMonth, second, termIndex + 1, 'jie', [middle, end]],
+      ] as const) {
+        const [earthlyBranch, seasonalWuXing, laterHeavenBagua, seasonQuarter] = month;
+        const nameCn = expectedTermNames[entryIndex];
+        const season = { earthlyBranch, seasonalWuXing, laterHeavenBagua, seasonQuarter };
+        expect(knowledge.solarTerms24[entryIndex]).toMatchObject({
+          ...season, zodiacId, index: entryIndex, kind, longitudeDeg: rangeDeg[0], nameCn,
+        });
+        expect(half).toMatchObject({ ...season, rangeDeg, solarTermCn: nameCn });
+      }
+
+      const note = sector.dimensionComplementNote;
+      expect(note).toMatch(new RegExp(`${start}°[–—-]${middle}°[^。；]{0,40}${firstBranch}月`));
+      expect(note).toMatch(new RegExp(`${middle}°[^。；]{0,25}${end}°[^。；]{0,40}${secondBranch}月`));
+      const entireSectorAsMonth = new RegExp(
+        `${start}°\\s*[–—至-]\\s*${end}°[^；。]{0,35}(?:全段|均|对应|等同于)[^；。]{0,18}[子丑寅卯辰巳午未申酉戌亥]月`,
+      );
+      expect(note).not.toMatch(entireSectorAsMonth);
+    },
+  );
 
   it('emits separate Aries modality and seasonal labels, without a WuXing assignment to the sign', () => {
     const physical = physicalSample();
