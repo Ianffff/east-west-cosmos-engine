@@ -1,3 +1,4 @@
+import tzlookup from '@photostructure/tz-lookup';
 import {
   AstroTime,
   Body,
@@ -7,7 +8,6 @@ import {
   Rotation_EQJ_EQD,
   SiderealTime,
 } from 'astronomy-engine';
-import { find } from 'geo-tz/all';
 import { DateTime } from 'luxon';
 import type { BirthInput, TimeResolution, TrueSolarTime } from '../../types/cosmos.schema';
 
@@ -213,12 +213,7 @@ function formatCivilOffset(offsetSeconds: number): string {
   return seconds === 0 ? offset : `${offset}:${String(seconds).padStart(2, '0')}`;
 }
 
-/**
- * Resolves birthplace coordinates and civil wall-clock input into historical IANA time zone,
- * exact UTC timestamp, Julian Date (UTC), historical DST breakdown, and Apparent True Solar Time.
- */
-export function resolveBirthTime(input: BirthInput): TimeResolution {
-  const { latitude, longitude } = input;
+function resolveZone(latitude: number, longitude: number, ianaTimezoneOverride?: string) {
   if (
     !Number.isFinite(latitude) ||
     Math.abs(latitude) > 90 ||
@@ -228,11 +223,51 @@ export function resolveBirthTime(input: BirthInput): TimeResolution {
     throw new RangeError('Birthplace coordinates must be within ±90° latitude and ±180° longitude');
   }
 
-  const resolvedZone = input.ianaTimezoneOverride ?? find(latitude, longitude)[0];
-  const history = resolvedZone ? IANA_ZONES.get(resolvedZone.toLowerCase()) : undefined;
-  if (!resolvedZone || !history) {
-    throw new RangeError(`Invalid IANA time zone: ${resolvedZone}`);
+  const ianaTimezone = ianaTimezoneOverride ?? tzlookup(latitude, longitude);
+  const row = IANA_ZONES.get(ianaTimezone.toLowerCase());
+  if (!row) {
+    throw new RangeError(`Invalid IANA time zone: ${ianaTimezone}`);
   }
+  return { ianaTimezone, history: decodeZoneHistory(row) };
+}
+
+function createTimeResolution(
+  utcDate: Date,
+  longitude: number,
+  ianaTimezone: string,
+  { actualSeconds: actualOffsetSeconds, standardSeconds: standardOffsetSeconds }: UtcOffset,
+): TimeResolution {
+  const utcMs = utcDate.getTime();
+  const dstOffsetSeconds = actualOffsetSeconds - standardOffsetSeconds;
+  const actualOffsetMinutes = actualOffsetSeconds / 60;
+  const wallClock = DateTime.fromMillis(utcMs + actualOffsetSeconds * 1000, { zone: 'utc' });
+  const civilWallClockIso = wallClock.toISO({ includeOffset: false, suppressMilliseconds: true });
+  if (!civilWallClockIso) {
+    throw new RangeError(`Civil time out of range in ${ianaTimezone}`);
+  }
+  const civilLocalIso = civilWallClockIso + formatCivilOffset(actualOffsetSeconds);
+
+  return {
+    ianaTimezone,
+    civilLocalIso,
+    civilWallClockIso,
+    utcIso: utcDate.toISOString(),
+    julianDate: UNIX_EPOCH_JULIAN_DATE + utcMs / MILLIS_PER_DAY,
+    standardOffsetMinutes: standardOffsetSeconds / 60,
+    actualOffsetMinutes,
+    standardOffsetSeconds,
+    actualOffsetSeconds,
+    isDst: dstOffsetSeconds !== 0,
+    dstOffsetMinutes: dstOffsetSeconds / 60,
+    dstOffsetSeconds,
+    trueSolarTime: calculateTrueSolarTime(utcDate, longitude, civilLocalIso, actualOffsetMinutes),
+  };
+}
+
+/** Resolves a birth wall-clock time using the requested side of any clock fold. */
+export function resolveBirthTime(input: BirthInput): TimeResolution {
+  const { latitude, longitude, ianaTimezoneOverride } = input;
+  const { ianaTimezone, history } = resolveZone(latitude, longitude, ianaTimezoneOverride);
 
   const { year, month, day, hour, minute, second = 0 } = input;
   const fields = { year, month, day, hour, minute, second };
@@ -251,40 +286,38 @@ export function resolveBirthTime(input: BirthInput): TimeResolution {
     local.minute !== minute ||
     local.second !== second
   ) {
-    throw new RangeError(`Invalid or nonexistent birth civil time in ${resolvedZone}`);
+    throw new RangeError(`Invalid or nonexistent birth civil time in ${ianaTimezone}`);
   }
 
   const selected = resolveCivilInstant(
-    decodeZoneHistory(history),
+    history,
     local.toSeconds(),
     input.ambiguousTimePreference ?? 'earlier',
   );
   if (!selected) {
-    throw new RangeError(`Invalid or nonexistent birth civil time in ${resolvedZone}`);
+    throw new RangeError(`Invalid or nonexistent birth civil time in ${ianaTimezone}`);
   }
 
-  const { actualSeconds: actualOffsetSeconds, standardSeconds: standardOffsetSeconds } = selected.offset;
-  const dstOffsetSeconds = actualOffsetSeconds - standardOffsetSeconds;
-  const actualOffsetMinutes = actualOffsetSeconds / 60;
-  const utcDate = new Date(selected.utcSeconds * 1000);
-  const civilWallClockIso = local.toISO({ includeOffset: false, suppressMilliseconds: true })!;
-  const civilLocalIso = civilWallClockIso + formatCivilOffset(actualOffsetSeconds);
+  return createTimeResolution(new Date(selected.utcSeconds * 1000), longitude, ianaTimezone, selected.offset);
+}
 
-  return {
-    ianaTimezone: resolvedZone,
-    civilLocalIso,
-    civilWallClockIso,
-    utcIso: utcDate.toISOString(),
-    julianDate: UNIX_EPOCH_JULIAN_DATE + utcDate.getTime() / MILLIS_PER_DAY,
-    standardOffsetMinutes: standardOffsetSeconds / 60,
-    actualOffsetMinutes,
-    standardOffsetSeconds,
-    actualOffsetSeconds,
-    isDst: dstOffsetSeconds !== 0,
-    dstOffsetMinutes: dstOffsetSeconds / 60,
-    dstOffsetSeconds,
-    trueSolarTime: calculateTrueSolarTime(utcDate, longitude, civilLocalIso, actualOffsetMinutes),
-  };
+/** Resolves the civil clock and offsets in effect at a known UTC instant. */
+export function resolveUtcInstant(
+  utcDateOrIso: Date | string,
+  latitude: number,
+  longitude: number,
+  ianaTimezoneOverride?: string,
+): TimeResolution {
+  const utcDate = typeof utcDateOrIso === 'string' && /T\d{2}.*(?:Z|[+-]00(?::?00)?)$/i.test(utcDateOrIso)
+    ? DateTime.fromISO(utcDateOrIso, { zone: 'utc' }).toJSDate()
+    : utcDateOrIso;
+  if (!(utcDate instanceof Date) || !Number.isFinite(utcDate.getTime())) {
+    throw new RangeError('UTC instant must be a valid Date or an ISO timestamp with an explicit UTC offset');
+  }
+
+  const { ianaTimezone, history } = resolveZone(latitude, longitude, ianaTimezoneOverride);
+  const offset = offsetAtUtc(history, utcDate.getTime() / 1000);
+  return createTimeResolution(utcDate, longitude, ianaTimezone, offset);
 }
 
 // Generated from the public-domain IANA tzdata 2026f main data and backward links.
