@@ -285,6 +285,16 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+/**
+ * Formats an azimuth/angle in [0, 360) to 2 decimal places so values like 359.997° wrap to "0.00".
+ */
+function formatAngleDeg2(deg: number): string {
+  const normalized = ((deg % 360) + 360) % 360;
+  const rounded = Math.round(normalized * 100) / 100;
+  const wrapped = rounded >= 360 || Object.is(rounded, -0) ? 0 : rounded;
+  return wrapped.toFixed(2);
+}
+
 function createZeroWuXingMap(): Record<WuXing, number> {
   return { wood: 0, fire: 0, earth: 0, metal: 0, water: 0 };
 }
@@ -455,7 +465,7 @@ function computeBaZiChart(physical: PhysicalAstroPayload, referenceUtcIso: strin
   // 4. Southern Hemisphere Warning (accurately distinguishes Southern Tropics vs Temperate/Polar per G1-04)
   const TROPIC_LATITUDE_DEG = 23.4367;
   const latitude = physical.input.latitude;
-  const sunAzimuthDeg = physical.geocentric.Sun.azimuthDeg;
+  const sunAzimuthText = formatAngleDeg2(physical.geocentric.Sun.azimuthDeg);
   const hemisphereWarning: HemisphereWarning | null =
     physical.horizon.hemisphere === 'southern'
       ? {
@@ -463,8 +473,8 @@ function computeBaZiChart(physical: PhysicalAstroPayload, referenceUtcIso: strin
           hemisphere: 'southern',
           message:
             latitude >= -TROPIC_LATITUDE_DEG
-              ? `南半球热带坐标提示（纬度 ${latitude.toFixed(2)}°，位于赤道与南回归线 -23.44° 之间）：此处正午太阳方位随太阳赤纬在正北、天顶与正南之间变化（非恒偏北；当前出生时刻实测太阳地平方位角为 ${sunAzimuthDeg.toFixed(2)}°），热带干湿季节律亦异于北半球中纬度。当前排盘与调候沿用传统北半球节气月令干支体系，解读寒暖燥湿时请注意低纬热带与南北半球气候边界。`
-              : `南半球温寒带坐标提示（纬度 ${latitude.toFixed(2)}°，位于南回归线 -23.44° 以南）：此处正午太阳恒偏正北（当前出生时刻实测太阳地平方位角为 ${sunAzimuthDeg.toFixed(2)}°），四季气候节律与北半球倒置（6–8 月为冬季、12–2 月为夏季）。当前排盘与调候沿用传统北半球节气月令干支体系，解读寒暖燥湿与时令气候时请注意南半球季节镜像边界。`,
+              ? `南半球热带坐标提示（纬度 ${latitude.toFixed(2)}°，位于赤道与南回归线 -23.44° 之间）：此处正午太阳方位随太阳赤纬在正北、天顶与正南之间变化（非恒偏北；当前出生时刻计算太阳地平方位角为 ${sunAzimuthText}°），热带干湿季节律亦异于北半球中纬度。当前排盘与调候沿用传统北半球节气月令干支体系，解读寒暖燥湿时请注意低纬热带与南北半球气候边界。`
+              : `南半球温寒带坐标提示（纬度 ${latitude.toFixed(2)}°，位于南回归线 -23.44° 以南）：此处正午太阳恒偏正北（当前出生时刻计算太阳地平方位角为 ${sunAzimuthText}°），四季气候节律与北半球倒置（6–8 月为冬季、12–2 月为夏季）。当前排盘与调候沿用传统北半球节气月令干支体系，解读寒暖燥湿与时令气候时请注意南半球季节镜像边界。`,
         }
       : null;
 

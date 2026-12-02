@@ -71,6 +71,11 @@ interface SolarTerm24Entry {
 }
 
 const TROPIC_LATITUDE_DEG = 23.4367;
+/**
+ * Circular angular tolerance (~±30 min of solar motion) around exact 15° Jie boundaries
+ * (15°, 45°, ..., 345°) where BaZi's month branch is the sole Layer 2 authority per SSOT v1.0.2 (G1-R03).
+ */
+const JIE_BOUNDARY_WINDOW_DEG = 0.02;
 const ZODIAC_SECTORS = knowledgeDict.zodiacSectors as readonly ZodiacSectorDictEntry[];
 const SOLAR_TERMS_24 = knowledgeDict.solarTerms24 as readonly SolarTerm24Entry[];
 
@@ -80,6 +85,83 @@ function normalizeLonDeg(deg: number): number {
   }
   const mod = ((deg % 360) + 360) % 360;
   return mod === 360 || Object.is(mod, -0) ? 0 : mod;
+}
+
+function angularDistanceDeg(lon1Deg: number, lon2Deg: number): number {
+  const signed = ((lon1Deg - lon2Deg + 540) % 360) - 180;
+  return Math.abs(signed);
+}
+
+/**
+ * Formats an angle in [0, 360) to `decimals` places without emitting "360.00..." near North/0°.
+ */
+function formatAngleDeg(deg: number, decimals = 2): string {
+  const normalized = normalizeLonDeg(deg);
+  const factor = 10 ** decimals;
+  const rounded = Math.round(normalized * factor) / factor;
+  const wrapped = rounded >= 360 || Object.is(rounded, -0) ? 0 : rounded;
+  return wrapped.toFixed(decimals);
+}
+
+/**
+ * Resolves the active 24-solar-term entry for sunLon, enforcing SSOT v1.0.2 single-authority
+ * reconciliation with `baziMonthBranch` inside the ±0.02° critical Jie boundary band (G1-R03).
+ */
+function resolveAuthoritativeSolarTerm(
+  sunLon: number,
+  baziMonthBranch: string
+): {
+  termEntry: SolarTerm24Entry;
+  alignedFromCriticalJie: boolean;
+  criticalJieName: string | null;
+  criticalJieLonDeg: number | null;
+} {
+  const geoIndex = Math.floor(sunLon / 15) % 24;
+  const geoTermEntry = SOLAR_TERMS_24[geoIndex];
+  if (!geoTermEntry) {
+    throw new Error(`Missing solarTerms24 entry for index ${geoIndex}`);
+  }
+
+  // Find the nearest odd-indexed (15°, 45°, ..., 345°) Jie boundary
+  let nearestJieIdx = 1;
+  let minJieDistDeg = Infinity;
+  for (let idx = 1; idx < 24; idx += 2) {
+    const entry = SOLAR_TERMS_24[idx];
+    if (!entry) continue;
+    const dist = angularDistanceDeg(sunLon, entry.longitudeDeg);
+    if (dist < minJieDistDeg) {
+      minJieDistDeg = dist;
+      nearestJieIdx = idx;
+    }
+  }
+
+  if (minJieDistDeg <= JIE_BOUNDARY_WINDOW_DEG && geoTermEntry.earthlyBranch !== baziMonthBranch) {
+    const jieTerm = SOLAR_TERMS_24[nearestJieIdx]!;
+    const prevTerm = SOLAR_TERMS_24[(nearestJieIdx + 23) % 24]!;
+    if (baziMonthBranch === prevTerm.earthlyBranch) {
+      return {
+        termEntry: prevTerm,
+        alignedFromCriticalJie: true,
+        criticalJieName: jieTerm.nameCn,
+        criticalJieLonDeg: jieTerm.longitudeDeg,
+      };
+    }
+    if (baziMonthBranch === jieTerm.earthlyBranch) {
+      return {
+        termEntry: jieTerm,
+        alignedFromCriticalJie: true,
+        criticalJieName: jieTerm.nameCn,
+        criticalJieLonDeg: jieTerm.longitudeDeg,
+      };
+    }
+  }
+
+  return {
+    termEntry: geoTermEntry,
+    alignedFromCriticalJie: false,
+    criticalJieName: null,
+    criticalJieLonDeg: null,
+  };
 }
 
 function getSectorIndex(lonDeg: number): number {
@@ -167,23 +249,29 @@ export function computeEastWestWheelAlignment(
   physical: PhysicalAstroPayload,
   bazi: BaZiChart
 ): EastWestWheelAlignment {
-  // 1. Sun Alignment: separates 30° tropical zodiac sector anchor from 15° Jie-switched active month (G1-03)
+  // 1. Sun Alignment: separates 30° tropical zodiac sector anchor from 15° Jie-switched active month (G1-03 / G1-R03)
   const sunLon = normalizeLonDeg(physical.geocentric.Sun.apparentEclipticLongitudeDeg);
+  const sunLonText = formatAngleDeg(sunLon, 2);
+  const sunLonPreciseText = formatAngleDeg(sunLon, 4);
   const sunSectorIndex = getSectorIndex(sunLon);
   const sunSector = getSectorByIndex(sunSectorIndex);
-  const solarTermIndex = Math.floor(sunLon / 15) % 24;
-  const solarTermEntry = SOLAR_TERMS_24[solarTermIndex];
-  if (!solarTermEntry) {
-    throw new Error(`Missing solarTerms24 entry for index ${solarTermIndex}`);
-  }
+  const {
+    termEntry: solarTermEntry,
+    alignedFromCriticalJie,
+    criticalJieName,
+    criticalJieLonDeg,
+  } = resolveAuthoritativeSolarTerm(sunLon, bazi.pillars.month.branch);
 
   const activeBranch = solarTermEntry.earthlyBranch;
   const activeSeasonalWuXing = solarTermEntry.seasonalWuXing;
   const activeBagua = solarTermEntry.laterHeavenBagua;
   const isCrossedJieWithinSign = solarTermEntry.kind === 'jie';
-  const dimensionComplementNote = isCrossedJieWithinSign
-    ? `太阳黄经 ${sunLon.toFixed(2)}° 仍属${sunSector.zodiacCn}（西方${sunSector.westernElementCn}${sunSector.westernModalityCn}星座，0° 中气锚点为${sunSector.principalSolarTermCn}/${sunSector.earthlyBranch}正），但已越过 ${solarTermEntry.longitudeDeg}°「${solarTermEntry.nameCn}」交节边界，东方活跃月令已切换为${activeBranch}月（${solarTermEntry.seasonalWuXingCn}，后天八卦${activeBagua}）。西方星座按中气起算、东方月令按十二节切换，起算边界相错 15° 且心理象性与气候五行维度互补、绝不画等号。`
-    : `太阳黄经 ${sunLon.toFixed(2)}° 位于${sunSector.zodiacCn}前半段（西方${sunSector.westernElementCn}${sunSector.westernModalityCn}星座，0° 中气锚点为${sunSector.principalSolarTermCn}/${sunSector.earthlyBranch}正），当前处于「${solarTermEntry.nameCn}」节气段，东方活跃交节月令为${activeBranch}月（${solarTermEntry.seasonalWuXingCn}，后天八卦${activeBagua}）。${sunSector.dimensionComplementNote}`;
+  const sectorAnchorDesc = `起点 ${sunSector.startLonDeg}° 锚定中气「${sunSector.principalSolarTermCn}」`;
+  const dimensionComplementNote = alignedFromCriticalJie
+    ? `太阳黄经 ${sunLonPreciseText}° 处于 ${criticalJieLonDeg}°「${criticalJieName}」精确交节秒级临界带（星座仍属${sunSector.zodiacCn}，西方${sunSector.westernElementCn}${sunSector.westernModalityCn}星座，${sectorAnchorDesc}）。因星历视黄经与历法交节表存在数秒跨源差异，按 Layer 2 唯一权威口径已同步对齐至八字月令：活跃月令为${activeBranch}月（当前节气段「${solarTermEntry.nameCn}」，${solarTermEntry.seasonalWuXingCn}，后天八卦${activeBagua}）。西方星座与东方交节五行维度互补、绝不画等号。`
+    : isCrossedJieWithinSign
+      ? `太阳黄经 ${sunLonText}° 仍属${sunSector.zodiacCn}（西方${sunSector.westernElementCn}${sunSector.westernModalityCn}星座，${sectorAnchorDesc}），但已越过 ${solarTermEntry.longitudeDeg}°「${solarTermEntry.nameCn}」交节边界，东方活跃月令已切换为${activeBranch}月（${solarTermEntry.seasonalWuXingCn}，后天八卦${activeBagua}）。西方星座按中气起算、东方月令按十二节切换，起算边界相错 15° 且心理象性与气候五行维度互补、绝不画等号。`
+      : `太阳黄经 ${sunLonText}° 位于${sunSector.zodiacCn}前半段（西方${sunSector.westernElementCn}${sunSector.westernModalityCn}星座，${sectorAnchorDesc}），当前处于「${solarTermEntry.nameCn}」节气段，东方活跃交节月令为${activeBranch}月（${solarTermEntry.seasonalWuXingCn}，后天八卦${activeBagua}）。${sunSector.dimensionComplementNote}`;
 
   const sunAlignment: EastWestWheelAlignment['sunAlignment'] = {
     sectorIndex: sunSector.sectorIndex,
@@ -332,7 +420,7 @@ export function computeEastWestWheelAlignment(
         zodiacCn: sector.zodiacCn,
         apparentLongitudeDeg: lon,
         wuXingAssigned: false as const,
-        eraNote: `${meta.nameCn}落于${sector.zodiacCn}（${lon.toFixed(2)}°）：${meta.eraNote}`,
+        eraNote: `${meta.nameCn}落于${sector.zodiacCn}（${formatAngleDeg(lon, 2)}°）：${meta.eraNote}`,
       };
     });
 
