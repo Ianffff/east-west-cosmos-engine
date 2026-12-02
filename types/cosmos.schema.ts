@@ -115,8 +115,14 @@ export interface TrueSolarTime {
 export interface TimeResolution {
   /** Resolved IANA timezone ID (e.g. 'Asia/Shanghai', 'Australia/Sydney') */
   ianaTimezone: string;
-  /** Input civil local timestamp with resolved historical UTC offset */
+  /**
+   * Input civil local timestamp with exact resolved historical UTC offset:
+   *   - 'YYYY-MM-DDTHH:mm:ss±HH:mm' when offset is whole minutes (RFC 3339)
+   *   - 'YYYY-MM-DDTHH:mm:ss±HH:mm:ss' when historical LMT offset includes non-zero seconds (lossless)
+   */
   civilLocalIso: string;
+  /** Lossless civil local wall-clock string 'YYYY-MM-DDTHH:mm:ss' without offset */
+  civilWallClockIso?: string;
   /** Exact UTC timestamp in ISO 8601 format (used for ALL ephemeris & solar term calculations) */
   utcIso: string;
   /** Julian Date (UTC) */
@@ -125,7 +131,13 @@ export interface TimeResolution {
   standardOffsetMinutes: number;
   /** Actual civil UTC offset in minutes (includes historical DST if active) */
   actualOffsetMinutes: number;
-  /** Whether historical Daylight Saving Time was in effect (e.g. China 1986–1991 summer DST) */
+  /** Exact signed integer standard UTC offset in seconds (lossless for historical LMT) */
+  standardOffsetSeconds?: number;
+  /** Exact signed integer actual civil UTC offset in seconds (lossless for historical LMT) */
+  actualOffsetSeconds?: number;
+  /** Exact signed integer DST offset in seconds (actualOffsetSeconds - standardOffsetSeconds) */
+  dstOffsetSeconds?: number;
+  /** Whether historical Daylight Saving Time was in effect (e.g. China 1986–1991 summer DST, negative DST) */
   isDst: boolean;
   /** DST adjustment in minutes (actualOffsetMinutes - standardOffsetMinutes) */
   dstOffsetMinutes: number;
