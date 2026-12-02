@@ -31,6 +31,7 @@ import {
   type PersonalCosmologyPayload,
   type PhysicalAstroPayload,
   type SolarSystemBodyId,
+  type TimeResolution,
   type TransitQueryRange,
   type WesternElement,
   type WuXing,
@@ -521,6 +522,33 @@ export interface CosmosClientBundle {
 const MILLIS_PER_HOUR = 3_600_000;
 const MILLIS_PER_DAY = 86_400_000;
 const ONE_YEAR_DAYS = 365;
+const WALL_CLOCK_ISO_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/;
+
+/**
+ * Losslessly extracts civil local wall-clock integer fields from an engine `TimeResolution`,
+ * supporting historical seconds-level LMT offsets (e.g. `+08:05:43`, `-00:44:30`) that
+ * Luxon 3.7.2 cannot parse via `DateTime.fromISO` (G2-R01).
+ */
+function extractCivilWallClockFields(time: TimeResolution): {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+} | null {
+  const source = time.civilWallClockIso ?? time.civilLocalIso;
+  const match = WALL_CLOCK_ISO_RE.exec(source);
+  if (!match) return null;
+  return {
+    year: Number(match[1]),
+    month: Number(match[2]),
+    day: Number(match[3]),
+    hour: Number(match[4]),
+    minute: Number(match[5]),
+    second: Number(match[6]),
+  };
+}
 
 /**
  * Computes the complete CosmosSnapshot by calling Gate-1-certified Layer 1 & Layer 2 engines.
@@ -574,13 +602,13 @@ export function computeCosmosClientBundle(
   }
   const { layer1 } = snapshot;
 
-  // Compute current temporal WuXing field strictly from exact UTC via resolveUtcInstant (G2-04: preserves DST fold side)
+  // Compute current temporal WuXing field strictly from exact UTC via resolveUtcInstant (G2-04 & G2-R01)
   let currentFieldPercentages: Record<WuXing, number> | null = null;
   try {
     const zone = input.ianaTimezoneOverride || layer1.time.ianaTimezone || 'Etc/UTC';
     const refTime = resolveUtcInstant(validRefIso, input.latitude, input.longitude, zone);
-    const refWall = DateTime.fromISO(refTime.civilLocalIso, { setZone: true });
-    if (refWall.isValid) {
+    const refWall = extractCivilWallClockFields(refTime);
+    if (refWall) {
       const refInput: BirthInput = {
         year: refWall.year,
         month: refWall.month,
@@ -621,7 +649,7 @@ export function computeCosmosClientBundle(
 }
 
 /**
- * Live 60fps ephemeris evaluator for the Act 1 time slider (G2-02).
+ * Live 60fps ephemeris evaluator for the Act 1 time slider (G2-02 & G2-R01).
  * Strictly delegates all time resolution (civilLocalIso, historical DST, JD, trueSolarTime)
  * to Gate-1-certified `resolveUtcInstant` and `computeBirthEphemeris` (zero frontend JD arithmetic).
  */
@@ -643,15 +671,20 @@ export function computeShiftedEphemeris(
     baseLayer1.input.longitude,
     baseLayer1.input.ianaTimezoneOverride ?? baseLayer1.time.ianaTimezone,
   );
-  const wallDt = DateTime.fromISO(shiftedTime.civilLocalIso, { setZone: true });
+  const wall = extractCivilWallClockFields(shiftedTime);
+  if (!wall) {
+    throw new RangeError(
+      `Unable to parse engine civil wall-clock timestamp: ${shiftedTime.civilWallClockIso ?? shiftedTime.civilLocalIso}`,
+    );
+  }
   const shiftedInput: BirthInput = {
     ...baseLayer1.input,
-    year: wallDt.year,
-    month: wallDt.month,
-    day: wallDt.day,
-    hour: wallDt.hour,
-    minute: wallDt.minute,
-    second: wallDt.second,
+    year: wall.year,
+    month: wall.month,
+    day: wall.day,
+    hour: wall.hour,
+    minute: wall.minute,
+    second: wall.second,
     ianaTimezoneOverride: shiftedTime.ianaTimezone,
   };
 

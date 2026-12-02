@@ -43,7 +43,7 @@ const R_PLANET_TICK = 193;
 const R_PLANET_DISC = 172;
 const R_LABEL_TRACK_OUTER = 136;
 const R_LABEL_TRACK_INNER = 92;
-const R_CORE = 42;
+const R_CORE = 44;
 
 const OUTER_PLANETS: readonly OuterPlanetId[] = ['Uranus', 'Neptune', 'Pluto'];
 
@@ -231,10 +231,10 @@ function layoutClassicalPlanets(
 
     const initR = trackRadii[idx]!;
     const initPt = polarToXY(initR, node.displayDeg);
-    const wName = estimateTextWidthSvg(node.item.nameText, 9.5);
-    const wDeg = estimateTextWidthSvg(node.item.degText, 8.2);
-    const hw = Math.max(wName, wDeg) / 2 + 6; // +6 SVG units horizontal breathing margin
-    const hh = 14.5; // 29 SVG units total vertical height for 2 lines + generous margin
+    const wName = estimateTextWidthSvg(node.item.nameText, 8.8);
+    const wDeg = estimateTextWidthSvg(node.item.degText, 7.6);
+    const hw = Math.max(28, Math.max(wName, wDeg) / 2 + 7);
+    const hh = 16.5;
 
     return {
       ...node.item,
@@ -425,15 +425,85 @@ export const ArmillaryWheel: React.FC<ArmillaryWheelProps> = ({
     return spreadAngularNodes(raw, 14);
   }, [ephemeris.geocentric, lonToSvgDeg]);
 
-  // Spread Local Space azimuth labels if active so azimuth callouts never overlap
-  const localSpaceNodes = useMemo(() => {
+  // Deterministic 2D AABB zero-collision placement for Local Space azimuth callout pills (G2-05)
+  const localSpaceLayouts = useMemo(() => {
     if (!showLocalSpace) return [];
-    const raw = CLASSICAL_SEVEN_ORDER.map((body) => ({
-      item: body,
+    const sorted = CLASSICAL_SEVEN_ORDER.map((body) => ({
+      body,
       rawDeg: azimuthToSvgDeg(ephemeris.geocentric[body].azimuthDeg),
-    }));
-    return spreadAngularNodes(raw, 14);
-  }, [showLocalSpace, ephemeris.geocentric, isSouthernFlip]);
+      label: `${BODY_DISPLAY_META[body].glyph}${Math.round(ephemeris.geocentric[body].azimuthDeg)}°`,
+    })).sort((a, b) => a.rawDeg - b.rawDeg);
+
+    const occupied: Box2D[] = [
+      ...angleBadges.map((a) => ({ x: a.pt.x, y: a.pt.y, hw: 22, hh: 13 })),
+      ...classicalLayouts.map((c) => {
+        const isRx = ephemeris.geocentric[c.body].isRetrograde;
+        return {
+          x: c.discX + (isRx ? 5 : 0),
+          y: c.discY - (isRx ? 2 : 0),
+          hw: isRx ? 24 : 15,
+          hh: 16,
+        };
+      }),
+      ...classicalLayouts.map((c) => ({ x: c.labelX, y: c.labelY, hw: 32, hh: 19 })),
+      { x: CX, y: CY, hw: R_CORE + 9, hh: R_CORE + 9 },
+    ];
+
+    const collidesAny = (cand: Box2D): boolean => {
+      for (const obs of occupied) {
+        if (Math.abs(cand.x - obs.x) < cand.hw + obs.hw && Math.abs(cand.y - obs.y) < cand.hh + obs.hh) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const candidateRadii = [187, 152, 120, 86, 66];
+    const angleOffsets = [
+      0, 4, -4, 8, -8, 12, -12, 16, -16, 20, -20, 25, -25, 30, -30, 36, -36, 44, -44, 52, -52, 62,
+      -62, 74, -74, 90, -90, 110, -110, 135, -135, 160, -160, 180,
+    ];
+
+    return sorted.map((entry) => {
+      const wText = estimateTextWidthSvg(entry.label, 8.2);
+      const hw = Math.max(21, wText / 2 + 8);
+      const hh = 11.5;
+      const target = polarToXY(187, entry.rawDeg);
+
+      let bestPt = target;
+      let bestScore = Number.POSITIVE_INFINITY;
+      let foundClean = false;
+
+      for (const r of candidateRadii) {
+        for (const dDeg of angleOffsets) {
+          const pt = polarToXY(r, mod360(entry.rawDeg + dDeg));
+          const cand: Box2D = { x: pt.x, y: pt.y, hw, hh };
+          // Keep pill cleanly inside Bagua inner ring
+          if (Math.hypot(pt.x - CX, pt.y - CY) > R_BAGUA_IN - 10) continue;
+          if (!collidesAny(cand)) {
+            const distPenalty = Math.hypot(pt.x - target.x, pt.y - target.y);
+            if (distPenalty < bestScore) {
+              bestScore = distPenalty;
+              bestPt = pt;
+              foundClean = true;
+            }
+          }
+        }
+      }
+
+      const placed: Box2D = { x: bestPt.x, y: bestPt.y, hw, hh };
+      if (foundClean) {
+        occupied.push(placed);
+      }
+      return {
+        ...entry,
+        x: bestPt.x,
+        y: bestPt.y,
+        hw,
+        hh,
+      };
+    });
+  }, [showLocalSpace, ephemeris.geocentric, isSouthernFlip, angleBadges, classicalLayouts]);
 
   // Horizon axis points
   const ascPt = polarToXY(R_ZODIAC_IN, lonToSvgDeg(ascLon));
@@ -498,43 +568,47 @@ export const ArmillaryWheel: React.FC<ArmillaryWheelProps> = ({
       {/* Cardinal Direction Plaques strictly from wheelAlignment.compassOrientation */}
       <text
         x={CX}
-        y={18}
+        y={16}
         fill="#d2b076"
-        fontSize="11.5"
+        fontSize="11"
         fontFamily="var(--font-serif)"
         textAnchor="middle"
+        dominantBaseline="middle"
       >
         ▲ {compactCardinal(wheelAlignment.compassOrientation.topLabel)}
       </text>
       <text
         x={CX}
-        y={809}
+        y={804}
         fill="#aba495"
-        fontSize="11.5"
+        fontSize="11"
         fontFamily="var(--font-serif)"
         textAnchor="middle"
+        dominantBaseline="middle"
       >
         ▼ {compactCardinal(wheelAlignment.compassOrientation.bottomLabel)}
       </text>
       <text
-        x={14}
+        x={15}
         y={CY}
         fill="#aba495"
-        fontSize="11"
+        fontSize="10.5"
         fontFamily="var(--font-serif)"
         textAnchor="middle"
-        transform={`rotate(-90 14 ${CY})`}
+        dominantBaseline="middle"
+        transform={`rotate(-90 15 ${CY})`}
       >
         {compactCardinal(wheelAlignment.compassOrientation.leftLabel)}
       </text>
       <text
-        x={806}
+        x={805}
         y={CY}
         fill="#aba495"
-        fontSize="11"
+        fontSize="10.5"
         fontFamily="var(--font-serif)"
         textAnchor="middle"
-        transform={`rotate(90 806 ${CY})`}
+        dominantBaseline="middle"
+        transform={`rotate(90 805 ${CY})`}
       >
         {compactCardinal(wheelAlignment.compassOrientation.rightLabel)}
       </text>
@@ -572,9 +646,9 @@ export const ArmillaryWheel: React.FC<ArmillaryWheelProps> = ({
               />
               <text
                 x={labelPt.x}
-                y={labelPt.y - 5}
+                y={labelPt.y - 8.5}
                 fill={isSunSign ? '#f0dec0' : '#d5cfc2'}
-                fontSize="12"
+                fontSize="10.5"
                 fontFamily="var(--font-sans)"
                 textAnchor="middle"
                 dominantBaseline="middle"
@@ -583,9 +657,9 @@ export const ArmillaryWheel: React.FC<ArmillaryWheelProps> = ({
               </text>
               <text
                 x={labelPt.x}
-                y={labelPt.y + 9}
+                y={labelPt.y + 9.5}
                 fill={weMeta.color}
-                fontSize="9"
+                fontSize="8"
                 fontFamily="var(--font-mono)"
                 textAnchor="middle"
                 dominantBaseline="middle"
@@ -741,9 +815,9 @@ export const ArmillaryWheel: React.FC<ArmillaryWheelProps> = ({
               />
               <text
                 x={pt.x}
-                y={pt.y - (bagua.symbol ? 5 : 0)}
+                y={pt.y - (bagua.symbol ? 7.5 : 0)}
                 fill={isCurrentBagua ? '#e7c98f' : '#c9a66b'}
-                fontSize="12.5"
+                fontSize="11.5"
                 fontFamily="var(--font-serif)"
                 textAnchor="middle"
                 dominantBaseline="middle"
@@ -753,9 +827,9 @@ export const ArmillaryWheel: React.FC<ArmillaryWheelProps> = ({
               {bagua.symbol && (
                 <text
                   x={pt.x}
-                  y={pt.y + 10}
+                  y={pt.y + 9.5}
                   fill="rgba(171, 164, 149, 0.72)"
-                  fontSize="9"
+                  fontSize="8.5"
                   fontFamily="var(--font-serif)"
                   textAnchor="middle"
                   dominantBaseline="middle"
@@ -852,13 +926,12 @@ export const ArmillaryWheel: React.FC<ArmillaryWheelProps> = ({
         {/* Toggleable Local Space Azimuth Rays (Strictly consuming geocentric[body].azimuthDeg) */}
         {showLocalSpace && (
           <g aria-label="Local Space 本地地平方位射线">
-            {localSpaceNodes.map((node) => {
-              const body = node.item;
+            {localSpaceLayouts.map((node) => {
+              const body = node.body;
               const state = ephemeris.geocentric[body];
               const meta = BODY_DISPLAY_META[body];
               const start = polarToXY(R_CORE, node.rawDeg);
               const end = polarToXY(R_BAGUA_IN - 2, node.rawDeg);
-              const tip = polarToXY(R_BAGUA_IN - 14, node.displayDeg);
 
               return (
                 <g key={`az-${body}`}>
@@ -872,28 +945,37 @@ export const ArmillaryWheel: React.FC<ArmillaryWheelProps> = ({
                     strokeDasharray={state.isAboveHorizon ? '6 3' : '2 4'}
                     strokeWidth={selectedBody === body ? 1.8 : 1.05}
                   />
-                  <circle cx={end.x} cy={end.y} r={2.5} fill={meta.color} />
-                  <rect
-                    x={tip.x - 16}
-                    y={tip.y - 6.5}
-                    width={32}
-                    height={13}
-                    rx={2.5}
-                    fill="rgba(11, 13, 16, 0.86)"
+                  <line
+                    x1={end.x}
+                    y1={end.y}
+                    x2={node.x}
+                    y2={node.y}
                     stroke={meta.color}
                     strokeOpacity="0.45"
                     strokeWidth="0.7"
                   />
+                  <circle cx={end.x} cy={end.y} r={2.5} fill={meta.color} />
+                  <rect
+                    x={node.x - 16}
+                    y={node.y - 6.5}
+                    width={32}
+                    height={13}
+                    rx={2.5}
+                    fill="rgba(11, 13, 16, 0.9)"
+                    stroke={meta.color}
+                    strokeOpacity="0.55"
+                    strokeWidth="0.7"
+                  />
                   <text
-                    x={tip.x}
-                    y={tip.y + 0.4}
+                    x={node.x}
+                    y={node.y + 0.4}
                     fill={meta.color}
-                    fontSize="8"
+                    fontSize="7.8"
                     fontFamily="var(--font-mono)"
                     textAnchor="middle"
                     dominantBaseline="middle"
                   >
-                    {meta.glyph}{Math.round(state.azimuthDeg)}°
+                    {node.label}
                   </text>
                 </g>
               );
@@ -1033,20 +1115,20 @@ export const ArmillaryWheel: React.FC<ArmillaryWheelProps> = ({
 
               {/* 2D AABB Collision-Free Label Pill */}
               <rect
-                x={node.labelX - 24}
-                y={node.labelY - 11}
-                width={48}
-                height={22}
+                x={node.labelX - 26}
+                y={node.labelY - 13.5}
+                width={52}
+                height={27}
                 rx={4}
-                fill="rgba(11, 13, 16, 0.78)"
+                fill="rgba(11, 13, 16, 0.8)"
                 stroke={isSelected ? 'rgba(229, 190, 115, 0.65)' : 'rgba(201, 166, 107, 0.16)'}
                 strokeWidth="0.7"
               />
               <text
                 x={node.labelX}
-                y={node.labelY - 4}
+                y={node.labelY - 6.5}
                 fill={isSelected ? '#f6ebd5' : '#dfd7c5'}
-                fontSize="9.2"
+                fontSize="8.6"
                 fontWeight={isSelected ? 600 : 500}
                 fontFamily="var(--font-sans)"
                 textAnchor="middle"
@@ -1056,9 +1138,9 @@ export const ArmillaryWheel: React.FC<ArmillaryWheelProps> = ({
               </text>
               <text
                 x={node.labelX}
-                y={node.labelY + 6.5}
+                y={node.labelY + 7.5}
                 fill="rgba(171, 164, 149, 0.82)"
-                fontSize="7.8"
+                fontSize="7.4"
                 fontFamily="var(--font-mono)"
                 textAnchor="middle"
                 dominantBaseline="middle"
@@ -1135,31 +1217,34 @@ export const ArmillaryWheel: React.FC<ArmillaryWheelProps> = ({
           <circle cx={CX} cy={CY} r={R_CORE - 4} fill="none" stroke="rgba(201,166,107,0.22)" strokeWidth="0.8" />
           <text
             x={CX}
-            y={CY - 10}
+            y={CY - 14.5}
             fill="#c9a66b"
-            fontSize="10.5"
+            fontSize="9.2"
             fontFamily="var(--font-serif)"
             textAnchor="middle"
+            dominantBaseline="middle"
           >
             浑天罗盘
           </text>
           <text
             x={CX}
-            y={CY + 4}
+            y={CY + 0.5}
             fill="#ece5d5"
-            fontSize="9"
+            fontSize="8.4"
             fontFamily="var(--font-mono)"
             textAnchor="middle"
+            dominantBaseline="middle"
           >
             {activeSolarTerm}·{activeBranch}月
           </text>
           <text
             x={CX}
-            y={CY + 16}
+            y={CY + 15.5}
             fill="#767166"
-            fontSize="7.8"
+            fontSize="7.2"
             fontFamily="var(--font-mono)"
             textAnchor="middle"
+            dominantBaseline="middle"
           >
             岁差+{ephemeris.lunarAux.precessionSinceHanRefDeg.toFixed(1)}°
           </text>
