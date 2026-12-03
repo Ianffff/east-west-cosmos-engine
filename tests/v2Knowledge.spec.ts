@@ -126,6 +126,10 @@ describe('V2 Offline City Catalog (src/data/cities.ts)', () => {
 
     expect(resolveCityByName('吉林省长春市')?.nameCn).toBe('长春');
     expect(resolveCityByName('吉林省吉林市')?.nameCn).toBe('吉林');
+    expect(resolveCityByName('辽宁省长春市')).toBeNull();
+    expect(resolveCityByName('广东省沈阳市')).toBeNull();
+    expect(resolveCityByName('辽宁 长春')).toBeNull();
+    expect(resolveCityByName('上海市浦东新区')?.nameCn).toBe('上海');
     expect(resolveCityByName('新疆维吾尔自治区乌鲁木齐市')?.nameCn).toBe('乌鲁木齐');
     expect(resolveCityByName('北京市朝阳区')?.nameCn).toBe('北京');
     expect(resolveCityByName('香港特别行政区')?.nameCn).toBe('香港');
@@ -229,6 +233,16 @@ describe('V2 Historical Three-Culture Comparison (src/engine/historicalContext.t
     expect(allText).not.toMatch(FATALISM_PATTERN);
     expect(allText).not.toMatch(PSEUDO_PHYSICS_PATTERN);
     expect(allText).not.toMatch(MEDICAL_OR_TRADING_PATTERN);
+
+    // V2-07 factual consistency: 2020-12-21 separation 0° vs Aquarius 0°29' (~300.49°), no prophetic phrasing, discovery years
+    expect(comparison.westernJupiterSaturn.classicalCitation).toMatch(/黄经差\s*0°/);
+    expect(comparison.westernJupiterSaturn.classicalCitation).toMatch(/0°29/);
+    expect(comparison.westernJupiterSaturn.classicalCitation).toContain('300.49°');
+    expect(allText).not.toContain('提前预告');
+    const outerText = JSON.stringify(comparison.modernOuterPlanets);
+    expect(outerText).toContain('1781');
+    expect(outerText).toContain('1846');
+    expect(outerText).toContain('1930');
   });
 
   it('adapts Eastern Sanyuan and Western Jupiter-Saturn epochs for earlier historical reference dates', () => {
@@ -250,6 +264,9 @@ describe('V2 Historical Three-Culture Comparison (src/engine/historicalContext.t
     expect(comp2015.easternSanyuan.periodLabel).toContain('八运');
     expect(comp2015.westernJupiterSaturn.rangeYears).toEqual([1802, 2020]);
     expect(comp2015.westernJupiterSaturn.periodLabel).toContain('土象');
+    // V2-07: Earth era citation must not contradict 1980-1981 Libra conjunctions
+    expect(comp2015.westernJupiterSaturn.classicalCitation).not.toMatch(/连续落于土象/);
+    expect(comp2015.westernJupiterSaturn.classicalCitation).toMatch(/1980–1981.*天秤座/);
 
     const range1995: TransitQueryRange = {
       startUtc: '1995-06-01T00:00:00.000Z',
@@ -403,6 +420,33 @@ describe('V2 Single-Axis Timeline Probe (src/engine/timelineProbe.ts)', () => {
     const sdProbe = evaluateTimelineProbe(snapshot, mercuryRetro.stationDirectUtc);
     const sdMercury = sdProbe.western.activeRetrogrades.find((r) => r.planet === 'Mercury');
     expect(sdMercury?.isInStationBand).toBe(true);
+
+    // V2-04: strict raw-millisecond ±7-day boundary before display rounding
+    const oneWeekMs = 7 * 86_400_000;
+    const ingMs = Date.parse(sampleIngress.utcIso);
+    expect(
+      evaluateTimelineProbe(snapshot, new Date(ingMs + oneWeekMs).toISOString()).western.nearbyIngresses.some(
+        (i) => i.event.utcIso === sampleIngress.utcIso,
+      ),
+    ).toBe(true);
+    expect(
+      evaluateTimelineProbe(snapshot, new Date(ingMs + oneWeekMs + 1).toISOString()).western.nearbyIngresses.some(
+        (i) => i.event.utcIso === sampleIngress.utcIso,
+      ),
+    ).toBe(false);
+    expect(
+      evaluateTimelineProbe(snapshot, new Date(ingMs - oneWeekMs - 1).toISOString()).western.nearbyIngresses.some(
+        (i) => i.event.utcIso === sampleIngress.utcIso,
+      ),
+    ).toBe(false);
+
+    // V2-09: [物理观测] excludes subjective "高波动" phrasing and cites exact UTC window; [行动参考] avoids causal claims
+    const physicalObs = probe.overlaySummary.find((s) => s.tag === '[物理观测]')?.text ?? '';
+    expect(physicalObs).not.toContain('高波动');
+    expect(physicalObs).toContain(mercuryRetro.retrogradeStationWindowStartUtc);
+    expect(physicalObs).toContain(mercuryRetro.retrogradeStationWindowEndUtc);
+    expect(activeMercury?.phaseLabel).not.toContain('高波动');
+    expect(probe.impactOnLife.people.text).not.toContain('沟通与理解容易出现时间差');
   });
 
   it('maintains clean redlines across Southern Hemisphere and Polar Circle boundary charts', () => {

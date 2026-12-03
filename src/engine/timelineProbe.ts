@@ -18,6 +18,7 @@ import type {
 
 const DAY_MS = 86_400_000;
 const NEARBY_WINDOW_DAYS = 7;
+const NEARBY_WINDOW_MS = NEARBY_WINDOW_DAYS * DAY_MS;
 
 const PLANET_CN: Record<FivePlanetId, string> = {
   Mercury: '水星',
@@ -221,15 +222,15 @@ export function evaluateTimelineProbe(
       continue;
     }
 
-    let phaseLabel = '逆行运行中';
+    let phaseLabel = '视逆行运行中';
     if (inSrBand && probeMs < srMs) {
-      phaseLabel = '转逆停滞前夕（±3天高波动带）';
+      phaseLabel = '转逆停滞窗口（转逆前 ±3 日）';
     } else if (inSrBand) {
-      phaseLabel = '转逆停滞高波动带（逆行初期）';
+      phaseLabel = '转逆停滞窗口（转逆后 ±3 日）';
     } else if (inSdBand && probeMs <= sdMs) {
-      phaseLabel = '转顺停滞高波动带（逆行尾声）';
+      phaseLabel = '转顺停滞窗口（转顺前 ±3 日）';
     } else if (inSdBand) {
-      phaseLabel = '顺行恢复停滞带（±3天余波）';
+      phaseLabel = '转顺停滞窗口（转顺后 ±3 日）';
     }
 
     activeRetrogrades.push({
@@ -244,10 +245,12 @@ export function evaluateTimelineProbe(
 
   const nearbyIngresses: TimelineProbeResult['western']['nearbyIngresses'] = [];
   for (const event of ingresses) {
-    const deltaDays = roundTo((Date.parse(event.utcIso) - probeMs) / DAY_MS, 2);
-    if (Math.abs(deltaDays) > NEARBY_WINDOW_DAYS) {
+    // V2-04: filter strictly by raw UTC millisecond distance before display rounding
+    const deltaMs = Date.parse(event.utcIso) - probeMs;
+    if (Math.abs(deltaMs) > NEARBY_WINDOW_MS) {
       continue;
     }
+    const deltaDays = roundTo(deltaMs / DAY_MS, 2);
     const toSector = knowledgeDict.zodiacSectors[event.toSectorIndex];
     if (!toSector) continue;
     const dignity = resolveClassicalDignity(event.planet, toSector.zodiacId as ZodiacSignId);
@@ -261,15 +264,20 @@ export function evaluateTimelineProbe(
     });
   }
   nearbyIngresses.sort(
-    (a, b) => Math.abs(a.deltaDays) - Math.abs(b.deltaDays) || a.event.utcIso.localeCompare(b.event.utcIso),
+    (a, b) =>
+      Math.abs(Date.parse(a.event.utcIso) - probeMs) -
+        Math.abs(Date.parse(b.event.utcIso) - probeMs) ||
+      a.event.utcIso.localeCompare(b.event.utcIso),
   );
 
   const nearbyAspects: TimelineProbeResult['western']['nearbyAspects'] = [];
   for (const event of aspects) {
-    const deltaDays = roundTo((Date.parse(event.exactUtcIso) - probeMs) / DAY_MS, 2);
-    if (Math.abs(deltaDays) > NEARBY_WINDOW_DAYS) {
+    // V2-04: filter strictly by raw UTC millisecond distance before display rounding
+    const deltaMs = Date.parse(event.exactUtcIso) - probeMs;
+    if (Math.abs(deltaMs) > NEARBY_WINDOW_MS) {
       continue;
     }
+    const deltaDays = roundTo(deltaMs / DAY_MS, 2);
     nearbyAspects.push({
       event,
       planetCn: PLANET_CN[event.transitPlanet],
@@ -281,7 +289,8 @@ export function evaluateTimelineProbe(
   }
   nearbyAspects.sort(
     (a, b) =>
-      Math.abs(a.deltaDays) - Math.abs(b.deltaDays) ||
+      Math.abs(Date.parse(a.event.exactUtcIso) - probeMs) -
+        Math.abs(Date.parse(b.event.exactUtcIso) - probeMs) ||
       a.event.exactUtcIso.localeCompare(b.event.exactUtcIso),
   );
 
@@ -334,12 +343,26 @@ export function evaluateTimelineProbe(
     ? '本局属盛夏炎燥格局，调候以水润燥、金泄燥土为主，宜避燥火叠加，而非简单追求补齐占比偏低的元素。'
     : '';
 
-  // Physical observation statement (strictly zero metaphysical words)
+  // V2-09: Physical observation statement (strictly observable UTC facts, zero subjective or symbolic claims)
   const physicalDetails: string[] = [];
   if (activeRetrogrades.length > 0) {
     physicalDetails.push(
-      `视逆行与停滞带：${activeRetrogrades
-        .map((r) => `${r.planetCn}（${r.phaseLabel}）`)
+      `视逆行与停滞窗口：${activeRetrogrades
+        .map((r) => {
+          const inSr =
+            probeMs >= Date.parse(r.window.retrogradeStationWindowStartUtc) &&
+            probeMs <= Date.parse(r.window.retrogradeStationWindowEndUtc);
+          const inSd =
+            probeMs >= Date.parse(r.window.directStationWindowStartUtc) &&
+            probeMs <= Date.parse(r.window.directStationWindowEndUtc);
+          if (inSr) {
+            return `${r.planetCn}处于${r.phaseLabel}（±3 日 UTC 边界：${r.window.retrogradeStationWindowStartUtc} 至 ${r.window.retrogradeStationWindowEndUtc}）`;
+          }
+          if (inSd) {
+            return `${r.planetCn}处于${r.phaseLabel}（±3 日 UTC 边界：${r.window.directStationWindowStartUtc} 至 ${r.window.directStationWindowEndUtc}）`;
+          }
+          return `${r.planetCn}处于${r.phaseLabel}（逆行 UTC 区间：${r.window.stationRetrogradeUtc} 至 ${r.window.stationDirectUtc}）`;
+        })
         .join('、')}`,
     );
   }
@@ -347,7 +370,7 @@ export function evaluateTimelineProbe(
     physicalDetails.push(
       `前后 7 日黄道换座：${nearbyIngresses
         .slice(0, 3)
-        .map((i) => `${i.planetCn}进入${i.toZodiacCn}（${formatDeltaLabel(i.deltaDays)}）`)
+        .map((i) => `${i.planetCn}于 ${i.event.utcIso} 进入${i.toZodiacCn}（${formatDeltaLabel(i.deltaDays)}）`)
         .join('、')}`,
     );
   }
@@ -355,14 +378,14 @@ export function evaluateTimelineProbe(
     physicalDetails.push(
       `前后 7 日精确角距：${nearbyAspects
         .slice(0, 3)
-        .map((a) => `${a.planetCn}与本命${a.targetLabel}${a.aspectNameCn}（${formatDeltaLabel(a.deltaDays)}）`)
+        .map((a) => `${a.planetCn}于 ${a.event.exactUtcIso} 与本命${a.targetLabel}形成${a.aspectNameCn}（${formatDeltaLabel(a.deltaDays)}）`)
         .join('、')}`,
     );
   }
   const physicalSummaryText =
     physicalDetails.length > 0
       ? `探测时刻 ${probeDateLabel}（UTC ${normalizedProbeUtcIso}），当前处于「${eastern.liuyue.solarTermName}」节气段。天体观测记录：${physicalDetails.join('；')}。`
-      : `探测时刻 ${probeDateLabel}（UTC ${normalizedProbeUtcIso}），当前处于「${eastern.liuyue.solarTermName}」节气段。前后 7 日内五大行星无视逆行停滞、30° 扇区边界跨越或精确本命角距事件，天象运行处于相对平稳区间。`;
+      : `探测时刻 ${probeDateLabel}（UTC ${normalizedProbeUtcIso}），当前处于「${eastern.liuyue.solarTermName}」节气段。前后 7 日内五大行星无视逆行、±3 日停滞窗口、30° 扇区边界跨越或精确本命角距事件。`;
 
   // Symbolic metaphor statement (Eastern DaYun/LiuNian/LiuYue + balanceNeed + Western resonanceWeight)
   const dayunDesc = activeDayun
@@ -371,10 +394,10 @@ export function evaluateTimelineProbe(
   const dominantElCn = easternAlignment.dominantElements.map((el) => ELEMENT_CN[el]).join('、') || '平和';
   const easternToneText =
     easternAlignment.score > 0.12
-      ? '与本命调候方向较为契合，利于顺势展开'
+      ? '在东方符号框架下与本命调候方向较为契合'
       : easternAlignment.score < -0.12
-        ? '对本命调候形成一定张力，更宜留白缓冲与主动校准'
-        : '整体趋于中和，重在把握自身节奏';
+        ? '在东方符号框架下与本命调候存在张力，常用来提示留白缓冲与主动校准'
+        : '在东方符号框架下整体趋于中和，重在把握自身节奏';
   const ingressDignityDesc =
     nearbyIngresses.length > 0
       ? `近期换座庙旺参考：${nearbyIngresses
@@ -388,19 +411,24 @@ export function evaluateTimelineProbe(
           .slice(0, 2)
           .map((p) => `${PLANET_CN[p.planet]}（${p.easternName}，本命共振 ${p.resonanceWeight.toFixed(2)} 倍）`)
           .join('、')}为主导。`
-      : `当前无密集行运触发，日常节奏以本命高敏感行星${leadPlanetCn}（${leadProfile.easternName}，共振 ${leadProfile.resonanceWeight.toFixed(2)} 倍）为温和底色。`;
+      : `当前无密集行运触发，可结合本命高敏感行星${leadPlanetCn}（${leadProfile.easternName}，共振 ${leadProfile.resonanceWeight.toFixed(2)} 倍）作为温和参照。`;
+  const retrogradeSymbolCue = hasMercuryRetro
+    ? `在东西方符号隐喻框架下，水星（辰星，本命共振 ${resonanceProfiles.Mercury.resonanceWeight.toFixed(2)} 倍）逆行或停滞窗口叠加${eastern.liuyue.ganZhi}流月节律，常用来提示放慢沟通与信息核对节奏。`
+    : hasStationBand
+      ? `在占星符号传统中，${activeRetrogrades.map((r) => r.planetCn).join('、')}转向停滞窗口常被视作放缓步伐、回看细节的节律提醒。`
+      : '';
 
   const symbolicSummaryText =
-    `东方时空落于${dayunDesc}、${eastern.liunian.year} ${eastern.liunian.ganZhi}流年与${eastern.liuyue.ganZhi}流月（${eastern.liuyue.solarTermName}当令），岁运主导之气偏重${dominantElCn}，相对本命${natalBaZi.dayMaster.stem}日主${easternToneText}。${hotDryClause}${westernResonanceDesc}${ingressDignityDesc}`;
+    `东方时空落于${dayunDesc}、${eastern.liunian.year} ${eastern.liunian.ganZhi}流年与${eastern.liuyue.ganZhi}流月（${eastern.liuyue.solarTermName}当令），岁运主导之气偏重${dominantElCn}，相对本命${natalBaZi.dayMaster.stem}日主${easternToneText}。${hotDryClause}${westernResonanceDesc}${retrogradeSymbolCue}${ingressDignityDesc}`;
 
-  // Action reference summary
+  // Action reference summary (optional, verifiable everyday choices)
   const actionSummaryText = hasStationBand
-    ? `当前正值${activeRetrogrades.map((r) => r.planetCn).join('、')}转向停滞高波动带，建议把重心放在核对信息、放慢节奏与保留可回退选项，待节点过后再做长期定案。`
+    ? `借${activeRetrogrades.map((r) => r.planetCn).join('、')}停滞窗口作为自我提醒，可以选择把重心放在核对已有信息、放慢节奏与保留可回退选项，再依据实际反馈推进下一步。`
     : hasHardAspect
-      ? `前后一周存在精准张力相位叠加岁运流转，适合把外在摩擦视为校准优先级的信号，先聚焦最核心的一件事稳步推进。`
+      ? `借前后一周的精确角距节点作为校准时钟，可以先梳理当下待办的优先级，选定最核心的一件事做小步验证。`
       : hasFlowAspect || easternAlignment.score > 0.12
-        ? `当下岁运与行运整体呈现顺畅通道，适合梳理手头积累并启动一项边界清晰、可验证反馈的小步实践。`
-        : `当前时空节奏相对舒缓，适合按既有计划稳步推进，同时留出安静复盘与身心休整的空间。`;
+        ? `可以梳理手头已有积累，选定一件边界清晰、可检验反馈的小步实践稳步推进。`
+        : `可以按既有计划稳步推进日常安排，同时为自己留出安静复盘与休整的时间。`;
 
   const overlaySummary: TaggedStatement[] = [
     { tag: '[物理观测]', text: physicalSummaryText },
@@ -409,28 +437,26 @@ export function evaluateTimelineProbe(
   ];
 
   // 4. Life Impact Matrix (People / Work / Resources + 2 Reflection Questions)
-  const favorableText =
-    balanceNeed.favorableElements.map((el) => ELEMENT_CN[el]).join('、') || '平和均衡';
-
+  // Strictly optional, verifiable everyday choices without causal assertions.
   const peopleText = hasMercuryRetro
-    ? `水星（辰星，本命共振 ${resonanceProfiles.Mercury.resonanceWeight.toFixed(2)} 倍）处于逆行或停滞带，叠加${eastern.liuyue.ganZhi}流月节律，沟通与理解容易出现时间差；重要对话建议多复述确认一次，倾听对方未说出口的前提，避免因急于表态产生情绪摩擦。`
+    ? `在重要对话、邮件或跨团队协作中，不妨主动多做一次要点复述与书面确认，把隐含前提和时间节点说清楚，并留出倾听与核对的余量。`
     : hasHardAspect
-      ? `前后一周的精确张力相位容易放大观点差异与关系边界议题，叠加${eastern.liunian.ganZhi}年${eastern.liuyue.ganZhi}月气息，与人协作时宜先对齐共同目标再谈分歧，把直觉反应转化为温和具体的沟通。`
-      : `围绕${leadPlanetCn}（共振 ${leadProfile.resonanceWeight.toFixed(2)} 倍）与${activeDayun ? activeDayun.ganZhi : eastern.liunian.ganZhi}周期底色，人际互动整体偏于平稳清晰；可以主动联系一位值得信赖的伙伴交换近况，在真诚倾听中获得新的视角。`;
+      ? `与他人讨论分歧较大的议题时，可以先书面写下双方共同目标，再逐条核对各自边界，用具体事实代替仓促表态。`
+      : `可以主动联系一位值得信赖的伙伴或同事交换近况，记录对方带来的一个不同视角，作为近期沟通与协作的参考。`;
 
   const workText = hasStationBand
-    ? `行星转向停滞带提醒事务推进宜“慢一步、稳三分”：优先复核关键文档、排期依赖与备份方案，把重要决策拆成可检验的小阶段，比盲目赶进度更能守住质量。`
+    ? `可以选择先复核关键文档、排期依赖与数据备份，把重要事项拆成可独立验证、可回退的小阶段，确认无误后再继续放大投入。`
     : hasHardAspect
-      ? `工作与项目上可能遇到旧流程与新需求并行拉扯的时刻；可先选定一个反复卡顿的具体环节做定向微调，明确“当下只改一个变量”，以实证结果指导下一步取舍。`
+      ? `可以从近期反复卡顿的工作流程中选定一个具体环节做定向调整，每次只改一个变量，并预先约定复盘检查的时间点。`
       : easternAlignment.score > 0.12 || hasFlowAspect
-        ? `当前岁运与本命调候（偏宜${favorableText}之清润秩序）及行运节奏较为呼应，适合推进酝酿已久的重点任务、整理阶段性成果，并为下一阶段设定清晰可衡量的里程碑。`
-        : `在${eastern.liunian.ganZhi}年与${eastern.liuyue.ganZhi}月的平稳过渡期，工作重心宜放在夯实基本功、清理积压细节与复盘近期得失，以稳健节拍维持长期产出。`;
+        ? `可以挑选一项准备较充分的重点任务展开小范围试行，整理阶段性成果并设定可量化的下一步里程碑。`
+        : `可以把精力放在整理积压细节、完善日常工作清单与复盘近期得失，保持稳定可持续的产出节拍。`;
 
   const resourcesText = isHotDryAntiWood
-    ? `针对本局盛夏炎燥底色（调候偏宜水润与金清），日常精力与环境安排重在“降温留白、精简聚焦”：减少多线程消耗与过度社交，把时间、注意力与生活空间整理得清爽有序，通过充足休眠与规律作息维持内在清明。`
+    ? `在日程与精力管理上可以选择“精简与留白”策略：减少不必要的多线程切换，把生活与工作空间整理得清爽有序，通过规律作息与充足休眠保持专注力。`
     : easternAlignment.score < -0.12 || hasStationBand
-      ? `当下内外环境变化节奏偏密，对个人精力与资源的考验在于“防过载”：建议主动为日程保留弹性缓冲，先清理非必要的精力支出与冗余物品，确保核心事务拥有稳定供给。`
-      : `当前环境与个人精力配置相对顺手，适合梳理时间、专注力与生活工具的投入产出，把有限资源集中到最能带来长期复利的习惯与能力建设上。`;
+      ? `可以为本周日程预留 15%–20% 的弹性缓冲，主动清理一项低价值的精力消耗，确保核心事务有稳定的时间与注意力供给。`
+      : `可以复盘近期时间、专注力与工具的投入产出，把有限精力优先配置到最能长期积累的习惯与能力建设上。`;
 
   const reflectionQuestions: string[] = [
     hasStationBand || hasHardAspect
