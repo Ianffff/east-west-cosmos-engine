@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { DateTime } from 'luxon';
-import type { CosmosSnapshot, SourceTag } from '../../../types/cosmos.schema';
+import type { CosmosSnapshot, SourceTag, TimelineProbeResult } from '../../../types/cosmos.schema';
 import { evaluateTimelineProbe } from '../../engine/timelineProbe';
 import { BODY_DISPLAY_META, formatUtcDateOnly } from '../../ui/cosmosClient';
 import { GlossaryTerm } from './GlossaryTerm';
@@ -8,6 +8,7 @@ import { GlossaryTerm } from './GlossaryTerm';
 interface SingleAxisTimelineProps {
   snapshot: CosmosSnapshot;
   probeUtcIso: string;
+  probeResult?: TimelineProbeResult;
   onChangeProbeUtcIso: (nextUtcIso: string) => void;
 }
 
@@ -31,6 +32,7 @@ function getTagClass(tag: SourceTag): string {
 export const SingleAxisTimeline: React.FC<SingleAxisTimelineProps> = ({
   snapshot,
   probeUtcIso,
+  probeResult: externalProbeResult,
   onChangeProbeUtcIso,
 }) => {
   const { transits } = snapshot.layer1;
@@ -59,10 +61,10 @@ export const SingleAxisTimeline: React.FC<SingleAxisTimelineProps> = ({
     return clampPct(((ms - rangeStartMs) / rangeSpanMs) * 100);
   };
 
-  // Evaluate single-axis probe strictly via Wave 1 engine
+  // Reuse lifted probe result from DualTrackTimeline when provided so all views stay 100% locked
   const probeResult = useMemo(
-    () => evaluateTimelineProbe(snapshot, effectiveProbeIso),
-    [snapshot, effectiveProbeIso],
+    () => externalProbeResult ?? evaluateTimelineProbe(snapshot, effectiveProbeIso),
+    [externalProbeResult, snapshot, effectiveProbeIso],
   );
 
   const monthTicks = useMemo(() => {

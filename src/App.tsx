@@ -155,7 +155,10 @@ export const App: React.FC = () => {
               onChangeTransitMode={(mode) => setTransitMode(mode)}
             />
 
-            <CosmologyPanel layer3={activeBundle.snapshot.layer3} />
+            <CosmologyPanel
+              layer3={activeBundle.snapshot.layer3}
+              transitMode={transitMode}
+            />
           </div>
         </section>
       )}

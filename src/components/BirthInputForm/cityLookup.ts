@@ -7,10 +7,21 @@ export interface BirthLocationResolution {
   matchHint: string | null;
 }
 
-export function formatCoordPair(latitude: number, longitude: number): string {
+export interface SubmitPreparationOptions {
+  hasManualGeoOverride: boolean;
+  locationTextDirty: boolean;
+}
+
+export interface SubmitPreparationResult {
+  nextInput: BirthInput;
+  matchedCity: CityCatalogEntry | null;
+  unmatchedLocation: boolean;
+}
+
+export function formatCoordPair(latitude: number, longitude: number, decimals = 2): string {
   const latDir = latitude >= 0 ? 'N' : 'S';
   const lonDir = longitude >= 0 ? 'E' : 'W';
-  return `${Math.abs(latitude).toFixed(2)}°${latDir}, ${Math.abs(longitude).toFixed(2)}°${lonDir}`;
+  return `${Math.abs(latitude).toFixed(decimals)}°${latDir}, ${Math.abs(longitude).toFixed(decimals)}°${lonDir}`;
 }
 
 export function formatCityDisplayName(city: CityCatalogEntry): string {
@@ -24,13 +35,7 @@ export function formatCityDisplayName(city: CityCatalogEntry): string {
 }
 
 export function formatCityMatchHint(city: CityCatalogEntry): string {
-  const place =
-    city.countryCn === '中国' && city.provinceCn && !city.provinceCn.startsWith(city.nameCn)
-      ? `${city.provinceCn} · ${city.nameCn}市`
-      : city.provinceCn
-        ? `${city.countryCn} · ${city.nameCn}`
-        : `${city.countryCn} · ${city.nameCn}`;
-  return `已匹配：${place}（${formatCoordPair(city.latitude, city.longitude)}）`;
+  return `已匹配：${formatCityDisplayName(city)}（${formatCoordPair(city.latitude, city.longitude)}）`;
 }
 
 export function applyCityToBirthInput(
@@ -73,6 +78,56 @@ export function resolveBirthLocationInput(
     matchedCity: matched,
     nextInput: applyCityToBirthInput(current, matched, trimmed),
     matchHint: formatCityMatchHint(matched),
+  };
+}
+
+/**
+ * Enforces explicit priority: manual coordinate / IANA calibration ALWAYS takes precedence
+ * over automatic city name lookup on form submission (V2-01).
+ */
+export function prepareBirthInputForSubmit(
+  draft: BirthInput,
+  options: SubmitPreparationOptions,
+): SubmitPreparationResult {
+  const trimmedLocation = draft.locationName?.trim() ?? '';
+
+  if (!options.hasManualGeoOverride && options.locationTextDirty && trimmedLocation) {
+    const resolved = resolveBirthLocationInput(draft, trimmedLocation);
+    if (resolved.matchedCity) {
+      return {
+        nextInput: {
+          ...resolved.nextInput,
+          second: resolved.nextInput.second ?? 0,
+          ianaTimezoneOverride: resolved.nextInput.ianaTimezoneOverride?.trim() || undefined,
+        },
+        matchedCity: resolved.matchedCity,
+        unmatchedLocation: false,
+      };
+    }
+    return {
+      nextInput: {
+        ...draft,
+        second: draft.second ?? 0,
+        ianaTimezoneOverride: draft.ianaTimezoneOverride?.trim() || undefined,
+      },
+      matchedCity: null,
+      unmatchedLocation: true,
+    };
+  }
+
+  const matched =
+    !options.hasManualGeoOverride && trimmedLocation
+      ? resolveCityByName(trimmedLocation)
+      : null;
+
+  return {
+    nextInput: {
+      ...draft,
+      second: draft.second ?? 0,
+      ianaTimezoneOverride: draft.ianaTimezoneOverride?.trim() || undefined,
+    },
+    matchedCity: matched,
+    unmatchedLocation: !options.hasManualGeoOverride && Boolean(trimmedLocation) && !matched,
   };
 }
 

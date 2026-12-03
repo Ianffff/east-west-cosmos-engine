@@ -401,6 +401,16 @@
   color: var(--text-muted);
 }
 
+.armillary-3d-basis-note {
+  padding: 6px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-ink);
+  background: rgba(114, 161, 201, 0.06);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
 .armillary-3d-viewport {
   width: 100%;
   height: 540px;

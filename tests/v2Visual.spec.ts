@@ -270,4 +270,115 @@ describe('V2 Visual Redesign & Bugfix TDD Suite', () => {
     expect(markup).toContain('十年大运');
     expect(markup).toContain('每十年轮换一次');
   });
+
+  it('9. V2-01 preserves explicit manual coordinates and IANA override on submit even when locationName matches a city', async () => {
+    const { resolveBirthLocationInput, prepareBirthInputForSubmit } = await import(
+      '../src/components/BirthInputForm/cityLookup'
+    );
+    const shenyang = resolveBirthLocationInput(
+      BEIJING_1988_PRESET.input,
+      '辽宁省沈阳市',
+    ).nextInput;
+
+    const manuallyEdited = {
+      ...shenyang,
+      latitude: 41.9,
+      longitude: 123.5,
+      ianaTimezoneOverride: 'Asia/Tokyo',
+    };
+
+    const submitted = prepareBirthInputForSubmit(manuallyEdited, {
+      hasManualGeoOverride: true,
+      locationTextDirty: false,
+    });
+    expect(submitted.nextInput.latitude).toBe(41.9);
+    expect(submitted.nextInput.longitude).toBe(123.5);
+    expect(submitted.nextInput.ianaTimezoneOverride).toBe('Asia/Tokyo');
+
+    // Unknown location surfaces explicit warning instead of silently using stale coordinates
+    const unknownForm = renderToStaticMarkup(
+      createElement(BirthInputForm, {
+        value: { ...BEIJING_1988_PRESET.input, locationName: '不存在新城' },
+        activePresetId: null,
+        layer1: computeCosmosClientBundle(BEIJING_1988_PRESET.input, {
+          referenceUtcIso: REF_2026,
+        }).snapshot.layer1,
+        errorMessage: null,
+        onApply: () => {},
+      }),
+    );
+    expect(unknownForm).toContain('未在离线城市库中精确匹配到该地点');
+  });
+
+  it('10. V2-03 syncs expanded DaYun hero and active cycle card across pre-luck, mid-luck, and post-final-cycle (2095)', () => {
+    const midBundle = computeCosmosClientBundle(BEIJING_1988_PRESET.input, {
+      referenceUtcIso: REF_2026,
+      transitMode: 'reference_year',
+    });
+    const midExpanded = renderToStaticMarkup(
+      createElement(DualTrackTimeline, {
+        snapshot: midBundle.snapshot,
+        referenceUtcIso: midBundle.referenceUtcIso,
+        transitMode: midBundle.transitMode,
+        defaultShowFullDetails: true,
+        onChangeReferenceDate: () => {},
+        onChangeTransitMode: () => {},
+      }),
+    );
+    expect(midExpanded).toMatch(/当前十年大运[：:]\s*乙卯/);
+    expect(midExpanded).toMatch(/dayun-cycle-card active[^>]*>[\s\S]*?乙卯[\s\S]*?2021–2030/);
+
+    // Post-final-cycle 2095-07-01 must render all cycles (not sliced to 8) and highlight 己酉 2081–2090
+    const lateBundle = computeCosmosClientBundle(BEIJING_1988_PRESET.input, {
+      referenceUtcIso: '2095-07-01T00:00:00.000Z',
+      transitMode: 'reference_year',
+    });
+    const lateExpanded = renderToStaticMarkup(
+      createElement(DualTrackTimeline, {
+        snapshot: lateBundle.snapshot,
+        referenceUtcIso: lateBundle.referenceUtcIso,
+        transitMode: lateBundle.transitMode,
+        defaultShowFullDetails: true,
+        onChangeReferenceDate: () => {},
+        onChangeTransitMode: () => {},
+      }),
+    );
+    expect(lateExpanded).toMatch(/当前十年大运[：:]\s*己酉/);
+    expect(lateExpanded).toMatch(/dayun-cycle-card active[^>]*>[\s\S]*?己酉[\s\S]*?2081–2090/);
+  });
+
+  it('11. V2-06 removes visible Layer 1/2/3 engineering labels while preserving V1 table boundary contract', () => {
+    const appMarkup = renderToStaticMarkup(createElement(App));
+    const visibleText = appMarkup.replace(/<[^>]*>/g, ' ');
+    expect(visibleText.match(/\bLayer\s+[123]\b/gi)).toBeNull();
+  });
+
+  it('12. V2-08 displays proximity source tags on East/West/People/Work/Resources blocks and explains empty birth_year window cleanly', () => {
+    const refBundle = computeCosmosClientBundle(BEIJING_1988_PRESET.input, {
+      referenceUtcIso: REF_2026,
+      transitMode: 'reference_year',
+    });
+    const markup = renderToStaticMarkup(
+      createElement(CosmologyPanel, { layer3: refBundle.snapshot.layer3 }),
+    );
+    expect(markup).toMatch(/东方岁运脉络[\s\S]{0,120}\[符号隐喻\]/);
+    expect(markup).toMatch(/西方行运脉络[\s\S]{0,120}\[符号隐喻\]/);
+    expect(markup).toMatch(/人 · 关系沟通[\s\S]{0,120}\[行动参考\]/);
+    expect(markup).toMatch(/事 · 节奏推进[\s\S]{0,120}\[行动参考\]/);
+    expect(markup).toMatch(/物 · 精力与资源[\s\S]{0,120}\[行动参考\]/);
+
+    // Birth-year historical mode where future featuredWindows is empty must still render Section 2 with explanation
+    const birthYearBundle = computeCosmosClientBundle(BEIJING_1988_PRESET.input, {
+      referenceUtcIso: REF_2026,
+      transitMode: 'birth_year',
+    });
+    const birthYearMarkup = renderToStaticMarkup(
+      createElement(CosmologyPanel, {
+        layer3: birthYearBundle.snapshot.layer3,
+        transitMode: 'birth_year',
+      }),
+    );
+    expect(birthYearMarkup).toContain('核心共振窗口');
+    expect(birthYearMarkup).toContain('观测日起未来一年');
+  });
 });

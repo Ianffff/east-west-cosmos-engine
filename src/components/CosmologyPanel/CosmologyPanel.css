@@ -86,6 +86,34 @@
   font-size: 13.5px;
   color: var(--text-primary);
   line-height: 1.68;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.inline-tagged-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.empty-windows-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-bronze);
+  background: rgba(201, 166, 107, 0.05);
+}
+
+.empty-windows-notice p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.65;
 }
 
 /* Part 2: Featured 3-5 East-West Synthesis Windows */
@@ -157,7 +185,7 @@
   gap: 4px;
 }
 
-.featured-impact-cell span {
+.featured-impact-title {
   font-size: 11.5px;
   font-weight: 500;
   color: var(--layer3-color);

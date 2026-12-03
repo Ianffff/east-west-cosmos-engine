@@ -42,7 +42,7 @@ export const BaZiPillarsCard: React.FC<BaZiPillarsCardProps> = ({
       <div className="obs-panel-header">
         <h3 className="obs-panel-title">
           <span>四柱八字排盘与双语星宫基底</span>
-          <span className="layer-badge layer-badge-2">Layer 2 · 双语符号层</span>
+          <span className="layer-badge layer-badge-2">[符号隐喻] · 四柱命盘</span>
         </h3>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
           <span className="pill-tag pill-bronze">
