@@ -3,9 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SolarSystem3DCanvas } from '../src/components/Compass/SolarSystem3DCanvas';
 import { SolarSystem3DStage } from '../src/components/Compass/SolarSystem3DStage';
+import { LifeFireSection } from '../src/components/LifeFire/LifeFireSection';
 import { BIRTH_PRESETS, computeCosmosClientBundle } from '../src/ui/cosmosClient';
 
 const BEIJING_1988 = BIRTH_PRESETS.find((p) => p.id === 'beijing-1988-dst')!;
+const HANGZHOU_1978 = BIRTH_PRESETS.find((p) => p.id === 'hangzhou-1978-fire-dry')!;
 const SYDNEY_2001 = BIRTH_PRESETS.find((p) => p.id === 'sydney-2001-southern')!;
 const TROMSO_2024 = BIRTH_PRESETS.find((p) => p.id === 'tromso-2024-polar')!;
 const REF_2026 = '2026-12-03T00:00:00.000Z';
@@ -54,5 +56,45 @@ describe('V3 Visual Redesign TDD Suite', () => {
       expect(markup).toContain('45° 太阳系全景');
       expect(markup).not.toMatch(NONFINITE_RE);
     }
+  });
+
+  it('Act 2: LifeFireSection renders pure 4D aurora silk canvas with unique fingerprint, mobile toggle, 5-element bars, and collapsed details drawer', () => {
+    const bjBundle = computeCosmosClientBundle(BEIJING_1988.input, {
+      referenceUtcIso: REF_2026,
+      transitMode: 'reference_year',
+    });
+    const hzBundle = computeCosmosClientBundle(HANGZHOU_1978.input, {
+      referenceUtcIso: REF_2026,
+      transitMode: 'reference_year',
+    });
+
+    const bjMarkup = renderToStaticMarkup(
+      createElement(LifeFireSection, {
+        snapshot: bjBundle.snapshot,
+        lifeFire: bjBundle.lifeFireV3,
+        currentFieldPercentages: bjBundle.currentFieldPercentages,
+      }),
+    );
+
+    expect(bjMarkup).toContain(`data-fingerprint="${bjBundle.lifeFireV3.fingerprintCode}"`);
+    expect(bjMarkup).toContain(bjBundle.lifeFireV3.title);
+    expect(bjMarkup).toContain('[符号隐喻]');
+    expect(bjMarkup).toContain('开启拖拽旋转');
+    expect(bjMarkup).toContain('查看四柱八字、五行量化与星体共振明细');
+    // Must keep zero cube wireframe UI or static pentagram title in default collapsed state
+    expect(bjMarkup).not.toContain('超立方晶格');
+    expect(bjMarkup).not.toContain('五芒星五行相生相克双层雷达');
+    expect(bjMarkup).not.toMatch(NONFINITE_RE);
+
+    const hzMarkup = renderToStaticMarkup(
+      createElement(LifeFireSection, {
+        snapshot: hzBundle.snapshot,
+        lifeFire: hzBundle.lifeFireV3,
+        currentFieldPercentages: hzBundle.currentFieldPercentages,
+      }),
+    );
+    expect(hzMarkup).toContain(`data-fingerprint="${hzBundle.lifeFireV3.fingerprintCode}"`);
+    expect(hzBundle.lifeFireV3.fingerprintCode).not.toBe(bjBundle.lifeFireV3.fingerprintCode);
+    expect(hzMarkup).not.toMatch(/补木|增加木|缺木/);
   });
 });
