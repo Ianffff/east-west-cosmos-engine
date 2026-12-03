@@ -523,8 +523,6 @@ function stripChineseAdminSuffix(token: string): string {
 }
 
 interface ParsedQuery {
-  rawNormalized: string;
-  primaryTerm: string;
   cityCandidates: string[];
   provinceHint: string | null;
 }
@@ -532,7 +530,7 @@ interface ParsedQuery {
 function parseLocationQuery(raw: string): ParsedQuery {
   const rawNormalized = normalizeRaw(raw);
   if (!rawNormalized) {
-    return { rawNormalized: '', primaryTerm: '', cityCandidates: [], provinceHint: null };
+    return { cityCandidates: [], provinceHint: null };
   }
 
   const segments = rawNormalized.split(' ').filter(Boolean);
@@ -633,11 +631,8 @@ function parseLocationQuery(raw: string): ParsedQuery {
   }
 
   const cityCandidates = Array.from(candidateSet).filter(Boolean);
-  const primaryTerm = meaningfulSegments.join(' ') || stripChineseAdminSuffix(cjkWork) || rawNormalized;
 
   return {
-    rawNormalized,
-    primaryTerm,
     cityCandidates,
     provinceHint,
   };
@@ -716,17 +711,17 @@ function scoreCityAgainstQuery(city: IndexedCity, parsed: ParsedQuery): number {
     }
   }
 
-  // Province hint bonus when user specified e.g. "辽宁省沈阳市" or "吉林省长春市"
-  if (parsed.provinceHint && city.entry.provinceCn) {
+  // Province hint scoring when user specified e.g. "辽宁省沈阳市" or "吉林省长春市"
+  if (parsed.provinceHint) {
     if (city.entry.provinceCn === parsed.provinceHint) {
       if (best >= 68) {
         best += 12;
       } else if (best === 0 && parsed.cityCandidates.length === 1 && parsed.cityCandidates[0] === parsed.provinceHint) {
         best = 50;
       }
-    } else if (best > 0 && best < 100) {
-      // Penalize mismatched province when an explicit province hint was provided
-      best -= 15;
+    } else if (best > 0) {
+      // Penalize mismatched province for manual search suggestions (resolveCityByName strictly rejects conflicts)
+      best -= 25;
     }
   }
 
@@ -782,6 +777,10 @@ export function resolveCityByName(name: string): CityCatalogEntry | null {
   let bestScore = 0;
 
   for (const city of INDEXED_CITIES) {
+    // V2-02: Explicit provincial-level prefix must agree with the candidate city's province before auto-fill.
+    if (parsed.provinceHint && city.entry.provinceCn !== parsed.provinceHint) {
+      continue;
+    }
     const score = scoreCityAgainstQuery(city, parsed);
     if (score > bestScore) {
       bestScore = score;

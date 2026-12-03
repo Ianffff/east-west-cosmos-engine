@@ -98,9 +98,10 @@ export function buildHistoricalThreeCultureComparison(
     outerPlanetsEraLayer.map((item) => {
       const bodyMeta = OUTER_BODIES_DICT[item.body];
       const exactLon = physical.geocentric[item.body].apparentEclipticLongitudeDeg;
-      const parallel =
+      const baseParallel =
         bodyMeta.zodiacParallels[item.zodiacId] ??
         `${bodyMeta.bodyCn}行经${item.zodiacCn}的百年世代脉络，映照集体思潮与社会结构的长程演进。`;
+      const parallel = `${baseParallel}（据近代天文回归黄经周期所作事后历史对照，非因果推断）`;
 
       return {
         body: item.body,
