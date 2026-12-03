@@ -367,14 +367,35 @@ describe('V2 Visual Redesign & Bugfix TDD Suite', () => {
     expect(markup).toMatch(/事 · 节奏推进[\s\S]{0,120}\[行动参考\]/);
     expect(markup).toMatch(/物 · 精力与资源[\s\S]{0,120}\[行动参考\]/);
 
-    // Birth-year historical mode where future featuredWindows is empty must still render Section 2 with explanation
+    // Birth-year historical mode renders real first-year curated windows with proximity tags
     const birthYearBundle = computeCosmosClientBundle(BEIJING_1988_PRESET.input, {
       referenceUtcIso: REF_2026,
       transitMode: 'birth_year',
     });
-    const birthYearMarkup = renderToStaticMarkup(
+    expect(birthYearBundle.snapshot.layer3?.synthesisV2?.featuredWindows.length).toBeGreaterThanOrEqual(3);
+    const birthYearPopulatedMarkup = renderToStaticMarkup(
       createElement(CosmologyPanel, {
         layer3: birthYearBundle.snapshot.layer3,
+        transitMode: 'birth_year',
+      }),
+    );
+    expect(birthYearPopulatedMarkup).toContain('二 · 出生后首年核心共振窗口');
+    expect(birthYearPopulatedMarkup).toMatch(/东方岁运脉络[\s\S]{0,120}\[符号隐喻\]/);
+    expect(birthYearPopulatedMarkup).toMatch(/人 · 关系沟通[\s\S]{0,120}\[行动参考\]/);
+
+    // Explicit empty featuredWindows snapshot exercises the calm fallback explanation branch
+    const emptyLayer3 = birthYearBundle.snapshot.layer3?.synthesisV2
+      ? {
+          ...birthYearBundle.snapshot.layer3,
+          synthesisV2: {
+            ...birthYearBundle.snapshot.layer3.synthesisV2,
+            featuredWindows: [],
+          },
+        }
+      : birthYearBundle.snapshot.layer3;
+    const birthYearMarkup = renderToStaticMarkup(
+      createElement(CosmologyPanel, {
+        layer3: emptyLayer3,
         transitMode: 'birth_year',
       }),
     );
