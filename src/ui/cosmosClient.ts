@@ -172,7 +172,7 @@ export const BIRTH_PRESETS: readonly BirthPreset[] = [
     id: 'hangzhou-1978-fire-dry',
     label: '火炎土燥 · 零木反例',
     badge: '反缺啥补啥',
-    description: '盛夏午月火炎土燥、五行缺木之经典反例：触发 antiNaiveDeficiencyTriggered，绝不误推荐补木。',
+    description: '盛夏午月火炎土燥、五行缺木之经典反例：按调候逻辑以水润燥、金泄燥土，绝不盲目补木。',
     input: {
       year: 1978,
       month: 6,
@@ -191,7 +191,7 @@ export const BIRTH_PRESETS: readonly BirthPreset[] = [
     id: 'hangzhou-1996-late-zi',
     label: '杭州 · 晚子时双流派',
     badge: '23:30 子时',
-    description: '23:30 晚子时样本，切换 setSect(1) / setSect(2) 可实时对比日柱是否进位。',
+    description: '23:30 晚子时样本，可在高级历法校准中切换日柱是否换日。',
     input: {
       year: 1996,
       month: 5,
@@ -209,8 +209,8 @@ export const BIRTH_PRESETS: readonly BirthPreset[] = [
   {
     id: 'beijing-1991-dst-fold',
     label: '北京 · 1991夏令时折返',
-    badge: 'DST Fold',
-    description: '1991-09-15 01:30 中国最后一次夏令时回拨重复时刻，可切换 earlier / later 折返偏好。',
+    badge: '夏令时回拨',
+    description: '1991-09-15 01:30 中国最后一次夏令时回拨重复时刻，可在高级校准中切换首次或二次发生。',
     input: {
       year: 1991,
       month: 9,

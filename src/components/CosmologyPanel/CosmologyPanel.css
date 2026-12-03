@@ -1,18 +1,249 @@
 /* ==========================================================================
-   Act 3 — Layer 3 Personal Cosmology Advice Panel
-   Restrained, reflective, mandatory source tags: [物理观测] / [符号隐喻] / [行动参考]
+   Act 3 — V2 Editorial Personal Cosmology Panel & Closing Reflection
+   Focal point #2: Spacious, reflective, essay-like reading cadence
    ========================================================================== */
 
+.cosmology-panel-root {
+  border-color: var(--border-bronze);
+}
+
 .cosmology-body {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.cosmo-chapter {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cosmo-chapter-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cosmo-chapter-num {
+  font-size: 12px;
+  color: var(--accent-bronze);
+  letter-spacing: 0.04em;
+}
+
+.cosmo-chapter-title {
+  margin: 0;
+  font-size: clamp(18px, 2vw, 22px);
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+/* Part 1: Natal Essence Split */
+.essence-split-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.essence-pillar-box {
+  padding: 15px 17px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-ink);
+  background: var(--bg-panel-recessed);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.essence-pillar-box.bronze {
+  border-left: 3px solid var(--accent-bronze);
+}
+
+.essence-pillar-box.cobalt {
+  border-left: 3px solid var(--layer1-color);
+}
+
+.essence-pillar-kicker {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.essence-pillar-box p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-primary);
+  line-height: 1.68;
+}
+
+.essence-harmony-line {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: rgba(201, 166, 107, 0.06);
+  border: 1px solid rgba(201, 166, 107, 0.24);
+  font-size: 13.5px;
+  color: var(--text-primary);
+  line-height: 1.68;
+}
+
+/* Part 2: Featured 3-5 East-West Synthesis Windows */
+.featured-windows-stack {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
+.featured-window-card {
+  padding: 18px 20px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: linear-gradient(180deg, rgba(201, 166, 107, 0.04) 0%, var(--bg-panel-recessed) 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.featured-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.featured-context-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.featured-context-item {
+  padding: 10px 13px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-ink);
+  background: rgba(11, 14, 19, 0.58);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.featured-context-label {
+  font-size: 11.5px;
+  color: var(--accent-bronze);
+}
+
+.featured-context-item p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.featured-impact-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-ink);
+}
+
+.featured-impact-cell {
+  padding: 10px 12px;
+  border-radius: var(--radius-xs);
+  background: rgba(94, 158, 142, 0.05);
+  border: 1px solid rgba(116, 181, 164, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.featured-impact-cell span {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--layer3-color);
+}
+
+.featured-impact-cell p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-primary);
+  line-height: 1.58;
+}
+
+/* Part 3: Closing Philosophical Centerpiece */
+.closing-reflection-stage {
+  padding: 28px 26px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-bronze-strong);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(201, 166, 107, 0.12) 0%, rgba(15, 19, 27, 0.94) 68%);
+}
+
+.closing-reflection-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.closing-reflection-headline {
+  margin: 0;
+  font-size: clamp(22px, 2.5vw, 28px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #f4ebd8;
+  line-height: 1.38;
+}
+
+.closing-reflection-prose {
+  margin: 0;
+  max-width: 68ch;
+  font-family: var(--font-serif);
+  font-size: 15.5px;
+  color: var(--text-primary);
+  line-height: 1.85;
+}
+
+.closing-prompts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.closing-prompt-card {
+  padding: 15px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(201, 166, 107, 0.3);
+  background: rgba(11, 14, 19, 0.62);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.closing-prompt-index {
+  font-size: 18px;
+  color: var(--accent-bronze);
+  line-height: 1;
+}
+
+.closing-prompt-card p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-primary);
+  line-height: 1.65;
+}
+
+.closing-principle-row {
+  background: rgba(11, 14, 19, 0.56);
+  border-color: rgba(201, 166, 107, 0.22);
+}
+
+/* Shared Statement & Tag Primitives */
 .statement-list {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 
 .statement-row {
@@ -25,7 +256,7 @@
   background: var(--bg-panel-recessed);
   font-size: 13px;
   color: var(--text-primary);
-  line-height: 1.6;
+  line-height: 1.62;
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -61,7 +292,21 @@
   border: 1px solid var(--layer3-border);
 }
 
-/* Advice Window Cards Grid */
+/* Appendix Drawer */
+.cosmology-appendix-drawer {
+  border-top: 1px solid var(--border-ink);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cosmology-appendix-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .windows-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -71,8 +316,8 @@
 .window-card {
   padding: 14px 16px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--layer3-border);
-  background: linear-gradient(180deg, rgba(94, 158, 142, 0.06) 0%, #0d1015 100%);
+  border: 1px solid var(--border-ink);
+  background: var(--bg-panel-recessed);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -89,7 +334,7 @@
 .window-card-title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -98,24 +343,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: 6px 12px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-secondary);
 }
 
-/* Cultural Footnotes */
 .footnotes-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 10px;
-}
-
-.windows-grid > *,
-.footnotes-grid > *,
-.layer3-contract-grid > * {
-  min-width: 0;
-  max-width: 100%;
 }
 
 .footnote-card {
@@ -131,53 +368,36 @@
   overflow-wrap: anywhere;
 }
 
-/* Standby Placeholder when Agent 5 Layer 3 is not yet attached */
 .layer3-standby-box {
   padding: 18px 20px;
   border-radius: var(--radius-sm);
   border: 1px dashed var(--layer3-border);
-  background: linear-gradient(135deg, rgba(94, 158, 142, 0.06) 0%, rgba(17, 20, 25, 0.9) 100%);
+  background: rgba(94, 158, 142, 0.05);
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.layer3-standby-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .layer3-standby-title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 15.5px;
+  font-size: 16px;
   color: var(--text-primary);
 }
 
-.layer3-contract-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.layer3-contract-item {
-  padding: 10px 12px;
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--border-ink);
-  background: rgba(11, 13, 16, 0.65);
-  font-size: 12px;
-  color: var(--text-secondary);
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
 @media (max-width: 960px) {
-  .windows-grid,
-  .layer3-contract-grid {
-    grid-template-columns: 1fr;
+  .essence-split-grid,
+  .featured-context-grid,
+  .featured-impact-row,
+  .closing-prompts-grid,
+  .windows-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .featured-window-card,
+  .closing-reflection-stage {
+    padding: 14px;
   }
 }

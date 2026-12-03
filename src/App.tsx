@@ -47,77 +47,60 @@ export const App: React.FC = () => {
 
   return (
     <div className="cosmos-app">
-      {/* Top Observatory Instrument Header */}
+      {/* Calm Observatory Header — Zero ALL-CAPS Kicker or Engineering Banners */}
       <header className="cosmos-header">
         <div className="cosmos-brand">
-          <span className="cosmos-kicker">EAST-WEST COSMOS ENGINE · SSOT v1.0.2 · SCHEMA v1.0.0</span>
-          <h1 className="cosmos-title">乾坤星穹 · 个人宇宙全息时空引擎</h1>
+          <h1 className="cosmos-title">乾坤星穹</h1>
           <p className="cosmos-subtitle">
-            现代天文馆精密实证仪器 × 东方浑天八卦青铜刻度 · 严格三层隔离 · 零宿命论
+            以精密天文观测为尺，映照东西方时空节律，在变化中看见自己的步伐
           </p>
         </div>
 
-        <nav className="act-nav" aria-label="三幕剧体验导航">
+        <nav className="act-nav" aria-label="探索导航">
           <a href="#act-1" className="act-nav-link">
-            <span className="act-nav-num">ACT 01</span>
+            <span className="act-nav-num">一</span>
             <span>回到出生现场</span>
           </a>
           <a href="#act-2" className="act-nav-link">
-            <span className="act-nav-num">ACT 02</span>
-            <span>本命星体共振场</span>
+            <span className="act-nav-num">二</span>
+            <span>本命共振场</span>
           </a>
           <a href="#act-3" className="act-nav-link">
-            <span className="act-nav-num">ACT 03</span>
-            <span>动态双轨与个人宇宙观</span>
+            <span className="act-nav-num">三</span>
+            <span>时空推演与宇宙观</span>
           </a>
         </nav>
       </header>
 
-      {/* Strict 3-Layer Visual Isolation Legend */}
-      <section className="layer-legend-strip" aria-label="三层严格视觉隔离说明">
-        <div className="layer-legend-card l1">
-          <span className="layer-badge layer-badge-1">Layer 1</span>
-          <div className="layer-legend-text">
-            <strong>物理实证层 · PhysicalAstroPayload</strong>
-            100% 现代天文与历法实测（VSOP87、UTC、历史 DST、真太阳时仅隔离用于八字、地平角与亚分钟行运求根）。
-          </div>
-        </div>
-        <div className="layer-legend-card l2">
-          <span className="layer-badge layer-badge-2">Layer 2</span>
-          <div className="layer-legend-text">
-            <strong>双语符号层 · MetaphysicsFusionPayload</strong>
-            东西方同源刻度与维度互补（四柱八字、四层五行量化、共振与调候拆离、整宫制、七政四余、三王星归时代层）。
-          </div>
-        </div>
-        <div className="layer-legend-card l3">
-          <span className="layer-badge layer-badge-3">Layer 3</span>
-          <div className="layer-legend-text">
-            <strong>个人宇宙观层 · PersonalCosmologyPayload</strong>
-            克制温和的启发式节奏提示，强制渲染 <code className="mono">[物理观测]</code> /{' '}
-            <code className="mono">[符号隐喻]</code> / <code className="mono">[行动参考]</code> 独立来源标签。
-          </div>
-        </div>
-      </section>
+      {/* Lightweight Single-Line Reading Guide (Strict 3-Layer Visual Separation) */}
+      <div className="reading-guide-bar" aria-label="阅读层次说明">
+        <span className="reading-guide-item">
+          <span className="source-tag-pill source-tag-physical">[物理观测]</span>
+          <span>现代天文星历与历法实测</span>
+        </span>
+        <span className="reading-guide-item">
+          <span className="source-tag-pill source-tag-symbolic">[符号隐喻]</span>
+          <span>东西方传统时空文化刻度</span>
+        </span>
+        <span className="reading-guide-item">
+          <span className="source-tag-pill source-tag-action">[行动参考]</span>
+          <span>理性自我觉察与节奏建议（非宿命预言）</span>
+        </span>
+      </div>
 
-      {/* ===================================================================
-          ACT 1: Return to the Birth Moment (Input Form + 5-Layer Armillary & Orrery)
-         =================================================================== */}
+      {/* ACT 1: Birth Input + 2D/3D Armillary & Heliocentric Orrery */}
       <section id="act-1" className="cosmos-act" aria-labelledby="act-1-title">
         <div className="act-header">
           <div className="act-title-group">
-            <span className="act-index">第一幕 · ACT I</span>
+            <span className="act-index">一</span>
             <h2 id="act-1-title" className="act-title">
               回到出生现场
             </h2>
-            <p className="act-desc">历史时区与真太阳时实证 · 太阳系上帝视角 × 五层同心浑天八卦罗盘</p>
-          </div>
-          <div className="act-badges">
-            <span className="layer-badge layer-badge-1">Layer 1 · 物理实证</span>
-            <span className="layer-badge layer-badge-2">Layer 2 · 同心刻度</span>
+            <p className="act-desc">输入出生时刻与城市，在 2D 精密浑天盘与 3D 立体浑天仪间自由观测</p>
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div className="act-stack">
           <BirthInputForm
             value={birthInput}
             activePresetId={activePresetId}
@@ -130,21 +113,16 @@ export const App: React.FC = () => {
         </div>
       </section>
 
-      {/* ===================================================================
-          ACT 2: Decode Natal Planetary Resonance Field
-         =================================================================== */}
+      {/* ACT 2: Natal Resonance Field */}
       {activeBundle && (
         <section id="act-2" className="cosmos-act" aria-labelledby="act-2-title">
           <div className="act-header">
             <div className="act-title-group">
-              <span className="act-index">第二幕 · ACT II</span>
+              <span className="act-index">二</span>
               <h2 id="act-2-title" className="act-title">
-                解码本命星体共振场
+                本命星体共振场
               </h2>
-              <p className="act-desc">四柱藏干 · 五芒星相生相克双层雷达 · 五星共振倍率与调候喜忌严格拆离</p>
-            </div>
-            <div className="act-badges">
-              <span className="layer-badge layer-badge-2">Layer 2 · 双语符号层</span>
+              <p className="act-desc">四柱节气基底 · 五行相生相克雷达 · 星体敏感度与调候平衡严格拆离</p>
             </div>
           </div>
 
@@ -155,27 +133,20 @@ export const App: React.FC = () => {
         </section>
       )}
 
-      {/* ===================================================================
-          ACT 3: Dynamic Dual-Track Timeline & Personal Cosmology Advice
-         =================================================================== */}
+      {/* ACT 3: Single-Axis Timeline Probe, Historical Comparison & Closing Cosmology */}
       {activeBundle && (
         <section id="act-3" className="cosmos-act" aria-labelledby="act-3-title">
           <div className="act-header">
             <div className="act-title-group">
-              <span className="act-index">第三幕 · ACT III</span>
+              <span className="act-index">三</span>
               <h2 id="act-3-title" className="act-title">
-                动态时空双轨推演与个人宇宙观
+                时空流转与个人宇宙观
               </h2>
-              <p className="act-desc">东方大运流年流月 × 西方换座、逆行 ±3 天停滞带与本命触发相位 · 个人宇宙观节奏建议</p>
-            </div>
-            <div className="act-badges">
-              <span className="layer-badge layer-badge-1">Layer 1 · 行运求根</span>
-              <span className="layer-badge layer-badge-2">Layer 2 · 大运时代</span>
-              <span className="layer-badge layer-badge-3">Layer 3 · 宇宙观建议</span>
+              <p className="act-desc">单轴拖动探测任意一日中西交汇 · 三文明历史对照 · 个人宇宙观压轴收束</p>
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div className="act-stack">
             <DualTrackTimeline
               snapshot={activeBundle.snapshot}
               referenceUtcIso={activeBundle.referenceUtcIso}
@@ -190,14 +161,8 @@ export const App: React.FC = () => {
       )}
 
       <footer className="cosmos-footer">
-        <span>
-          乾坤星穹 · East-West Cosmos Engine — 前端零自编天文与干支公式，100% 消费 Gate 1 认证双核引擎与 SSOT v1.0.0 Schema
-        </span>
-        <span className="mono">
-          {activeBundle
-            ? `Snapshot v${activeBundle.snapshot.schemaVersion} · Generated ${activeBundle.snapshot.generatedAtUtc}`
-            : 'Standby'}
-        </span>
+        <span>乾坤星穹 · 观测天象、对照历法、关照内心，一切选择始终归于你自己的理性与行动。</span>
+        <span>物理观测与文化隐喻严格分层 · 不提供宿命论断、医疗或投资建议</span>
       </footer>
     </div>
   );

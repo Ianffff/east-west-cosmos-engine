@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import type {
   CosmosSnapshot,
   GeocentricBodyId,
@@ -16,7 +16,10 @@ import { ArmillaryWheel, type CompassFrameMode } from './ArmillaryWheel';
 import { HeliocentricOrrery } from './HeliocentricOrrery';
 import './Compass.css';
 
-type PerspectiveMode = 'armillary' | 'heliocentric';
+// Strictly lazy-loaded so `three` + `OrbitControls` split into an independent async chunk
+const Armillary3DCanvas = React.lazy(() => import('./Armillary3DCanvas'));
+
+type PerspectiveMode = 'armillary' | 'armillary3d' | 'heliocentric';
 type SliderScale = 'hours' | 'days';
 
 interface CosmosCompassProps {
@@ -64,7 +67,7 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
     return () => cancelAnimationFrame(rafId);
   }, [isPlaying, sliderScale]);
 
-  // Synchronized Layer 1 ephemeris + Layer 2 symbolic wheel alignment for the active slider epoch (G2-01)
+  // Synchronized Layer 1 ephemeris + Layer 2 symbolic wheel alignment for the active slider epoch
   const { ephemeris: activeEphemeris, wheelAlignment: activeWheelAlignment } = useMemo(() => {
     return computeShiftedCompassState(snapshot, offsetHours);
   }, [snapshot, offsetHours]);
@@ -116,12 +119,12 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
       <div className="obs-panel-header">
         <h3 className="obs-panel-title">
           <span>浑天星穹观测仪</span>
-          <span className="layer-badge layer-badge-1">Layer 1 · 实时星历坐标</span>
-          <span className="layer-badge layer-badge-2">Layer 2 · 双语同心刻度</span>
+          <span className="layer-badge layer-badge-1">[物理观测]</span>
+          <span className="layer-badge layer-badge-2">[符号隐喻]</span>
         </h3>
 
         <div className="compass-toolbar-group">
-          <div className="seg-group" role="tablist" aria-label="视角切换">
+          <div className="seg-group" role="tablist" aria-label="浑天仪投影视角切换">
             <button
               type="button"
               role="tab"
@@ -129,7 +132,17 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
               className={`seg-btn ${perspective === 'armillary' ? 'active' : ''}`}
               onClick={() => setPerspective('armillary')}
             >
-              五层同心浑天八卦罗盘（地心/本地）
+              2D 精密浑天盘
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={perspective === 'armillary3d'}
+              className={`seg-btn seg-btn-3d ${perspective === 'armillary3d' ? 'active' : ''}`}
+              onClick={() => setPerspective('armillary3d')}
+            >
+              <span>3D 立体浑天仪</span>
+              <span className="badge-3d-highlight">空间交互</span>
             </button>
             <button
               type="button"
@@ -138,34 +151,40 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
               className={`seg-btn ${perspective === 'heliocentric' ? 'active' : ''}`}
               onClick={() => setPerspective('heliocentric')}
             >
-              太阳系上帝视角（日心坐标）
+              太阳系日心视角
             </button>
           </div>
         </div>
       </div>
 
       <div className="obs-panel-body compass-panel-body">
-        {/* Armillary-Specific Overlay Switches */}
-        {perspective === 'armillary' && (
+        {/* Projection-Specific Overlay Switches */}
+        {(perspective === 'armillary' || perspective === 'armillary3d') && (
           <div className="compass-toolbar">
-            <div className="compass-toolbar-group">
-              <div className="seg-group" aria-label="罗盘基准系">
-                <button
-                  type="button"
-                  className={`seg-btn ${frameMode === 'equinox_anchor' ? 'active' : ''}`}
-                  onClick={() => setFrameMode('equinox_anchor')}
-                >
-                  二分二至同源固定盘（上离下坎 / 南半球翻转）
-                </button>
-                <button
-                  type="button"
-                  className={`seg-btn ${frameMode === 'asc_horizon' ? 'active' : ''}`}
-                  onClick={() => setFrameMode('asc_horizon')}
-                >
-                  上升点 ASC 水平命盘
-                </button>
+            {perspective === 'armillary' ? (
+              <div className="compass-toolbar-group">
+                <div className="seg-group" aria-label="罗盘基准系">
+                  <button
+                    type="button"
+                    className={`seg-btn ${frameMode === 'equinox_anchor' ? 'active' : ''}`}
+                    onClick={() => setFrameMode('equinox_anchor')}
+                  >
+                    二分二至同源固定盘
+                  </button>
+                  <button
+                    type="button"
+                    className={`seg-btn ${frameMode === 'asc_horizon' ? 'active' : ''}`}
+                    onClick={() => setFrameMode('asc_horizon')}
+                  >
+                    上升点水平命盘
+                  </button>
+                </div>
               </div>
-            </div>
+            ) : (
+              <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                黄赤交角 23.44° 立体层次 · 实时同步下方时间推演滑块
+              </span>
+            )}
 
             <div className="compass-toolbar-group">
               <button
@@ -173,15 +192,17 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
                 className={`compass-toggle-btn ${showLocalSpace ? 'active' : ''}`}
                 onClick={() => setShowLocalSpace((v) => !v)}
               >
-                <span>◎ Local Space 方位射线 (azimuthDeg)</span>
+                <span>◎ 空间方位射线</span>
               </button>
-              <button
-                type="button"
-                className={`compass-toggle-btn ${showLunarNodes ? 'active' : ''}`}
-                onClick={() => setShowLunarNodes((v) => !v)}
-              >
-                <span>◇ 四余交点（罗睺/计都/月孛）</span>
-              </button>
+              {perspective === 'armillary' && (
+                <button
+                  type="button"
+                  className={`compass-toggle-btn ${showLunarNodes ? 'active' : ''}`}
+                  onClick={() => setShowLunarNodes((v) => !v)}
+                >
+                  <span>◇ 四余交点（罗睺/计都/月孛）</span>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -190,8 +211,8 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
         <div className="time-slider-bar">
           <div className="time-slider-top">
             <div className="time-slider-readout">
-              <span className="layer-badge layer-badge-1">实时推演滑块</span>
-              <span>UTC: {formatUtcShort(activeEphemeris.time.utcIso, true)}</span>
+              <span className="layer-badge layer-badge-1">时空推演滑块</span>
+              <span>UTC {formatUtcShort(activeEphemeris.time.utcIso, true)}</span>
               <span className="time-offset-pill">{formatOffsetLabel()}</span>
             </div>
 
@@ -205,14 +226,14 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
                     setOffsetHours((h) => Math.max(-72, Math.min(72, h)));
                   }}
                 >
-                  ±72 小时（看地平周日视运动）
+                  ±72 小时（周日视运动）
                 </button>
                 <button
                   type="button"
                   className={`seg-btn ${sliderScale === 'days' ? 'active' : ''}`}
                   onClick={() => setSliderScale('days')}
                 >
-                  ±180 天（看行星轨道与顺逆）
+                  ±180 天（轨道与顺逆）
                 </button>
               </div>
 
@@ -221,7 +242,7 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
                 className="obs-btn obs-btn-ghost"
                 onClick={() => setIsPlaying((p) => !p)}
               >
-                {isPlaying ? '⏸ 暂停演进' : '▶ 演进演示'}
+                {isPlaying ? '⏸ 暂停演进' : '▶ 动态演进'}
               </button>
 
               <button
@@ -259,9 +280,9 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
           </div>
         </div>
 
-        {/* Main Split: Compass / Orrery Stage + Telemetry Inspector */}
+        {/* Main Split: Compass / 3D Armillary / Orrery Stage + Telemetry Inspector */}
         <div className="compass-stage-grid">
-          <div className="compass-canvas-box">
+          <div className={`compass-canvas-box ${perspective === 'armillary3d' ? 'stage-3d' : ''}`}>
             {perspective === 'armillary' ? (
               <>
                 <div
@@ -272,7 +293,7 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
                     {compassOrientation.topLabel}
                   </span>
                   <span className="mono">
-                    ASC {activeEphemeris.horizon.ascendantLonDeg.toFixed(1)}° · MC{' '}
+                    上升点 {activeEphemeris.horizon.ascendantLonDeg.toFixed(1)}° · 天顶{' '}
                     {activeEphemeris.horizon.midheavenLonDeg.toFixed(1)}°
                   </span>
                 </div>
@@ -290,18 +311,63 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
                 <div className="compass-legend-row">
                   <span className="compass-legend-item">
                     <span className="legend-dot" style={{ background: '#e5be73' }} />
-                    实心圈：在地平线上（几何高度 ≥ 0°）
+                    实心圈：地平线上
                   </span>
                   <span className="compass-legend-item">
                     <span className="legend-ring" style={{ borderStyle: 'dashed' }} />
-                    虚线圈：在地平线下（几何高度 &lt; 0°）
+                    虚线圈：地平线下
                   </span>
                   <span className="compass-legend-item">
                     <span className="rx-badge">Rx</span>
                     视逆行（非负面警报）
                   </span>
                   <span className="compass-legend-item">
-                    实线刻度 = 十二节交节线（15° 换月）· 虚线 = 十二中气（30° 星座起点）
+                    实线刻度 = 十二节换月 · 虚线 = 十二中气星座起点
+                  </span>
+                </div>
+              </>
+            ) : perspective === 'armillary3d' ? (
+              <>
+                <div
+                  className={`compass-orientation-banner ${compassOrientation.isSouthernFlip ? 'southern' : ''}`}
+                >
+                  <span>
+                    <strong>立体浑天仪：</strong>
+                    {compassOrientation.topLabel}
+                  </span>
+                  <span className="mono">
+                    黄赤交角 23.44° · 上升点 {activeEphemeris.horizon.ascendantLonDeg.toFixed(1)}°
+                  </span>
+                </div>
+
+                <Suspense
+                  fallback={
+                    <div className="armillary-3d-loading" role="status">
+                      正在加载 3D 浑天仪空间引擎…
+                    </div>
+                  }
+                >
+                  <Armillary3DCanvas
+                    ephemeris={activeEphemeris}
+                    wheelAlignment={activeWheelAlignment}
+                    showLocalSpace={showLocalSpace}
+                    selectedBody={selectedBody}
+                    onSelectBody={setSelectedBody}
+                  />
+                </Suspense>
+
+                <div className="compass-legend-row">
+                  <span className="compass-legend-item">
+                    <span className="legend-dot" style={{ background: '#c9a66b' }} />
+                    水平青铜环：观测地平基准
+                  </span>
+                  <span className="compass-legend-item">
+                    <span className="legend-dot" style={{ background: '#e5be73' }} />
+                    倾斜黄道环：太阳与五星视轨
+                  </span>
+                  <span className="compass-legend-item">
+                    <span className="legend-ring" style={{ borderColor: '#7fa4b0', borderStyle: 'dashed' }} />
+                    外圈虚线：三王星时代背景（无五行归属）
                   </span>
                 </div>
               </>
@@ -309,9 +375,9 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
               <>
                 <div className="compass-orientation-banner">
                   <span>
-                    <strong>日心参考架：</strong>当历元真黄道 (True Ecliptic of Date · 太阳原点 0,0,0)
+                    <strong>日心参考架：</strong>以太阳为原点的当历元真黄道平面
                   </span>
-                  <span className="mono">JD {activeEphemeris.time.julianDate.toFixed(4)}</span>
+                  <span className="mono">儒略日 {activeEphemeris.time.julianDate.toFixed(4)}</span>
                 </div>
 
                 <HeliocentricOrrery
@@ -323,11 +389,11 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
                 <div className="compass-legend-row">
                   <span className="compass-legend-item">
                     <span className="legend-dot" style={{ background: '#73b38e' }} />
-                    内圈/肉眼五星：参与东方七政五行映射
+                    内圈肉眼五星：参与东方七政五行映射
                   </span>
                   <span className="compass-legend-item">
                     <span className="legend-ring" style={{ borderColor: '#7fa4b0', borderStyle: 'dashed' }} />
-                    虚线外圈（天/海/冥）：宏观时代背景 · 无五行归属
+                    外圈虚线（天/海/冥）：百年时代背景 · 无五行归属
                   </span>
                 </div>
               </>
@@ -339,8 +405,8 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
             {/* Sun East-West Alignment Card (Synchronized with active slider epoch) */}
             <div className="inspector-card bronze">
               <div className="inspector-card-title">
-                <span>二分二至同源刻度 · 维度互补说明</span>
-                <span className="layer-badge layer-badge-2">Layer 2 · [符号隐喻]</span>
+                <span>二分二至同源刻度 · 维度互补</span>
+                <span className="layer-badge layer-badge-2">[符号隐喻]</span>
               </div>
               <div className="sun-alignment-pills">
                 <span className="pill-tag pill-bronze">
@@ -355,25 +421,25 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
               <p className="sun-complement-note">{sunAlignment.dimensionComplementNote}</p>
             </div>
 
-            {/* Selected Body High-Precision Readout — Strictly Separated Layer 1 vs Layer 2 (G2-06) */}
+            {/* Selected Body High-Precision Readout — Strictly Separated Layer 1 vs Layer 2 */}
             {selectedBody && (
               <div className="inspector-card">
                 <div className="inspector-card-title">
                   <span>
                     {BODY_DISPLAY_META[selectedBody].glyph} {BODY_DISPLAY_META[selectedBody].westernCn}
                   </span>
-                  <span className="layer-badge layer-badge-1">Layer 1 · 物理计算</span>
+                  <span className="layer-badge layer-badge-1">[物理观测]</span>
                 </div>
 
                 {selectedGeoState && (
                   <div className="selected-metrics-grid mono">
-                    <div>地心视黄经: {selectedGeoState.apparentEclipticLongitudeDeg.toFixed(4)}°</div>
+                    <div>视黄经: {selectedGeoState.apparentEclipticLongitudeDeg.toFixed(4)}°</div>
                     <div>
-                      视黄经速度: {selectedGeoState.longitudeSpeedDegPerDay >= 0 ? '+' : ''}
-                      {selectedGeoState.longitudeSpeedDegPerDay.toFixed(4)}°/d
+                      黄经速度: {selectedGeoState.longitudeSpeedDegPerDay >= 0 ? '+' : ''}
+                      {selectedGeoState.longitudeSpeedDegPerDay.toFixed(4)}°/日
                     </div>
-                    <div>几何地平高度: {selectedGeoState.altitudeDeg.toFixed(2)}°</div>
-                    <div>本地方位角: {selectedGeoState.azimuthDeg.toFixed(2)}°</div>
+                    <div>地平高度: {selectedGeoState.altitudeDeg.toFixed(2)}°</div>
+                    <div>本地方位: {selectedGeoState.azimuthDeg.toFixed(2)}°</div>
                     <div>
                       地平状态:{' '}
                       <span
@@ -383,17 +449,15 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
                             : 'horizon-state-below'
                         }
                       >
-                        {selectedGeoState.isAboveHorizon
-                          ? '在地平线上（几何高度 ≥ 0°）'
-                          : '在地平线下（几何高度 < 0°）'}
+                        {selectedGeoState.isAboveHorizon ? '地平线上' : '地平线下'}
                       </span>
                     </div>
                     <div>
                       视运动:{' '}
                       {selectedGeoState.isStationary
-                        ? '停滞临界 (Station)'
+                        ? '停滞转向临界'
                         : selectedGeoState.isRetrograde
-                          ? '逆行 (Rx)'
+                          ? '视逆行 (Rx)'
                           : '顺行'}
                     </div>
                   </div>
@@ -401,17 +465,15 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
 
                 {selectedHelioState && (
                   <div className="selected-helio-line mono">
-                    日心当历元真黄道: lon {selectedHelioState.longitudeDeg.toFixed(3)}° · r{' '}
-                    {selectedHelioState.distanceAu.toFixed(4)} AU · ({selectedHelioState.xAu.toFixed(3)},{' '}
-                    {selectedHelioState.yAu.toFixed(3)}, {selectedHelioState.zAu.toFixed(3)})
+                    日心坐标: 黄经 {selectedHelioState.longitudeDeg.toFixed(3)}° · 距离{' '}
+                    {selectedHelioState.distanceAu.toFixed(4)} 天文单位
                   </div>
                 )}
 
-                {/* Dedicated Layer 2 Symbolic Attribution Sub-block (G2-06) */}
                 <div className="selected-symbolic-subblock">
                   <div className="inspector-card-title">
                     <span style={{ fontSize: 12 }}>双语符号与星宫归属</span>
-                    <span className="layer-badge layer-badge-2">Layer 2 · [符号隐喻]</span>
+                    <span className="layer-badge layer-badge-2">[符号隐喻]</span>
                   </div>
                   {selectedQizheng ? (
                     <div className="sun-alignment-pills">
@@ -422,17 +484,17 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
                         传统五行：[{BODY_DISPLAY_META[selectedBody].wuXingBadge}]
                       </span>
                       <span className="pill-tag">
-                        回归黄道：{selectedQizheng.zodiacCn} · 整宫第 {selectedQizheng.houseNumber} 宫
+                        落座：{selectedQizheng.zodiacCn} · 第 {selectedQizheng.houseNumber} 宫
                       </span>
                       <span className="pill-tag pill-celadon">
-                        古典尊贵：{selectedQizheng.dignityCn}
+                        古典状态：{selectedQizheng.dignityCn}
                       </span>
                     </div>
                   ) : selectedOuterEra ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                       <div className="sun-alignment-pills">
                         <span className="pill-tag pill-cobalt">宏观时代背景 · 无五行归属</span>
-                        <span className="pill-tag">回归黄道：{selectedOuterEra.zodiacCn}</span>
+                        <span className="pill-tag">落座：{selectedOuterEra.zodiacCn}</span>
                       </div>
                       <p className="sun-complement-note">{selectedOuterEra.eraNote}</p>
                     </div>
@@ -445,7 +507,7 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
               </div>
             )}
 
-            {/* Classical Seven Ephemeris Table — Explicit Separate Layer 1 & Layer 2 Columns (G2-06) */}
+            {/* Classical Seven Ephemeris Table — Preserves explicit Layer 1 & Layer 2 separation */}
             <div className="inspector-card">
               <div className="inspector-card-title">
                 <span>七政五星实时坐标（点击聚焦）</span>
@@ -458,11 +520,11 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
                 <table className="ephemeris-table">
                   <thead>
                     <tr>
-                      <th>天体 (L1)</th>
-                      <th>传统别称/五行 (L2 · [符号隐喻])</th>
-                      <th>视黄经 (L1)</th>
-                      <th>高度 / 方位 (L1)</th>
-                      <th>几何地平 (L1)</th>
+                      <th>天体</th>
+                      <th>东方古名 · [符号隐喻]</th>
+                      <th>视黄经</th>
+                      <th>高度 / 方位</th>
+                      <th>地平状态</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -517,11 +579,8 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
             {/* Outer Planets Era Backdrop Table (Redline 2: Strictly Non-WuXing) */}
             <div className="inspector-card">
               <div className="inspector-card-title">
-                <span>三王星 · 宏观时代背景层</span>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                  <span className="layer-badge layer-badge-1">Layer 1 坐标</span>
-                  <span className="pill-tag pill-cobalt">无五行归属</span>
-                </div>
+                <span>三王星 · 宏观时代背景</span>
+                <span className="pill-tag pill-cobalt">仅作世代参考 · 无五行归属</span>
               </div>
               <div className="table-scroll-wrap">
                 <table className="ephemeris-table">
@@ -545,7 +604,7 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
                           <td style={{ fontSize: 11 }}>
                             {st.isRetrograde ? <span className="rx-badge">Rx</span> : '顺行'}
                           </td>
-                          <td style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>仅作世代背景</td>
+                          <td style={{ fontSize: 11, color: 'var(--text-muted)' }}>百年世代层</td>
                         </tr>
                       );
                     })}

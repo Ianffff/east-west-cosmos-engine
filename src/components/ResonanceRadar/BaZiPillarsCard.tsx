@@ -45,7 +45,9 @@ export const BaZiPillarsCard: React.FC<BaZiPillarsCardProps> = ({
           <span className="layer-badge layer-badge-2">Layer 2 · 双语符号层</span>
         </h3>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-          <span className="pill-tag pill-bronze">{bazi.ziHourSectLabel}</span>
+          <span className="pill-tag pill-bronze">
+            {bazi.ziHourSect === 1 ? '晚子时 · 23点换日柱' : '晚子时 · 日柱不换日'}
+          </span>
           <span className="pill-tag">
             日主：{bazi.dayMaster.stem}（{bazi.dayMaster.yinYang === 'yang' ? '阳' : '阴'}
             {WUXING_META[bazi.dayMaster.element].cn}）

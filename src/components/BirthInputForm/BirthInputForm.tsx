@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   BirthInput,
+  CityCatalogEntry,
   Gender,
   PhysicalAstroPayload,
   ZiHourSect,
@@ -10,6 +11,14 @@ import {
   formatSignedMinutes,
   type BirthPreset,
 } from '../../ui/cosmosClient';
+import {
+  applyCityToBirthInput,
+  formatCityDisplayName,
+  formatCityMatchHint,
+  formatCoordPair,
+  queryCitySuggestions,
+  resolveBirthLocationInput,
+} from './cityLookup';
 import './BirthInputForm.css';
 
 interface BirthInputFormProps {
@@ -28,12 +37,33 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   onApply,
 }) => {
   const [draft, setDraft] = useState<BirthInput>(value);
+  const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
+  const [activeSuggestionIdx, setActiveSuggestionIdx] = useState<number>(0);
+  const [matchedCity, setMatchedCity] = useState<CityCatalogEntry | null>(() =>
+    resolveBirthLocationInput(value, value.locationName ?? '').matchedCity,
+  );
+  const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
+  const [showPresets, setShowPresets] = useState<boolean>(false);
+  const locationWrapRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setDraft(value);
+    const initial = resolveBirthLocationInput(value, value.locationName ?? '');
+    setMatchedCity(initial.matchedCity);
   }, [value]);
 
   const activePreset = BIRTH_PRESETS.find((p) => p.id === activePresetId) ?? null;
+
+  const suggestions = useMemo(
+    () => queryCitySuggestions(draft.locationName ?? '', 8),
+    [draft.locationName],
+  );
+
+  // Detect special boundary times so we can gently notify without forcing jargon on every user
+  const isLateZiHour = draft.hour === 23;
+  const isDstFoldCase =
+    activePresetId === 'beijing-1991-dst-fold' || Boolean(draft.ambiguousTimePreference === 'later');
+  const needsCalendarAttention = isLateZiHour || isDstFoldCase;
 
   const updateNumberField = (
     key: 'year' | 'month' | 'day' | 'hour' | 'minute' | 'second' | 'latitude' | 'longitude',
@@ -41,24 +71,114 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   ) => {
     const num = Number(raw);
     if (!Number.isFinite(num)) return;
-    setDraft((prev) => ({ ...prev, [key]: num }));
+    setDraft((prev) => {
+      const next = { ...prev, [key]: num };
+      if (key === 'latitude' || key === 'longitude') {
+        setMatchedCity(null);
+        // Clear explicit timezone override if user manually moves coordinates
+        next.ianaTimezoneOverride = undefined;
+      }
+      return next;
+    });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const commitCitySelection = (city: CityCatalogEntry, customLabel?: string) => {
+    const next = applyCityToBirthInput(draft, city, customLabel);
+    setDraft(next);
+    setMatchedCity(city);
+    setShowSuggestions(false);
+    setActiveSuggestionIdx(0);
+    onApply(next, null);
+  };
+
+  const handleLocationChange = (rawText: string) => {
+    setDraft((prev) => ({ ...prev, locationName: rawText }));
+    setShowSuggestions(true);
+    setActiveSuggestionIdx(0);
+  };
+
+  const tryAutoResolveLocation = (applyImmediately: boolean): BirthInput => {
+    const resolution = resolveBirthLocationInput(draft, draft.locationName ?? '');
+    if (resolution.matchedCity) {
+      setMatchedCity(resolution.matchedCity);
+      setDraft(resolution.nextInput);
+      if (applyImmediately) {
+        onApply(resolution.nextInput, null);
+      }
+      return resolution.nextInput;
+    }
+    return draft;
+  };
+
+  const handleLocationKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' && suggestions.length > 0) {
+      e.preventDefault();
+      setShowSuggestions(true);
+      setActiveSuggestionIdx((idx) => (idx + 1) % suggestions.length);
+    } else if (e.key === 'ArrowUp' && suggestions.length > 0) {
+      e.preventDefault();
+      setShowSuggestions(true);
+      setActiveSuggestionIdx((idx) => (idx - 1 + suggestions.length) % suggestions.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const exactResolution = resolveBirthLocationInput(draft, draft.locationName ?? '');
+      if (exactResolution.matchedCity) {
+        commitCitySelection(exactResolution.matchedCity, draft.locationName);
+      } else if (showSuggestions && suggestions[activeSuggestionIdx]) {
+        commitCitySelection(suggestions[activeSuggestionIdx]!);
+      } else {
+        handleApplyForm();
+      }
+    } else if (e.key === 'Escape') {
+      setShowSuggestions(false);
+    }
+  };
+
+  const handleLocationBlur = () => {
+    window.setTimeout(() => {
+      if (
+        locationWrapRef.current &&
+        locationWrapRef.current.contains(document.activeElement)
+      ) {
+        return;
+      }
+      setShowSuggestions(false);
+      const resolution = resolveBirthLocationInput(draft, draft.locationName ?? '');
+      if (resolution.matchedCity) {
+        const coordsChanged =
+          Math.abs(resolution.nextInput.latitude - draft.latitude) > 1e-4 ||
+          Math.abs(resolution.nextInput.longitude - draft.longitude) > 1e-4;
+        setMatchedCity(resolution.matchedCity);
+        setDraft(resolution.nextInput);
+        if (coordsChanged) {
+          onApply(resolution.nextInput, null);
+        }
+      }
+    }, 120);
+  };
+
+  const handleApplyForm = () => {
+    const resolvedInput = tryAutoResolveLocation(false);
     const cleaned: BirthInput = {
-      ...draft,
-      second: draft.second ?? 0,
-      ianaTimezoneOverride: draft.ianaTimezoneOverride?.trim()
-        ? draft.ianaTimezoneOverride.trim()
+      ...resolvedInput,
+      second: resolvedInput.second ?? 0,
+      ianaTimezoneOverride: resolvedInput.ianaTimezoneOverride?.trim()
+        ? resolvedInput.ianaTimezoneOverride.trim()
         : undefined,
     };
     onApply(cleaned, null);
   };
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    handleApplyForm();
+  };
+
   const handleSelectPreset = (preset: BirthPreset) => {
     const next: BirthInput = { ...preset.input };
     setDraft(next);
+    setMatchedCity(resolveBirthLocationInput(next, next.locationName ?? '').matchedCity);
+    setShowSuggestions(false);
     onApply(next, preset.id);
   };
 
@@ -86,281 +206,382 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   return (
     <div className="obs-panel obs-panel-bronze">
       <div className="obs-panel-header">
-        <h3 className="obs-panel-title">
-          <span>时空坐标录入台</span>
-          <span className="layer-badge layer-badge-1">Layer 1 · 物理实证层入口</span>
-        </h3>
-        <span className="pill-tag">所有星历与节气严守 UTC · 真太阳时仅隔离用于八字排盘</span>
+        <div className="obs-panel-title">
+          <span>出生时空录入</span>
+          <span className="layer-badge layer-badge-1">物理观测入口</span>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          <button
+            type="button"
+            className={`obs-btn obs-btn-ghost ${showPresets ? 'active-ghost' : ''}`}
+            onClick={() => setShowPresets((v) => !v)}
+            aria-expanded={showPresets}
+          >
+            {showPresets ? '收起体验档案' : `切换典型案例${activePreset ? ` · ${activePreset.label.split(' · ')[0]}` : ''}`}
+          </button>
+        </div>
       </div>
 
       <div className="obs-panel-body birth-form-wrap">
-        {/* Quick Boundary & Typical Case Presets */}
-        <div className="preset-section">
-          <div className="preset-header">
-            <span className="preset-label">快捷验证档案（覆盖夏令时、极端经度、南半球、极圈与反缺啥补啥边界）</span>
-            {activePreset && <span className="preset-desc-hint">{activePreset.description}</span>}
+        {/* Optional Preset Strip — cleanly toggled so primary input stays calm and uncluttered */}
+        {showPresets && (
+          <div className="preset-section">
+            <div className="preset-header">
+              <span className="preset-label">经典边界案例（快速体验夏令时、跨时辰、南半球与北极圈）</span>
+              {activePreset && <span className="preset-desc-hint">{activePreset.description}</span>}
+            </div>
+            <div className="preset-grid" role="group" aria-label="预设时空案例">
+              {BIRTH_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={`preset-chip ${activePresetId === preset.id ? 'active' : ''}`}
+                  onClick={() => handleSelectPreset(preset)}
+                  title={preset.description}
+                >
+                  <span>{preset.label}</span>
+                  <span className="preset-chip-badge">{preset.badge}</span>
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="preset-grid" role="group" aria-label="预设时空案例">
-            {BIRTH_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                className={`preset-chip ${activePresetId === preset.id ? 'active' : ''}`}
-                onClick={() => handleSelectPreset(preset)}
-                title={preset.description}
-              >
-                <span>{preset.label}</span>
-                <span className="preset-chip-badge">{preset.badge}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
 
-        {/* Main Input Form */}
+        {/* Primary Minimalist Birth Input Form */}
         <form onSubmit={handleSubmit} className="birth-form-wrap">
-          <div className="birth-fields-grid">
-            <div className="obs-field field-col-2">
-              <label htmlFor="birth-year">
-                <span>公历年</span>
-                <span className="unit-hint">YYYY</span>
-              </label>
-              <input
-                id="birth-year"
-                type="number"
-                className="obs-input"
-                min={1900}
-                max={2100}
-                value={draft.year}
-                onChange={(e) => updateNumberField('year', e.target.value)}
-              />
+          <div className="birth-primary-grid">
+            {/* Date & Clock Time */}
+            <div className="birth-datetime-group">
+              <div className="obs-field">
+                <label htmlFor="birth-year">
+                  <span>公历年</span>
+                </label>
+                <input
+                  id="birth-year"
+                  type="number"
+                  className="obs-input"
+                  min={1900}
+                  max={2100}
+                  value={draft.year}
+                  onChange={(e) => updateNumberField('year', e.target.value)}
+                />
+              </div>
+
+              <div className="obs-field">
+                <label htmlFor="birth-month">
+                  <span>月</span>
+                </label>
+                <input
+                  id="birth-month"
+                  type="number"
+                  className="obs-input"
+                  min={1}
+                  max={12}
+                  value={draft.month}
+                  onChange={(e) => updateNumberField('month', e.target.value)}
+                />
+              </div>
+
+              <div className="obs-field">
+                <label htmlFor="birth-day">
+                  <span>日</span>
+                </label>
+                <input
+                  id="birth-day"
+                  type="number"
+                  className="obs-input"
+                  min={1}
+                  max={31}
+                  value={draft.day}
+                  onChange={(e) => updateNumberField('day', e.target.value)}
+                />
+              </div>
+
+              <div className="obs-field">
+                <label htmlFor="birth-hour">
+                  <span>时</span>
+                </label>
+                <input
+                  id="birth-hour"
+                  type="number"
+                  className="obs-input"
+                  min={0}
+                  max={23}
+                  value={draft.hour}
+                  onChange={(e) => updateNumberField('hour', e.target.value)}
+                />
+              </div>
+
+              <div className="obs-field">
+                <label htmlFor="birth-minute">
+                  <span>分</span>
+                </label>
+                <input
+                  id="birth-minute"
+                  type="number"
+                  className="obs-input"
+                  min={0}
+                  max={59}
+                  value={draft.minute}
+                  onChange={(e) => updateNumberField('minute', e.target.value)}
+                />
+              </div>
             </div>
 
-            <div className="obs-field field-col-2">
-              <label htmlFor="birth-month">
-                <span>月</span>
-                <span className="unit-hint">1–12</span>
-              </label>
-              <input
-                id="birth-month"
-                type="number"
-                className="obs-input"
-                min={1}
-                max={12}
-                value={draft.month}
-                onChange={(e) => updateNumberField('month', e.target.value)}
-              />
-            </div>
-
-            <div className="obs-field field-col-2">
-              <label htmlFor="birth-day">
-                <span>日</span>
-                <span className="unit-hint">1–31</span>
-              </label>
-              <input
-                id="birth-day"
-                type="number"
-                className="obs-input"
-                min={1}
-                max={31}
-                value={draft.day}
-                onChange={(e) => updateNumberField('day', e.target.value)}
-              />
-            </div>
-
-            <div className="obs-field field-col-2">
-              <label htmlFor="birth-hour">
-                <span>民用时</span>
-                <span className="unit-hint">0–23</span>
-              </label>
-              <input
-                id="birth-hour"
-                type="number"
-                className="obs-input"
-                min={0}
-                max={23}
-                value={draft.hour}
-                onChange={(e) => updateNumberField('hour', e.target.value)}
-              />
-            </div>
-
-            <div className="obs-field field-col-2">
-              <label htmlFor="birth-minute">
-                <span>分</span>
-                <span className="unit-hint">0–59</span>
-              </label>
-              <input
-                id="birth-minute"
-                type="number"
-                className="obs-input"
-                min={0}
-                max={59}
-                value={draft.minute}
-                onChange={(e) => updateNumberField('minute', e.target.value)}
-              />
-            </div>
-
-            <div className="obs-field field-col-2">
-              <label htmlFor="birth-second">
-                <span>秒</span>
-                <span className="unit-hint">0–59</span>
-              </label>
-              <input
-                id="birth-second"
-                type="number"
-                className="obs-input"
-                min={0}
-                max={59}
-                value={draft.second ?? 0}
-                onChange={(e) => updateNumberField('second', e.target.value)}
-              />
-            </div>
-
-            <div className="obs-field field-col-3">
+            {/* Smart City Search + Auto-fill Coordinates */}
+            <div className="obs-field city-search-field" ref={locationWrapRef}>
               <label htmlFor="birth-location">
-                <span>出生地点标签</span>
-                <span className="unit-hint">显示用</span>
+                <span>出生地点</span>
+                <span className="coord-inline-badge mono">
+                  {formatCoordPair(draft.latitude, draft.longitude)}
+                </span>
               </label>
-              <input
-                id="birth-location"
-                type="text"
-                className="obs-input text-mode"
-                value={draft.locationName ?? ''}
-                placeholder="例如：中国 · 北京"
-                onChange={(e) => setDraft((prev) => ({ ...prev, locationName: e.target.value }))}
-              />
+              <div className="city-combobox-wrap">
+                <input
+                  id="birth-location"
+                  type="text"
+                  role="combobox"
+                  aria-expanded={showSuggestions && suggestions.length > 0}
+                  aria-autocomplete="list"
+                  aria-controls="city-suggestions-list"
+                  autoComplete="off"
+                  className="obs-input text-mode"
+                  value={draft.locationName ?? ''}
+                  placeholder="输入城市名，如：辽宁省沈阳市、上海、悉尼、London"
+                  onFocus={() => setShowSuggestions(true)}
+                  onBlur={handleLocationBlur}
+                  onKeyDown={handleLocationKeyDown}
+                  onChange={(e) => handleLocationChange(e.target.value)}
+                />
+
+                {showSuggestions && suggestions.length > 0 && (
+                  <ul
+                    id="city-suggestions-list"
+                    className="city-suggestions-dropdown"
+                    role="listbox"
+                    aria-label="匹配城市候选"
+                  >
+                    {suggestions.map((city, idx) => (
+                      <li
+                        key={city.id}
+                        role="option"
+                        aria-selected={idx === activeSuggestionIdx}
+                        className={`city-suggestion-item ${idx === activeSuggestionIdx ? 'active' : ''}`}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          commitCitySelection(city);
+                        }}
+                      >
+                        <div className="city-suggestion-main">
+                          <strong>{city.nameCn}</strong>
+                          <span className="city-suggestion-region">
+                            {city.provinceCn ? `${city.provinceCn} · ` : ''}
+                            {city.countryCn}
+                          </span>
+                        </div>
+                        <span className="city-suggestion-coords mono">
+                          {formatCoordPair(city.latitude, city.longitude)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              {matchedCity ? (
+                <span className="city-match-hint">{formatCityMatchHint(matchedCity)}</span>
+              ) : (
+                <span className="city-match-hint muted">
+                  支持省市全称、简称或拼音检索；也可展开下方校准手动填写经纬度
+                </span>
+              )}
             </div>
 
-            <div className="obs-field field-col-3">
-              <label htmlFor="birth-lat">
-                <span>地理纬度 (Lat)</span>
-                <span className="unit-hint">-90° ~ +90°</span>
-              </label>
-              <input
-                id="birth-lat"
-                type="number"
-                step="0.0001"
-                min={-90}
-                max={90}
-                className="obs-input"
-                value={draft.latitude}
-                onChange={(e) => updateNumberField('latitude', e.target.value)}
-              />
-            </div>
-
-            <div className="obs-field field-col-3">
-              <label htmlFor="birth-lon">
-                <span>地理经度 (Lon)</span>
-                <span className="unit-hint">-180° ~ +180°</span>
-              </label>
-              <input
-                id="birth-lon"
-                type="number"
-                step="0.0001"
-                min={-180}
-                max={180}
-                className="obs-input"
-                value={draft.longitude}
-                onChange={(e) => updateNumberField('longitude', e.target.value)}
-              />
-            </div>
-
-            <div className="obs-field field-col-3">
-              <label htmlFor="birth-tz">
-                <span>IANA 时区覆盖（可选）</span>
-                <span className="unit-hint">留空自动反查</span>
-              </label>
-              <input
-                id="birth-tz"
-                type="text"
-                className="obs-input"
-                value={draft.ianaTimezoneOverride ?? ''}
-                placeholder="自动 (geo-tz / tz-lookup)"
-                onChange={(e) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    ianaTimezoneOverride: e.target.value,
-                  }))
-                }
-              />
-            </div>
-          </div>
-
-          <div className="birth-options-row">
-            <div className="birth-toggles-cluster">
-              {/* Gender */}
-              <div className="option-block">
-                <span className="option-label">性别（决定大运顺逆）</span>
+            {/* Gender + Primary Submit */}
+            <div className="birth-gender-submit">
+              <div className="obs-field">
+                <span className="field-caption">性别（大运顺逆）</span>
                 <div className="seg-group" role="radiogroup" aria-label="性别">
                   <button
                     type="button"
                     className={`seg-btn ${draft.gender === 'male' ? 'active' : ''}`}
                     onClick={() => handleGenderChange('male')}
                   >
-                    男 · 乾造
+                    男
                   </button>
                   <button
                     type="button"
                     className={`seg-btn ${draft.gender === 'female' ? 'active' : ''}`}
                     onClick={() => handleGenderChange('female')}
                   >
-                    女 · 坤造
+                    女
                   </button>
                 </div>
               </div>
 
-              {/* Zi Hour Sect */}
-              <div className="option-block">
-                <span className="option-label">早晚子时流派（23:00–24:00 真太阳时）</span>
-                <div className="seg-group" role="radiogroup" aria-label="早晚子时流派">
-                  <button
-                    type="button"
-                    className={`seg-btn ${(draft.ziHourSect ?? 2) === 2 ? 'active' : ''}`}
-                    onClick={() => handleZiSectChange(2)}
-                  >
-                    流派 2 · setSect(2)
-                  </button>
-                  <button
-                    type="button"
-                    className={`seg-btn ${draft.ziHourSect === 1 ? 'active' : ''}`}
-                    onClick={() => handleZiSectChange(1)}
-                  >
-                    流派 1 · setSect(1)
-                  </button>
-                </div>
-                <span className="option-subnote">
-                  {(draft.ziHourSect ?? 2) === 2
-                    ? '晚子时（23:00–23:59）日柱保持当日不变，仅时柱用次日子时干支。'
-                    : '晚子时（23:00–23:59）日柱直接进位至次日干支。'}
-                </span>
-              </div>
-
-              {/* DST Fold Preference */}
-              <div className="option-block">
-                <span className="option-label">DST 夏令时折返偏好（重复时刻）</span>
-                <div className="seg-group" role="radiogroup" aria-label="夏令时折返偏好">
-                  <button
-                    type="button"
-                    className={`seg-btn ${(draft.ambiguousTimePreference ?? 'earlier') === 'earlier' ? 'active' : ''}`}
-                    onClick={() => handleAmbiguousChange('earlier')}
-                  >
-                    earlier · 首次发生
-                  </button>
-                  <button
-                    type="button"
-                    className={`seg-btn ${draft.ambiguousTimePreference === 'later' ? 'active' : ''}`}
-                    onClick={() => handleAmbiguousChange('later')}
-                  >
-                    later · 二次折返
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="birth-submit-actions">
-              <button type="submit" className="obs-btn">
-                重算时空快照
+              <button type="submit" className="obs-btn birth-apply-btn">
+                生成星穹图谱
               </button>
             </div>
+          </div>
+
+          {/* Contextual Gentle Notice for Late Zi Hour / DST Fold */}
+          {needsCalendarAttention && !showAdvanced && (
+            <div className="calendar-attention-bar" role="status">
+              <span>
+                {isLateZiHour
+                  ? '提示：您输入的出生时刻位于 23:00–24:00 晚子时区间，不同传统流派对日柱是否换日有不同习惯。'
+                  : '提示：当前出生时刻恰逢夏令时回拨的重复时段，可按实际发生顺序切换校准。'}
+              </span>
+              <button
+                type="button"
+                className="inline-link-btn"
+                onClick={() => setShowAdvanced(true)}
+              >
+                展开高级历法校准
+              </button>
+            </div>
+          )}
+
+          {/* Collapsible Advanced Calendar Calibration Drawer (Hidden by default) */}
+          <div className="advanced-drawer-wrap">
+            <button
+              type="button"
+              className={`advanced-toggle-btn ${needsCalendarAttention ? 'highlight' : ''}`}
+              onClick={() => setShowAdvanced((v) => !v)}
+              aria-expanded={showAdvanced}
+            >
+              <span>{showAdvanced ? '▾ 收起高级历法校准' : '▸ 高级历法校准（经纬度微调、晚子时流派与夏令时折返）'}</span>
+              {needsCalendarAttention && !showAdvanced && (
+                <span className="pill-tag pill-amber">建议核对</span>
+              )}
+            </button>
+
+            {showAdvanced && (
+              <div className="advanced-drawer-body">
+                <div className="advanced-coords-grid">
+                  <div className="obs-field">
+                    <label htmlFor="birth-lat">
+                      <span>地理纬度</span>
+                      <span className="unit-hint">-90° ~ +90°</span>
+                    </label>
+                    <input
+                      id="birth-lat"
+                      type="number"
+                      step="0.0001"
+                      min={-90}
+                      max={90}
+                      className="obs-input"
+                      value={draft.latitude}
+                      onChange={(e) => updateNumberField('latitude', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="obs-field">
+                    <label htmlFor="birth-lon">
+                      <span>地理经度</span>
+                      <span className="unit-hint">-180° ~ +180°</span>
+                    </label>
+                    <input
+                      id="birth-lon"
+                      type="number"
+                      step="0.0001"
+                      min={-180}
+                      max={180}
+                      className="obs-input"
+                      value={draft.longitude}
+                      onChange={(e) => updateNumberField('longitude', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="obs-field">
+                    <label htmlFor="birth-second">
+                      <span>出生秒位</span>
+                      <span className="unit-hint">0–59</span>
+                    </label>
+                    <input
+                      id="birth-second"
+                      type="number"
+                      className="obs-input"
+                      min={0}
+                      max={59}
+                      value={draft.second ?? 0}
+                      onChange={(e) => updateNumberField('second', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="obs-field">
+                    <label htmlFor="birth-tz">
+                      <span>时区手动覆盖</span>
+                      <span className="unit-hint">留空自动匹配</span>
+                    </label>
+                    <input
+                      id="birth-tz"
+                      type="text"
+                      className="obs-input"
+                      value={draft.ianaTimezoneOverride ?? ''}
+                      placeholder="例如 Asia/Shanghai"
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          ianaTimezoneOverride: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="advanced-options-row">
+                  <div className="option-block">
+                    <span className="option-label">早晚子时习惯（仅影响 23:00–24:00 出生）</span>
+                    <div className="seg-group" role="radiogroup" aria-label="早晚子时流派">
+                      <button
+                        type="button"
+                        className={`seg-btn ${(draft.ziHourSect ?? 2) === 2 ? 'active' : ''}`}
+                        onClick={() => handleZiSectChange(2)}
+                      >
+                        日柱不换日（传统主流）
+                      </button>
+                      <button
+                        type="button"
+                        className={`seg-btn ${draft.ziHourSect === 1 ? 'active' : ''}`}
+                        onClick={() => handleZiSectChange(1)}
+                      >
+                        23 点起换次日柱
+                      </button>
+                    </div>
+                    <span className="option-subnote">
+                      {(draft.ziHourSect ?? 2) === 2
+                        ? '23:00–23:59 日柱保持当天，仅时柱采用次日子时干支。'
+                        : '23:00–23:59 日柱直接切换为次日干支。'}
+                    </span>
+                  </div>
+
+                  <div className="option-block">
+                    <span className="option-label">夏令时回拨重复时刻偏好</span>
+                    <div className="seg-group" role="radiogroup" aria-label="夏令时折返偏好">
+                      <button
+                        type="button"
+                        className={`seg-btn ${(draft.ambiguousTimePreference ?? 'earlier') === 'earlier' ? 'active' : ''}`}
+                        onClick={() => handleAmbiguousChange('earlier')}
+                      >
+                        首次发生（回拨前）
+                      </button>
+                      <button
+                        type="button"
+                        className={`seg-btn ${draft.ambiguousTimePreference === 'later' ? 'active' : ''}`}
+                        onClick={() => handleAmbiguousChange('later')}
+                      >
+                        二次发生（回拨后）
+                      </button>
+                    </div>
+                    <span className="option-subnote">
+                      仅在历史夏令时结束回拨一小时的重叠时段生效，日常时刻无影响。
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </form>
 
@@ -372,25 +593,27 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
           </div>
         )}
 
-        {/* Layer 1 Physical Time Evidence Telemetry Strip */}
+        {/* Calm, Human-Readable Layer 1 Physical Time Telemetry Strip */}
         {time && horizon && (
-          <div className="evidence-strip" aria-label="Layer 1 物理时间实证条">
+          <div className="evidence-strip" aria-label="出生时刻天文校准实证">
             <div className="evidence-strip-header">
               <div className="evidence-strip-title">
-                <span className="layer-badge layer-badge-1">Layer 1 · 物理实证层</span>
-                <span>历史时区、夏令时、UTC 历元与真太阳时实证条</span>
+                <span className="layer-badge layer-badge-1">[物理观测]</span>
+                <span>
+                  {draft.locationName?.trim() || (matchedCity ? formatCityDisplayName(matchedCity) : '出生观测点')} · 时间与地平校准
+                </span>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                 {time.isDst ? (
                   <span className="dst-active-pill">
                     历史夏令时已生效 · 偏移 {time.dstOffsetMinutes >= 0 ? '+' : ''}
-                    {time.dstOffsetMinutes}m（{time.dstOffsetMinutes > 0 ? '已自动扣除' : '负夏令时已还原'}）
+                    {time.dstOffsetMinutes} 分钟（{time.dstOffsetMinutes > 0 ? '已自动扣除' : '已还原'}）
                   </span>
                 ) : (
-                  <span className="dst-inactive-pill">无夏令时偏移（标准时）</span>
+                  <span className="dst-inactive-pill">标准时间（无夏令时偏移）</span>
                 )}
                 {horizon.isPolarCircle && (
-                  <span className="pill-tag pill-cobalt">极圈高纬（|lat| ≥ 66.5°）· 启用整宫制稳定口径</span>
+                  <span className="pill-tag pill-cobalt">高纬极圈 · 采用整宫制稳定分宫</span>
                 )}
               </div>
             </div>
@@ -398,87 +621,54 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
             <div className="evidence-metrics-grid">
               <div className="evidence-cell">
                 <div className="evidence-cell-label">
-                  <span>IANA 历史时区</span>
-                  <span className="mono">STD {time.standardOffsetMinutes / 60 >= 0 ? '+' : ''}{(time.standardOffsetMinutes / 60).toFixed(1)}h</span>
+                  <span>当地时区与民用时</span>
                 </div>
                 <div className="evidence-cell-value" title={time.ianaTimezone}>
                   {time.ianaTimezone}
                 </div>
                 <div className="evidence-cell-sub" title={time.civilLocalIso}>
-                  民用: {time.civilLocalIso}
+                  {time.civilLocalIso}
                 </div>
               </div>
 
               <div className="evidence-cell">
                 <div className="evidence-cell-label">
-                  <span>UTC 绝对历元</span>
-                  <span className="mono">星历唯一锚点</span>
+                  <span>世界协调时 (UTC)</span>
                 </div>
                 <div className="evidence-cell-value" title={time.utcIso}>
                   {time.utcIso}
                 </div>
                 <div className="evidence-cell-sub">
-                  严守 UTC：天体坐标与交节时刻不使用真太阳时
-                </div>
-              </div>
-
-              <div className="evidence-cell">
-                <div className="evidence-cell-label">
-                  <span>儒略日 (JD · UTC)</span>
-                  <span className="mono">VSOP87</span>
-                </div>
-                <div className="evidence-cell-value">{time.julianDate.toFixed(6)}</div>
-                <div className="evidence-cell-sub">
-                  地心视黄道（含光行差与章动）
+                  星历坐标与节气交节统一锚点
                 </div>
               </div>
 
               <div className="evidence-cell tst-cell">
                 <div className="evidence-cell-label">
-                  <span>真太阳时 (TST)</span>
-                  <span className="tst-scope-badge">仅供八字</span>
+                  <span>真太阳时</span>
+                  <span className="tst-scope-badge">仅用于八字</span>
                 </div>
-                <div className="evidence-cell-value">{time.trueSolarTime.isoLocalLike.replace('T', ' ')}</div>
+                <div className="evidence-cell-value">
+                  {time.trueSolarTime.isoLocalLike.replace('T', ' ')}
+                </div>
                 <div className="evidence-cell-sub">
-                  较民用时 {formatSignedMinutes(time.trueSolarTime.deltaFromCivilMinutes)} · 均时差 EoT{' '}
+                  较钟表时 {formatSignedMinutes(time.trueSolarTime.deltaFromCivilMinutes)} · 均时差{' '}
                   {formatSignedMinutes(time.trueSolarTime.equationOfTimeMinutes)}
                 </div>
               </div>
 
               <div className="evidence-cell">
                 <div className="evidence-cell-label">
-                  <span>观测站与半球</span>
-                  <span className="mono">{horizon.hemisphere === 'southern' ? '南半球' : '北半球'}</span>
+                  <span>观测坐标</span>
+                  <span>{horizon.hemisphere === 'southern' ? '南半球' : '北半球'}</span>
                 </div>
                 <div className="evidence-cell-value">
-                  {Math.abs(layer1.input.latitude).toFixed(4)}°{layer1.input.latitude >= 0 ? 'N' : 'S'},{' '}
-                  {Math.abs(layer1.input.longitude).toFixed(4)}°{layer1.input.longitude >= 0 ? 'E' : 'W'}
+                  {formatCoordPair(layer1.input.latitude, layer1.input.longitude)}
                 </div>
                 <div className="evidence-cell-sub">
-                  海平面几何无折射地平 · usageScope: {time.trueSolarTime.usageScope}
+                  上升点 {horizon.ascendantLonDeg.toFixed(1)}° · 天顶 {horizon.midheavenLonDeg.toFixed(1)}°
                 </div>
               </div>
-            </div>
-
-            <div className="evidence-horizon-bar">
-              <span>
-                本地恒星时 LST: <strong>{horizon.lstDeg.toFixed(2)}°</strong>
-              </span>
-              <span>
-                上升点 ASC: <strong>{horizon.ascendantLonDeg.toFixed(2)}°</strong>
-              </span>
-              <span>
-                天顶 MC: <strong>{horizon.midheavenLonDeg.toFixed(2)}°</strong>
-              </span>
-              <span>
-                下降点 DSC: <strong>{horizon.descendantLonDeg.toFixed(2)}°</strong>
-              </span>
-              <span>
-                天底 IC: <strong>{horizon.imumCoeliLonDeg.toFixed(2)}°</strong>
-              </span>
-              <span>
-                汉代基准岁差漂移: <strong>+{layer1.lunarAux.precessionSinceHanRefDeg.toFixed(2)}°</strong>
-              </span>
             </div>
           </div>
         )}
