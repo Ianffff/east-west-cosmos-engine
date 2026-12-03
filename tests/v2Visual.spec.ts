@@ -407,4 +407,76 @@ describe('V2 Visual Redesign & Bugfix TDD Suite', () => {
     expect(birthYearMarkup).toContain('核心共振窗口');
     expect(birthYearMarkup).toContain('观测日起未来一年');
   });
+
+  it('13. V2-02 prevents direct Enter from accepting fuzzy suggestion on conflicting province-city while allowing explicit Arrow selection and exact match', async () => {
+    const {
+      INITIAL_SUGGESTION_INDEX,
+      stepSuggestionIndex,
+      resolveLocationEnterAction,
+      queryCitySuggestions,
+      prepareBirthInputForSubmit,
+    } = await import('../src/components/BirthInputForm/cityLookup');
+
+    expect(INITIAL_SUGGESTION_INDEX).toBe(-1);
+
+    // ArrowDown moves from -1 -> 0; ArrowUp from -1 wraps to last item
+    expect(stepSuggestionIndex(-1, 'down', 3)).toBe(0);
+    expect(stepSuggestionIndex(0, 'down', 3)).toBe(1);
+    expect(stepSuggestionIndex(-1, 'up', 3)).toBe(2);
+
+    // Case A: Conflicting province-city "辽宁省长春市" + direct Enter (highlightedIndex = -1)
+    // MUST NOT adopt fuzzy suggestions[0] (Jilin Changchun); must fall through to form submit keeping Beijing coords
+    const conflictDraft = { ...BEIJING_1988_PRESET.input, locationName: '辽宁省长春市' };
+    const conflictSuggestions = queryCitySuggestions('辽宁省长春市', 8);
+    expect(conflictSuggestions.length).toBeGreaterThan(0);
+
+    const directConflict = resolveLocationEnterAction({
+      draft: conflictDraft,
+      suggestions: conflictSuggestions,
+      highlightedIndex: -1,
+      showSuggestions: true,
+      hasManualGeoOverride: false,
+    });
+    expect(directConflict.kind).toBe('submit_form');
+    const submittedConflict = prepareBirthInputForSubmit(conflictDraft, {
+      hasManualGeoOverride: false,
+      locationTextDirty: true,
+    });
+    expect(submittedConflict.nextInput.latitude).toBeCloseTo(39.9042, 4);
+    expect(submittedConflict.nextInput.longitude).toBeCloseTo(116.4074, 4);
+    expect(submittedConflict.unmatchedLocation).toBe(true);
+
+    // Case B: Conflicting province-city + explicit ArrowDown selection (highlightedIndex = 0) + Enter
+    // MUST honor the user's explicit dropdown selection
+    const explicitSelect = resolveLocationEnterAction({
+      draft: conflictDraft,
+      suggestions: conflictSuggestions,
+      highlightedIndex: 0,
+      showSuggestions: true,
+      hasManualGeoOverride: false,
+    });
+    expect(explicitSelect.kind).toBe('select_suggestion');
+    if (explicitSelect.kind === 'select_suggestion') {
+      expect(explicitSelect.city.nameCn).toBe('长春');
+      expect(explicitSelect.city.provinceCn).toBe('吉林省');
+    }
+
+    // Case C: Valid exact match "辽宁省沈阳市" + direct Enter (highlightedIndex = -1)
+    // MUST auto-resolve Shenyang (41.8057, 123.4315)
+    const shenyangDraft = { ...BEIJING_1988_PRESET.input, locationName: '辽宁省沈阳市' };
+    const shenyangSuggestions = queryCitySuggestions('辽宁省沈阳市', 8);
+    const directShenyang = resolveLocationEnterAction({
+      draft: shenyangDraft,
+      suggestions: shenyangSuggestions,
+      highlightedIndex: -1,
+      showSuggestions: true,
+      hasManualGeoOverride: false,
+    });
+    expect(directShenyang.kind).toBe('resolve_exact');
+    if (directShenyang.kind === 'resolve_exact') {
+      expect(directShenyang.city.nameCn).toBe('沈阳');
+      expect(directShenyang.city.latitude).toBeCloseTo(41.8057, 4);
+      expect(directShenyang.city.longitude).toBeCloseTo(123.4315, 4);
+    }
+  });
 });
