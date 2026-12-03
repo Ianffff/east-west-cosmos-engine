@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { computePersonalCosmology } from '../src/engine/advisorMatrix';
+import { computeBaZiAndQuantification } from '../src/engine/bazi';
 import { buildCosmosSnapshot } from '../src/engine/snapshot';
+import { BIRTH_PRESETS } from '../src/ui/cosmosClient';
 import type {
   BirthInput,
   CosmosSnapshot,
@@ -100,6 +102,51 @@ describe('V2 featured cosmology', () => {
       .toEqual([before.exactUtcIso]);
   });
 
+  it.each(['2026-12-03T00:00:00.000Z', '1986-07-15T00:00:00.000Z'])(
+    'curates the first birth year with its own Eastern calendar when the reference is %s',
+    (referenceUtcIso) => {
+      const beijing = BIRTH_PRESETS.find(({ id }) => id === 'beijing-1988-dst')!.input;
+      const birthYearRange = { startUtc: '1988-07-15T05:30:00.000Z', endUtc: '1989-07-15T05:30:00.000Z' };
+      const birthYear = buildCosmosSnapshot(beijing, birthYearRange, referenceUtcIso);
+      const { featuredWindows } = requireSynthesis(birthYear.layer3?.synthesisV2);
+      expect(featuredWindows.length).toBeGreaterThanOrEqual(3);
+      expect(featuredWindows.length).toBeLessThanOrEqual(5);
+      expect(new Set(featuredWindows.map(({ id }) => id)).size).toBe(featuredWindows.length);
+      if (referenceUtcIso > birthYearRange.endUtc) expect(birthYear.layer3?.windows).toEqual([]);
+
+      for (const window of featuredWindows) {
+        const { startUtcIso, endUtcIso, easternContext, physicalAnchor } = window;
+        expect(startUtcIso >= birthYearRange.startUtc && endUtcIso <= birthYearRange.endUtc).toBe(true);
+        expect(startUtcIso <= endUtcIso).toBe(true);
+        const eventUtc = physicalAnchor.text.match(utcPattern)![0]!;
+        const contextUtc = [startUtcIso, eventUtc, endUtcIso].sort()[1]!;
+        const { currentTimeline } = computeBaZiAndQuantification(birthYear.layer1, contextUtc).bazi;
+        expect(currentTimeline.currentDayunIndex).toBeNull();
+        expect(easternContext).toContain(contextUtc);
+        expect(easternContext).toContain(`暂无生效大运、${currentTimeline.liunian.ganZhi}流年、${currentTimeline.liuyue.ganZhi}流月`);
+      }
+    },
+  );
+
+  it.each([1, 3])('keeps %s forward events and fills only up to three from earlier events', (futureCount) => {
+    const { layer1, layer2 } = snapshot;
+    const { transits } = layer1;
+    const referenceUtc = '2025-04-10T00:00:00.000Z';
+    const distinctAspects = [...new Map(transits.aspects.map((event) => [event.exactUtcIso, event])).values()];
+    const past = distinctAspects.filter(({ exactUtcIso }) => exactUtcIso < referenceUtc).slice(0, 4);
+    const future = distinctAspects.filter(({ exactUtcIso }) => exactUtcIso >= referenceUtc).slice(0, futureCount);
+    expect(future).toHaveLength(futureCount);
+    const physical = { ...layer1, transits: { ...transits, retrogrades: [], ingresses: [], aspects: [...past, ...future] } };
+    const fullRanking = computePersonalCosmology(physical, layer2).windows;
+    const bestPast = fullRanking.filter(({ endUtcIso }) => endUtcIso < referenceUtc).slice(0, 3 - futureCount);
+    const advice = computePersonalCosmology(physical, layer2, referenceUtc);
+    expect(advice.windows).toHaveLength(futureCount);
+    const { featuredWindows } = requireSynthesis(advice.synthesisV2);
+    expect(featuredWindows.map(({ startUtcIso }) => startUtcIso)).toEqual([
+      ...bestPast.map(({ startUtcIso }) => startUtcIso), ...future.map(({ exactUtcIso }) => exactUtcIso),
+    ].sort());
+  });
+
   it('keeps the two actual turning points when a lone retrograde also generates a V1 period window', () => {
     const { layer1, layer2 } = snapshot;
     const event = layer1.transits.retrogrades.find(({ planet }) => planet === 'Mercury')!;
@@ -115,9 +162,12 @@ describe('V2 featured cosmology', () => {
     ]);
   });
 
-  it('returns an empty selection when the reference is beyond the available events', () => {
+  it('returns an empty selection when the transit range contains no events', () => {
     const { layer1, layer2 } = snapshot;
-    const advice = computePersonalCosmology(layer1, layer2, '2025-04-21T00:00:00.000Z');
+    const advice = computePersonalCosmology({
+      ...layer1,
+      transits: { ...layer1.transits, retrogrades: [], ingresses: [], aspects: [] },
+    }, layer2, '2025-04-21T00:00:00.000Z');
     expect(requireSynthesis(advice.synthesisV2).featuredWindows).toEqual([]);
   });
 

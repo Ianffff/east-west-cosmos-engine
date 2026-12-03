@@ -277,30 +277,36 @@ const LIFE_IMPACTS: Record<FivePlanetId, LifeImpacts> = {
   },
 };
 
-function selectFeaturedWindows(ranked: RankedWindow[], endMs: number): RankedWindow[] {
+function selectFeaturedWindows(ranked: RankedWindow[], preferredStartMs: number, endMs: number): RankedWindow[] {
   const selected: RankedWindow[] = [];
-  const overlaps: RankedWindow[] = [];
   const eventKeys = new Set<string>();
-  for (const candidate of ranked) {
-    const { trigger } = candidate;
-    if (candidate.startMs > endMs) continue;
+  const select = (candidates: RankedWindow[], limit: number) => {
+    const overlaps: RankedWindow[] = [];
+    for (const candidate of candidates) {
+      const { trigger } = candidate;
+      // A retrograde period and its first station describe the same turn.
+      const eventKey = `${trigger.planet}-${Date.parse(trigger.eventUtc)}`;
+      if (eventKeys.has(eventKey)) continue;
+      eventKeys.add(eventKey);
 
-    // A retrograde period and its first station describe the same turn.
-    const eventKey = `${trigger.planet}-${Date.parse(trigger.eventUtc)}`;
-    if (eventKeys.has(eventKey)) continue;
-    eventKeys.add(eventKey);
-
-    const overlapsSelected = selected.some((other) => other.trigger.planet === trigger.planet &&
-      other.startMs <= candidate.endMs && candidate.startMs <= other.endMs);
-    if (overlapsSelected) {
-      overlaps.push(candidate);
-    } else {
-      selected.push(candidate);
-      if (selected.length === 5) break;
+      const overlapsSelected = selected.some((other) => other.trigger.planet === trigger.planet &&
+        other.startMs <= candidate.endMs && candidate.startMs <= other.endMs);
+      if (overlapsSelected) {
+        overlaps.push(candidate);
+      } else {
+        selected.push(candidate);
+        if (selected.length === limit) return;
+      }
     }
+    // In a sparse range, retain independent exact events even if their bands overlap.
+    if (selected.length < 3) selected.push(...overlaps.slice(0, 3 - selected.length));
+  };
+
+  const available = ranked.filter((candidate) => candidate.startMs <= endMs);
+  select(available.filter((candidate) => candidate.endMs >= preferredStartMs), 5);
+  if (selected.length < 3) {
+    select(available.filter((candidate) => candidate.endMs < preferredStartMs), 3);
   }
-  // In a sparse range, retain independent exact events even if their bands overlap.
-  if (selected.length < 3) selected.push(...overlaps.slice(0, 3 - selected.length));
   return selected.sort((a, b) => a.startMs - b.startMs);
 }
 
@@ -363,6 +369,7 @@ function buildSynthesis(
   ranked: RankedWindow[],
   highest: PlanetResonanceProfile,
   baziCore: string,
+  preferredStartMs: number,
   endMs: number,
 ): PersonalCosmologySynthesisV2 {
   const name = PLANET_NAME[highest.planet];
@@ -381,7 +388,7 @@ function buildSynthesis(
         { tag: '[行动参考]', text: '可以记下一次自己应对变化的方式，看看哪部分适合眼前条件，哪部分只是沿用了旧安排。' },
       ],
     },
-    featuredWindows: selectFeaturedWindows(ranked, endMs)
+    featuredWindows: selectFeaturedWindows(ranked, preferredStartMs, endMs)
       .map((candidate) => buildFeaturedWindow(candidate, layer1, layer2, baziCore, endMs)),
     closingReflection: {
       headline: '在变化中调整自己的步伐',
@@ -440,12 +447,15 @@ export function computePersonalCosmology(
   const timeline = buildTimelineContext(bazi, balance);
   const reference = DateTime.fromISO(referenceUtcIso ?? timeline.referenceUtcIso, { zone: 'utc', setZone: true });
   if (!reference.isValid || reference.offset !== 0) throw new RangeError('Cosmology reference requires an ISO 8601 UTC instant');
-  const visibleStartMs = Math.max(reference.toMillis(), Date.parse(transits.range.startUtc));
-  const visibleEndMs = Date.parse(transits.range.endUtc);
+  const rangeStartMs = Date.parse(transits.range.startUtc);
+  const rangeEndMs = Date.parse(transits.range.endUtc);
+  const refMs = reference.toMillis();
+  const visibleStartMs = Math.max(refMs, rangeStartMs);
+  const referenceInRange = rangeStartMs <= refMs && refMs <= rangeEndMs;
   const aspectsByPlanet = new Map<FivePlanetId, Array<{ event: TransitAspectEvent; ms: number; weight: number }>>();
   for (const event of transits.aspects) {
     const ms = Date.parse(event.exactUtcIso);
-    if (ms < visibleStartMs || ms > visibleEndMs) continue;
+    if (ms < rangeStartMs || ms > rangeEndMs) continue;
     const matches = aspectsByPlanet.get(event.transitPlanet) ?? [];
     matches.push({ event, ms, weight: getAspectWeight(event) });
     aspectsByPlanet.set(event.transitPlanet, matches);
@@ -458,8 +468,10 @@ export function computePersonalCosmology(
     : '';
   const ranked: RankedWindow[] = [];
   for (const trigger of collectTriggers(transits)) {
-    const startMs = Math.max(visibleStartMs, Date.parse(trigger.startUtc));
-    const endMs = Math.min(visibleEndMs, Date.parse(trigger.endUtc));
+    const endMs = Math.min(rangeEndMs, Date.parse(trigger.endUtc));
+    // Still clip forward windows at the reference while retaining past candidates for V2.
+    const windowFloorMs = endMs >= visibleStartMs ? visibleStartMs : rangeStartMs;
+    const startMs = Math.max(windowFloorMs, Date.parse(trigger.startUtc));
     if (startMs > endMs) continue;
 
     const { planet, dignity, previousDignity, kind, aspect } = trigger;
@@ -470,11 +482,12 @@ export function computePersonalCosmology(
     const priorAffinity = previousDignity ? DIGNITY_AFFINITY[previousDignity] : dignityAffinity;
     const dignityChange = dignityAffinity - priorAffinity;
     const nearbyMs = kind === 'ingress' ? DAY_MS : 0;
+    const earliestLinkMs = Math.max(startMs - nearbyMs, windowFloorMs);
     let linkedAspect: TransitAspectEvent | undefined;
     let aspectWeight = aspect ? getAspectWeight(aspect) : 0;
     if (!aspect) {
       for (const match of aspectsByPlanet.get(planet) ?? []) {
-        if (match.ms < startMs - nearbyMs || match.ms > endMs + nearbyMs || match.weight <= aspectWeight) continue;
+        if (match.ms < earliestLinkMs || match.ms > endMs + nearbyMs || match.weight <= aspectWeight) continue;
         linkedAspect = match.event;
         aspectWeight = match.weight;
       }
@@ -526,7 +539,7 @@ export function computePersonalCosmology(
   }
   ranked.sort((a, b) => b.window.personalRelevanceScore - a.window.personalRelevanceScore ||
     a.startMs - b.startMs || a.window.id.localeCompare(b.window.id));
-  const windows = ranked.map(({ window }) => window);
+  const windows = ranked.filter(({ endMs }) => endMs >= visibleStartMs).map(({ window }) => window);
 
   const profiles = Object.values(resonanceProfiles).sort((a, b) => b.resonanceWeight - a.resonanceWeight);
   const sensitivitySummary = profiles.map((profile) => `${PLANET_NAME[profile.planet]} ${profile.resonanceWeight.toFixed(2)} 倍`).join('、');
@@ -542,6 +555,8 @@ export function computePersonalCosmology(
       explanation: '南半球温带的季节与北半球温带相反，南回归线以南的非极点位置在太阳上中天时朝北。南半球热带的正午太阳可随赤纬位于正北、正南或天顶。 Southern temperate seasons run opposite to northern ones. The Sun culminates to the north south of the tropics away from the pole. In the southern tropics, it can be north, south or overhead.',
     });
   }
+  const preferredStartMs = referenceInRange ? refMs : rangeStartMs;
+  const featuredEndMs = referenceInRange ? Math.min(rangeEndMs, reference.plus({ months: 12 }).toMillis()) : rangeEndMs;
 
   return {
     layer: 'layer3_cosmology', schemaVersion: SCHEMA_VERSION,
@@ -558,6 +573,6 @@ export function computePersonalCosmology(
       { tag: '[行动参考]', text: '可以从与手头事务最相关的窗口选一个观察点，记录当时可核实的情况，再决定是否调整安排。' },
     ],
     windows, culturalFootnotes,
-    synthesisV2: buildSynthesis(layer1, layer2, ranked, profiles[0]!, `本命八字中，${natalClimate}`, reference.plus({ months: 12 }).toMillis()),
+    synthesisV2: buildSynthesis(layer1, layer2, ranked, profiles[0]!, `本命八字中，${natalClimate}`, preferredStartMs, featuredEndMs),
   };
 }
