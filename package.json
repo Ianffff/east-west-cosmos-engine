@@ -10,7 +10,10 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check:floor": "node scripts/floor-guard.mjs --base main",
+    "check:fast": "npm run typecheck && npm run check:floor",
+    "check:task": "npm run check:fast && npm test && npm run build"
   },
   "dependencies": {
     "@photostructure/tz-lookup": "^11.8.0",
@@ -19,13 +22,15 @@
     "lunar-javascript": "^1.7.7",
     "luxon": "^3.7.2",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/luxon": "^3.7.1",
     "@types/node": "^24.0.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^5.2.0",
     "typescript": "^5.8.3",
     "vite": "^7.3.8",

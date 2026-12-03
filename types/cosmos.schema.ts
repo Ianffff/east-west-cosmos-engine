@@ -631,6 +631,155 @@ export interface CosmologyAdviceWindow {
   statements: TaggedStatement[];
 }
 
+// ============================================================================
+// V2.0 Additive Contracts (100% V1-Backward-Compatible)
+// ============================================================================
+
+export interface CityCatalogEntry {
+  id: string;
+  nameCn: string;
+  provinceCn?: string;
+  countryCn: string;
+  aliases: string[];
+  latitude: number;
+  longitude: number;
+  ianaTimezone: string;
+}
+
+export interface HistoricalBenchmarkItem {
+  rangeYears: string;
+  civilizationEvent: string;
+  structuralTheme: string;
+}
+
+export interface HistoricalEpochReference {
+  eraTitle: string;
+  periodLabel: string;
+  rangeYears: [number, number];
+  classicalCitation: string;
+  historicalBenchmarks: HistoricalBenchmarkItem[];
+  contemporaryObservation: string;
+}
+
+export interface HistoricalThreeCultureComparison {
+  easternSanyuan: HistoricalEpochReference;
+  westernJupiterSaturn: HistoricalEpochReference;
+  modernOuterPlanets: {
+    title: string;
+    summary: string;
+    placements: Array<{
+      body: OuterPlanetId;
+      bodyCn: string;
+      zodiacCn: string;
+      apparentLongitudeDeg: number;
+      historicalParallel: string;
+      nonWuXingNote: string;
+    }>;
+  };
+  crossCultureSynthesis: string;
+  tag: SourceTag;
+}
+
+export interface LifeImpactMatrix {
+  people: TaggedStatement;
+  work: TaggedStatement;
+  resources: TaggedStatement;
+  reflectionQuestions: string[];
+}
+
+export interface TimelineProbeResult {
+  probeUtcIso: string;
+  probeDateLabel: string;
+  eastern: {
+    activeDayun: DaYunCycle | null;
+    activeDayunProgress: number;
+    liunian: {
+      year: number;
+      stem: string;
+      branch: string;
+      ganZhi: string;
+    };
+    liuyue: {
+      stem: string;
+      branch: string;
+      ganZhi: string;
+      solarTermName: string;
+    };
+  };
+  western: {
+    activeRetrogrades: Array<{
+      planet: FivePlanetId;
+      planetCn: string;
+      easternName: string;
+      isInStationBand: boolean;
+      phaseLabel: string;
+      window: RetrogradeWindow;
+    }>;
+    nearbyIngresses: Array<{
+      event: ZodiacIngressEvent;
+      planetCn: string;
+      easternName: string;
+      toZodiacCn: string;
+      dignityCn: string;
+      deltaDays: number;
+    }>;
+    nearbyAspects: Array<{
+      event: TransitAspectEvent;
+      planetCn: string;
+      easternName: string;
+      targetLabel: string;
+      aspectNameCn: string;
+      deltaDays: number;
+    }>;
+  };
+  overlaySummary: TaggedStatement[];
+  impactOnLife: LifeImpactMatrix;
+}
+
+export interface FeaturedSynthesisWindow {
+  id: string;
+  startUtcIso: string;
+  endUtcIso: string;
+  title: string;
+  archetype: WindowArchetype;
+  personalRelevanceScore: number;
+  triggerPlanets: FivePlanetId[];
+  /** Explicit Eastern DaYun / LiuNian / LiuYue + BaZi balanceNeed interaction */
+  easternContext: string;
+  /** Explicit Western planetary transit + natal resonance interaction */
+  westernContext: string;
+  /** Unified East-West synergy explanation */
+  eastWestSynergy: TaggedStatement;
+  /** Pure astronomical timing anchor */
+  physicalAnchor: TaggedStatement;
+  /** Empathetic, non-fatalistic action rhythm */
+  actionGuidance: TaggedStatement;
+  /** Concrete reflection lens on People / Work / Resources */
+  impactOnPeople: string;
+  impactOnWork: string;
+  impactOnResources: string;
+}
+
+export interface PersonalCosmologySynthesisV2 {
+  /** One-glance East-West natal essence fusing BaZi climate/balance + 5-planet resonance */
+  natalEastWestEssence: {
+    headline: string;
+    baziCore: string;
+    planetaryResonanceCore: string;
+    harmonyPrinciple: string;
+    statements: TaggedStatement[];
+  };
+  /** Curated 3–5 highest-resonance East-West combined windows over the next 12 months */
+  featuredWindows: FeaturedSynthesisWindow[];
+  /** Project-closing philosophical reflection: human rhythm within cosmic space-time */
+  closingReflection: {
+    headline: string;
+    cosmicPerspective: string;
+    reflectionPrompts: string[];
+    actionPrinciples: TaggedStatement[];
+  };
+}
+
 export interface PersonalCosmologyPayload {
   layer: 'layer3_cosmology';
   schemaVersion: SchemaVersion;
@@ -642,6 +791,8 @@ export interface PersonalCosmologyPayload {
     explanation: string;
     tag: SourceTag;
   }>;
+  /** V2.0 curated East-West synthesis & closing philosophical reflection */
+  synthesisV2?: PersonalCosmologySynthesisV2;
 }
 
 // ============================================================================

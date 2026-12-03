@@ -1,8 +1,8 @@
-# 个人宇宙全息时空引擎（East-West Cosmos Engine）— PROJECT_SPEC (SSOT v1.0.2)
+# 个人宇宙全息时空引擎（East-West Cosmos Engine）— PROJECT_SPEC (SSOT v2.0.0)
 
-> **单一事实来源（SSOT）**：本文档与 [`types/cosmos.schema.ts`](types/cosmos.schema.ts) 共同构成项目最高技术规范，由 **Agent 1（总控架构师）** 维护。未经 Agent 1 审批的 RFC，禁止任何 Agent 私自增改 Schema 字段或放宽门控标准。
-> **v1.0.1 修订记录**：明确双门槛架构、冻结日心当历元真黄道/海平面无折射地平/DST 折返消歧、30° 星座扇区与 15° 交节月令分离、热带/南半球方位边界。
-> **v1.0.2 修订记录（响应 Gate 1 复审 `AUDIT_REPORT.md` G1-R01..R03）**：以第一性原理物理误差传播公式消除固定模型求根与独立 DE441 门槛之间的无交集矛盾（覆盖换座、停滞与慢速本命相位）；冻结历史秒级时区偏移的 `civilLocalIso` 无损输出格式（`±HH:mm:ss`）；冻结 Layer 2 交节秒级临界点唯一活跃月令权威（以 `bazi.pillars.month.branch` 为准消除同快照双月令冲突）。
+> **单一事实来源（SSOT）**：本文档、`CONSTRAINTS.md` 与 [`types/cosmos.schema.ts`](types/cosmos.schema.ts) 共同构成项目最高技术规范，由 **Agent 1（总控架构师）** 维护。未经 Agent 1 审批的 RFC，禁止任何 Agent 私自增改 Schema 字段或放宽门控标准。
+> **v1.0.x 归档**：Gate 0 / Gate 1 / Gate 2 / Gate 3 全部 `PASS`（463/463 自动化测试 + 96/96 实机零重叠零裁切画面）。
+> **v2.0.0 升级基线（基于老板实机体验反馈）**：严格冻结 V1 底层物理与数术计算精度及 463 条回归红线（见 `CONSTRAINTS.md`），围绕「**后台极度严谨精密，前台极简秒懂；去工程术语、增 3D 空间交互、以中西合参收束于人的思考**」推进 7 项产品升级 + 1 处大运展示索引错位 Bug 修复（全流程严格遵循 `TDD`、`frontend-design`、`constraint-driven-development`、`code-review-and-quality`、`verification-before-completion`）。
 
 ---
 
@@ -111,6 +111,30 @@
   - `src/components/ResonanceRadar/*`（第二幕：五芒星五行相生相克双层雷达图 + 五大行星共振倍率条 + 独立调候喜忌面板）
   - `src/components/Timeline/*`（第三幕：东方大运流年流月 + 西方换座/庙旺落陷/水逆及 ±3 天停滞警示带/本命触发相位双轨时间轴）
   - `src/components/CosmologyPanel/*`（Layer 3 个人宇宙观建议卡片与跨文化科普注脚，清晰标注 `[物理观测]` / `[符号隐喻]` / `[行动参考]` 来源标签，绝不使用恐怖红警）
+
+---
+
+### V2.0 新增冻结模块与导出契约（严禁修改 V1 已认证 Layer 1/2 内核 `time.ts`/`ephemeris.ts`/`transits.ts`/`bazi.ts`/`fusionRules.ts`）
+
+- **Agent 3（V2 知识、城市与单轴推演扩展 — TDD 先行）**：
+  - `src/data/cities.ts`：导出 `CITY_CATALOG: readonly CityCatalogEntry[]`、`searchCities(query: string, limit?: number): CityCatalogEntry[]`、`resolveCityByName(name: string): CityCatalogEntry | null`（离线内置中国省市区县 + 全球主要城市，输入如「辽宁省沈阳市」「沈阳」「Shenyang」自动精准解析经纬度与 IANA 时区）。
+  - `src/data/historicalEpochs.json` & `src/engine/historicalContext.ts`：导出 `buildHistoricalThreeCultureComparison(physical: PhysicalAstroPayload, fusion: MetaphysicsFusionPayload): HistoricalThreeCultureComparison`（回溯历史与中西典籍对照三元九运、木土大合时代与三王星世代，零代码术语外露、零伪重合）。
+  - `src/engine/timelineProbe.ts`：导出 `evaluateTimelineProbe(snapshot: CosmosSnapshot, probeUtcIso: string): TimelineProbeResult`（针对单轴任意选定时刻输出正确大运 `cycles.find(c => c.index === currentDayunIndex)` + 干支流年流月 + 活跃西方逆行/停滞/换座/相位 + 融合本命八字与星象的「人/事/物」叠加影响与思考提问）。
+  - `tests/v2Knowledge.spec.ts`（TDD 必须先写失败测试再实现）。
+
+- **Agent 5（V2 中西合参压轴总结引擎 — TDD 先行）**：
+  - 升级 `src/engine/advisorMatrix.ts`（完全兼容 V1 现有字段与 55 条回归），产出 `PersonalCosmologyPayload.synthesisV2: PersonalCosmologySynthesisV2`：
+    - `natalEastWestEssence`（本命八字格局/调候喜忌 × 五星共振一句话底色）；
+    - `featuredWindows`（未来 12 个月精选 3–5 个最高共振核心窗口，逐条融合东方大运流年流月 + 西方行运 + 人/事/物三维影响）；
+    - `closingReflection`（整站压轴思想收束：引导用户理解自己是宇宙时空的一部分，随空间时间流转顺势调整与改变）。
+  - 同步升级 `src/prompts/cosmology.md`；新增 TDD 测试 `tests/advisorMatrixV2.spec.ts`。
+
+- **Agent 4（V2 全站极简降噪 + 3D 立体浑天仪 + 单轴时空探针 + 大运索引修复 — `frontend-design` + TDD）**：
+  - 修复 `DualTrackTimeline` 大运索引错位 Bug（先写红测复现 `2026 丙午年` 错显 `庚午 2032–2041` 而非 `辛未 2022–2031`，再修复为 `cycles.find(c => c.index === currentDayunIndex)`）；
+  - 出生录入台接入 `searchCities` / `resolveCityByName` 自动回填经纬度与时区；
+  - 将 `setSect(1/2)`、DST 折返偏好、IANA 覆盖收入折叠的「高级历法校准」，全面清除界面外露的代码/工程词汇（`setSect`、`wuXingAssigned`、`PhysicalAstroPayload`、`SSOT`、`SCHEMA`、`SR`/`SD` 等）；
+  - `src/components/Compass/Armillary3DCanvas.tsx`（`React.lazy` 动态按需加载 `three` + `OrbitControls`，实现可拖拽旋转/俯仰/缩放的 **3D 透视立体浑天仪**，与 2D 精密平面盘、太阳系日心视角三态无缝切换，含无 WebGL 优雅降级）；
+  - 第三幕落地：历史与典籍三文明对照面板、可点选/拖动任意时间的**单轴动态时空探针**（含人/事/物叠加影响卡 + 术语白话注解/简化细节）、以及精炼有力的 **V2 个人宇宙观压轴总结面板**。
 
 ---
 
