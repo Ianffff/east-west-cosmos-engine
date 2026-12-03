@@ -506,6 +506,7 @@ export const Armillary3DCanvas: React.FC<Armillary3DCanvasProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [cameraPreset, setCameraPreset] = useState<Armillary3DCameraPreset>('perspective45');
   const [webglReady, setWebglReady] = useState<boolean>(() => canInitializeWebGL());
+  const [touchRotateEnabled, setTouchRotateEnabled] = useState<boolean>(false);
 
   const isSouthernFlip = wheelAlignment.compassOrientation.isSouthernFlip;
 
@@ -516,7 +517,17 @@ export const Armillary3DCanvas: React.FC<Armillary3DCanvasProps> = ({
     bodyNodes: Map<GeocentricBodyId, DynamicBodyNodes>;
     localSpaceGroup: THREE.Group;
     localSpaceNodes: Map<ClassicalSevenBodyId, LocalSpaceNode>;
+    isVisible: boolean;
   } | null>(null);
+
+  useEffect(() => {
+    const st = sceneStateRef.current;
+    if (!st) return;
+    const isCoarse =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768);
+    st.controls.enabled = !isCoarse || touchRotateEnabled;
+  }, [touchRotateEnabled]);
 
   const cameraPresetRef = useRef<Armillary3DCameraPreset>(cameraPreset);
   cameraPresetRef.current = cameraPreset;
@@ -566,6 +577,10 @@ export const Armillary3DCanvas: React.FC<Armillary3DCanvasProps> = ({
     controls.minDistance = 5.4;
     controls.maxDistance = 16.5;
     controls.target.set(0, 0, 0);
+    const isCoarse =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768);
+    controls.enabled = !isCoarse;
     controls.update();
 
     scene.add(new THREE.AmbientLight(0xd8d0be, 0.72));
@@ -588,6 +603,7 @@ export const Armillary3DCanvas: React.FC<Armillary3DCanvasProps> = ({
       bodyNodes,
       localSpaceGroup,
       localSpaceNodes,
+      isVisible: true,
     };
 
     const raycaster = new THREE.Raycaster();
@@ -629,11 +645,25 @@ export const Armillary3DCanvas: React.FC<Armillary3DCanvasProps> = ({
     });
     resizeObserver.observe(container);
 
+    let intersectionObserver: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      intersectionObserver = new IntersectionObserver(
+        (entries) => {
+          if (sceneStateRef.current && entries[0]) {
+            sceneStateRef.current.isVisible = entries[0].isIntersecting;
+          }
+        },
+        { threshold: 0.05 },
+      );
+      intersectionObserver.observe(container);
+    }
+
     let rafId = 0;
     const animate = () => {
       rafId = requestAnimationFrame(animate);
       const st = sceneStateRef.current;
-      if (st?.targetCamPos) {
+      if (!st || !st.isVisible) return;
+      if (st.targetCamPos) {
         camera.position.lerp(st.targetCamPos, 0.09);
         if (camera.position.distanceTo(st.targetCamPos) < 0.06) {
           st.targetCamPos = null;
@@ -647,6 +677,7 @@ export const Armillary3DCanvas: React.FC<Armillary3DCanvasProps> = ({
     return () => {
       cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
+      intersectionObserver?.disconnect();
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       controls.dispose();
@@ -750,9 +781,14 @@ export const Armillary3DCanvas: React.FC<Armillary3DCanvasProps> = ({
           ))}
         </div>
 
-        <span className="armillary-3d-hint">
-          拖拽旋转 360° · 滚轮缩放 · 点击星体聚焦观测
-        </span>
+        <button
+          type="button"
+          className={`touch-lock-pill ${touchRotateEnabled ? 'unlocked' : ''}`}
+          aria-pressed={touchRotateEnabled}
+          onClick={() => setTouchRotateEnabled((v) => !v)}
+        >
+          {touchRotateEnabled ? '✓ 恢复页面滑动' : '🖐 开启拖拽旋转'}
+        </button>
       </div>
 
       <div className="armillary-3d-basis-note" role="note">
@@ -762,7 +798,8 @@ export const Armillary3DCanvas: React.FC<Armillary3DCanvasProps> = ({
       {webglReady ? (
         <div
           ref={containerRef}
-          className="armillary-3d-viewport"
+          className={`armillary-3d-viewport ${touchRotateEnabled ? 'touch-rotate-on' : ''}`}
+          style={{ touchAction: touchRotateEnabled ? 'none' : 'pan-y' }}
           data-camera-preset={cameraPreset}
           role="img"
           aria-label="3D 透视立体浑天仪交互视口"

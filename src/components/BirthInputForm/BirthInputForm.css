@@ -492,12 +492,32 @@
   .birth-datetime-group {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .obs-input,
+  .obs-select {
+    height: 44px;
+    font-size: 16px;
+  }
   .birth-gender-submit {
     flex-wrap: wrap;
     justify-content: space-between;
   }
   .birth-apply-btn {
     width: 100%;
+    min-height: 44px;
+    font-size: 15px;
+  }
+  .preset-grid {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .preset-chip {
+    flex-shrink: 0;
+    min-height: 40px;
+  }
+  .advanced-toggle-btn {
+    min-height: 40px;
   }
   .advanced-coords-grid,
   .advanced-options-row,
