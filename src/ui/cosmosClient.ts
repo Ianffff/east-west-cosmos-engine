@@ -15,6 +15,8 @@ import { computePersonalCosmology } from '../engine/advisorMatrix';
 import { computeBaZiAndQuantification } from '../engine/bazi';
 import { computeBirthEphemeris } from '../engine/ephemeris';
 import { computeMetaphysicsFusionPayload } from '../engine/fusionRules';
+import { computeLifeFireSignature } from '../engine/lifeFireEngine';
+import { computeRhythmTimelineV3, evaluateDayV3 } from '../engine/rhythmV3Engine';
 import { buildCosmosSnapshot } from '../engine/snapshot';
 import { resolveUtcInstant } from '../engine/time';
 import { computePhysicalAstroPayload } from '../engine/transits';
@@ -24,11 +26,14 @@ import {
   type BirthInput,
   type ClassicalSevenBodyId,
   type CosmosSnapshot,
+  type DayRhythmProbeV3,
   type DignityStatus,
   type EastWestWheelAlignment,
   type FivePlanetId,
   type GeocentricBodyId,
+  type LifeFireSignatureV3,
   type PersonalCosmologyPayload,
+  type PersonalRhythmV3,
   type PhysicalAstroPayload,
   type SolarSystemBodyId,
   type TimeResolution,
@@ -517,6 +522,10 @@ export interface CosmosClientBundle {
   currentFieldPercentages: Record<WuXing, number> | null;
   referenceUtcIso: string;
   transitMode: TransitWindowMode;
+  /** V3 deterministic per-person 4D LifeFire aurora signature */
+  lifeFireV3: LifeFireSignatureV3;
+  /** V3 multi-day highlight windows, 365-day waveform, and Astrology×WuXing×Bagua guidance */
+  rhythmV3: PersonalRhythmV3;
 }
 
 const MILLIS_PER_HOUR = 3_600_000;
@@ -640,12 +649,28 @@ export function computeCosmosClientBundle(
     currentFieldPercentages = null;
   }
 
+  const lifeFireV3 = computeLifeFireSignature(snapshot.layer1, snapshot.layer2);
+  const rhythmV3 = computeRhythmTimelineV3(snapshot.layer1, snapshot.layer2, validRefIso);
+
   return {
     snapshot,
     currentFieldPercentages,
     referenceUtcIso: validRefIso,
     transitMode,
+    lifeFireV3,
+    rhythmV3,
   };
+}
+
+/**
+ * Evaluates any probed date on the V3 rhythm timeline strictly via `rhythmV3Engine`.
+ */
+export function evaluateRhythmDayV3(
+  snapshot: CosmosSnapshot,
+  rhythm: PersonalRhythmV3,
+  probeUtcIso: string,
+): DayRhythmProbeV3 {
+  return evaluateDayV3(snapshot.layer1, snapshot.layer2, rhythm, probeUtcIso);
 }
 
 /**
