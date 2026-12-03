@@ -134,3 +134,58 @@ export function prepareBirthInputForSubmit(
 export function queryCitySuggestions(query: string, limit = 8): CityCatalogEntry[] {
   return searchCities(query, limit);
 }
+
+/** Default highlight index: -1 means no suggestion is pre-selected until user navigates with Arrow keys. */
+export const INITIAL_SUGGESTION_INDEX = -1;
+
+export function stepSuggestionIndex(
+  current: number,
+  direction: 'down' | 'up',
+  count: number,
+): number {
+  if (count <= 0) return INITIAL_SUGGESTION_INDEX;
+  if (direction === 'down') {
+    return current < 0 ? 0 : (current + 1) % count;
+  }
+  return current <= 0 ? count - 1 : current - 1;
+}
+
+export type LocationEnterAction =
+  | { kind: 'select_suggestion'; city: CityCatalogEntry }
+  | { kind: 'resolve_exact'; city: CityCatalogEntry }
+  | { kind: 'submit_form' };
+
+/**
+ * Decides what pressing Enter in the birthplace input should do (V2-02):
+ * 1. If the user explicitly highlighted a dropdown item via Arrow keys (`highlightedIndex >= 0`),
+ *    apply that explicitly chosen city.
+ * 2. Otherwise (direct Enter with `highlightedIndex === -1`), NEVER auto-pick fuzzy `suggestions[0]`:
+ *    only auto-resolve when `resolveCityByName` returns a validated match (and no manual override is active);
+ *    conflicting province-city strings (e.g. "辽宁省长春市") or unknown names fall through to `submit_form`,
+ *    preserving existing coordinates and the unmatched-location notice.
+ */
+export function resolveLocationEnterAction(params: {
+  draft: BirthInput;
+  suggestions: readonly CityCatalogEntry[];
+  highlightedIndex: number;
+  showSuggestions: boolean;
+  hasManualGeoOverride: boolean;
+}): LocationEnterAction {
+  const { draft, suggestions, highlightedIndex, showSuggestions, hasManualGeoOverride } = params;
+
+  if (showSuggestions && highlightedIndex >= 0 && highlightedIndex < suggestions.length) {
+    const chosen = suggestions[highlightedIndex];
+    if (chosen) {
+      return { kind: 'select_suggestion', city: chosen };
+    }
+  }
+
+  if (!hasManualGeoOverride) {
+    const exactResolution = resolveBirthLocationInput(draft, draft.locationName ?? '');
+    if (exactResolution.matchedCity) {
+      return { kind: 'resolve_exact', city: exactResolution.matchedCity };
+    }
+  }
+
+  return { kind: 'submit_form' };
+}

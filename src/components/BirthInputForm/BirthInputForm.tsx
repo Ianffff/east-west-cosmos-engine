@@ -12,6 +12,7 @@ import {
   type BirthPreset,
 } from '../../ui/cosmosClient';
 import {
+  INITIAL_SUGGESTION_INDEX,
   applyCityToBirthInput,
   formatCityDisplayName,
   formatCityMatchHint,
@@ -19,6 +20,8 @@ import {
   prepareBirthInputForSubmit,
   queryCitySuggestions,
   resolveBirthLocationInput,
+  resolveLocationEnterAction,
+  stepSuggestionIndex,
 } from './cityLookup';
 import './BirthInputForm.css';
 
@@ -49,7 +52,7 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
 }) => {
   const [draft, setDraft] = useState<BirthInput>(value);
   const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
-  const [activeSuggestionIdx, setActiveSuggestionIdx] = useState<number>(0);
+  const [activeSuggestionIdx, setActiveSuggestionIdx] = useState<number>(INITIAL_SUGGESTION_INDEX);
   const [matchedCity, setMatchedCity] = useState<CityCatalogEntry | null>(() => {
     const res = resolveBirthLocationInput(value, value.locationName ?? '');
     return coordsDifferFromCity(value, res.matchedCity) ? null : res.matchedCity;
@@ -117,7 +120,7 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
     setHasManualGeoOverride(false);
     setLocationTextDirty(false);
     setShowSuggestions(false);
-    setActiveSuggestionIdx(0);
+    setActiveSuggestionIdx(INITIAL_SUGGESTION_INDEX);
     onApply(next, null);
   };
 
@@ -129,7 +132,7 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
       setMatchedCity(probe.matchedCity);
     }
     setShowSuggestions(true);
-    setActiveSuggestionIdx(0);
+    setActiveSuggestionIdx(INITIAL_SUGGESTION_INDEX);
   };
 
   const handleApplyForm = () => {
@@ -149,28 +152,34 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
     if (e.key === 'ArrowDown' && suggestions.length > 0) {
       e.preventDefault();
       setShowSuggestions(true);
-      setActiveSuggestionIdx((idx) => (idx + 1) % suggestions.length);
+      setActiveSuggestionIdx((idx) => stepSuggestionIndex(idx, 'down', suggestions.length));
     } else if (e.key === 'ArrowUp' && suggestions.length > 0) {
       e.preventDefault();
       setShowSuggestions(true);
-      setActiveSuggestionIdx((idx) => (idx - 1 + suggestions.length) % suggestions.length);
+      setActiveSuggestionIdx((idx) => stepSuggestionIndex(idx, 'up', suggestions.length));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (!hasManualGeoOverride) {
-        const exactResolution = resolveBirthLocationInput(draft, draft.locationName ?? '');
-        if (exactResolution.matchedCity) {
-          commitCitySelection(exactResolution.matchedCity, draft.locationName);
-          return;
-        }
-        if (showSuggestions && suggestions[activeSuggestionIdx]) {
-          commitCitySelection(suggestions[activeSuggestionIdx]!);
-          return;
-        }
+      const action = resolveLocationEnterAction({
+        draft,
+        suggestions,
+        highlightedIndex: activeSuggestionIdx,
+        showSuggestions,
+        hasManualGeoOverride,
+      });
+      if (action.kind === 'select_suggestion') {
+        commitCitySelection(action.city);
+        return;
+      }
+      if (action.kind === 'resolve_exact') {
+        commitCitySelection(action.city, draft.locationName);
+        return;
       }
       setShowSuggestions(false);
+      setActiveSuggestionIdx(INITIAL_SUGGESTION_INDEX);
       handleApplyForm();
     } else if (e.key === 'Escape') {
       setShowSuggestions(false);
+      setActiveSuggestionIdx(INITIAL_SUGGESTION_INDEX);
     }
   };
 
@@ -216,6 +225,7 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
     setLocationTextDirty(false);
     setMatchedCity(resolveBirthLocationInput(next, next.locationName ?? '').matchedCity);
     setShowSuggestions(false);
+    setActiveSuggestionIdx(INITIAL_SUGGESTION_INDEX);
     onApply(next, preset.id);
   };
 
@@ -387,7 +397,10 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                   className="obs-input text-mode"
                   value={draft.locationName ?? ''}
                   placeholder="输入城市名，如：辽宁省沈阳市、上海、悉尼、London"
-                  onFocus={() => setShowSuggestions(true)}
+                  onFocus={() => {
+                    setShowSuggestions(true);
+                    setActiveSuggestionIdx(INITIAL_SUGGESTION_INDEX);
+                  }}
                   onBlur={handleLocationBlur}
                   onKeyDown={handleLocationKeyDown}
                   onChange={(e) => handleLocationChange(e.target.value)}
