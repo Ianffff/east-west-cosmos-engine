@@ -311,40 +311,45 @@ describe('V2 Visual Redesign & Bugfix TDD Suite', () => {
   });
 
   it('10. V2-03 syncs expanded DaYun hero and active cycle card across pre-luck, mid-luck, and post-final-cycle (2095)', () => {
-    const midBundle = computeCosmosClientBundle(BEIJING_1988_PRESET.input, {
-      referenceUtcIso: REF_2026,
-      transitMode: 'reference_year',
-    });
-    const midExpanded = renderToStaticMarkup(
-      createElement(DualTrackTimeline, {
-        snapshot: midBundle.snapshot,
-        referenceUtcIso: midBundle.referenceUtcIso,
-        transitMode: midBundle.transitMode,
+    const renderExpandedTimeline = (referenceUtcIso: string) => {
+      const bundle = computeCosmosClientBundle(BEIJING_1988_PRESET.input, {
+        referenceUtcIso,
+        transitMode: 'reference_year',
+      });
+      return renderToStaticMarkup(createElement(DualTrackTimeline, {
+        snapshot: bundle.snapshot,
+        referenceUtcIso: bundle.referenceUtcIso,
+        transitMode: bundle.transitMode,
         defaultShowFullDetails: true,
         onChangeReferenceDate: () => {},
         onChangeTransitMode: () => {},
-      }),
-    );
+      }));
+    };
+
+    const activeCards = (markup: string) =>
+      Array.from(markup.matchAll(/<div class="dayun-cycle-card active">(.*?)<\/div>/gs),
+        ([, card]) => card);
+
+    const preLuckExpanded = renderExpandedTimeline('1991-04-24T00:00:00.000Z');
+    expect(preLuckExpanded).toContain('起运前阶段');
+    expect(activeCards(preLuckExpanded)).toEqual([]);
+
+    const midExpanded = renderExpandedTimeline(REF_2026);
     expect(midExpanded).toMatch(/当前十年大运[：:]\s*乙卯/);
     expect(midExpanded).toMatch(/dayun-cycle-card active[^>]*>[\s\S]*?乙卯[\s\S]*?2021–2030/);
+    const midActive = activeCards(midExpanded);
+    expect(midActive).toHaveLength(1);
+    expect(midActive[0]).toContain('乙卯');
+    expect(midActive[0]).toContain('2021–2030');
 
-    // Post-final-cycle 2095-07-01 must render all cycles (not sliced to 8) and highlight 己酉 2081–2090
-    const lateBundle = computeCosmosClientBundle(BEIJING_1988_PRESET.input, {
-      referenceUtcIso: '2095-07-01T00:00:00.000Z',
-      transitMode: 'reference_year',
-    });
-    const lateExpanded = renderToStaticMarkup(
-      createElement(DualTrackTimeline, {
-        snapshot: lateBundle.snapshot,
-        referenceUtcIso: lateBundle.referenceUtcIso,
-        transitMode: lateBundle.transitMode,
-        defaultShowFullDetails: true,
-        onChangeReferenceDate: () => {},
-        onChangeTransitMode: () => {},
-      }),
-    );
+    const lateExpanded = renderExpandedTimeline('2095-07-01T00:00:00.000Z');
+    expect(lateExpanded.match(/class="dayun-cycle-card ?(?:active)?"/g)).toHaveLength(10);
     expect(lateExpanded).toMatch(/当前十年大运[：:]\s*己酉/);
     expect(lateExpanded).toMatch(/dayun-cycle-card active[^>]*>[\s\S]*?己酉[\s\S]*?2081–2090/);
+    const lateActive = activeCards(lateExpanded);
+    expect(lateActive).toHaveLength(1);
+    expect(lateActive[0]).toContain('己酉');
+    expect(lateActive[0]).toContain('2081–2090');
   });
 
   it('11. V2-06 removes visible Layer 1/2/3 engineering labels while preserving V1 table boundary contract', () => {
