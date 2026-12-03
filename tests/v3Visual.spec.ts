@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { SolarSystem3DCanvas } from '../src/components/Compass/SolarSystem3DCanvas';
 import { SolarSystem3DStage } from '../src/components/Compass/SolarSystem3DStage';
 import { LifeFireSection } from '../src/components/LifeFire/LifeFireSection';
+import { RhythmTimelineSection } from '../src/components/Timeline/RhythmTimelineSection';
 import { BIRTH_PRESETS, computeCosmosClientBundle } from '../src/ui/cosmosClient';
 
 const BEIJING_1988 = BIRTH_PRESETS.find((p) => p.id === 'beijing-1988-dst')!;
@@ -96,5 +97,68 @@ describe('V3 Visual Redesign TDD Suite', () => {
     expect(hzMarkup).toContain(`data-fingerprint="${hzBundle.lifeFireV3.fingerprintCode}"`);
     expect(hzBundle.lifeFireV3.fingerprintCode).not.toBe(bjBundle.lifeFireV3.fingerprintCode);
     expect(hzMarkup).not.toMatch(/补木|增加木|缺木/);
+  });
+
+  it('Act 3: RhythmTimelineSection defaults to annual peak Style A card with multi-day spans, collapsed evidence, empty-window fallback, and 1:1 DaYun sync', () => {
+    const bundle = computeCosmosClientBundle(BEIJING_1988.input, {
+      referenceUtcIso: REF_2026,
+      transitMode: 'reference_year',
+    });
+
+    const markup = renderToStaticMarkup(
+      createElement(RhythmTimelineSection, {
+        snapshot: bundle.snapshot,
+        rhythm: bundle.rhythmV3,
+        referenceUtcIso: bundle.referenceUtcIso,
+        transitMode: bundle.transitMode,
+        onChangeReferenceDate: () => {},
+        onChangeTransitMode: () => {},
+      }),
+    );
+
+    expect(markup).toContain('全年最强');
+    expect(markup).toContain('这几天适合做');
+    expect(markup).toContain('容易踩的坑');
+    expect(markup).toContain('精力抓手');
+    expect(markup).toContain('[行动参考]');
+    expect(markup).toContain('为什么是这几天？查看天象实测与命理依据');
+    expect(markup).toContain('展开完整十年大运与原始天文明细');
+    expect(markup).not.toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/);
+    expect(markup).not.toMatch(NONFINITE_RE);
+
+    // Empty-windows resilience (quiet-day card without crash)
+    const emptyMarkup = renderToStaticMarkup(
+      createElement(RhythmTimelineSection, {
+        snapshot: bundle.snapshot,
+        rhythm: {
+          ...bundle.rhythmV3,
+          windows: [],
+          defaultFocusDayIndex: 0,
+        },
+        referenceUtcIso: bundle.referenceUtcIso,
+        transitMode: bundle.transitMode,
+        onChangeReferenceDate: () => {},
+        onChangeTransitMode: () => {},
+      }),
+    );
+    expect(emptyMarkup).toContain('平稳蓄能日');
+    expect(emptyMarkup).not.toMatch(NONFINITE_RE);
+
+    // Expanded DaYun drawer must sync 1:1 with probed date (Beijing 1988 in 2026/2027 -> 乙卯 2021–2030)
+    const expandedMarkup = renderToStaticMarkup(
+      createElement(RhythmTimelineSection, {
+        snapshot: bundle.snapshot,
+        rhythm: bundle.rhythmV3,
+        referenceUtcIso: bundle.referenceUtcIso,
+        transitMode: bundle.transitMode,
+        defaultShowFullDetails: true,
+        onChangeReferenceDate: () => {},
+        onChangeTransitMode: () => {},
+      }),
+    );
+    expect(expandedMarkup).toContain('当前探测日期');
+    expect(expandedMarkup).toContain('乙卯');
+    expect(expandedMarkup).toContain('2021–2030');
+    expect(expandedMarkup).not.toMatch(/当前十年大运[：:]\s*甲寅/);
   });
 });

@@ -1,0 +1,993 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { DateTime } from 'luxon';
+import type {
+  CosmosSnapshot,
+  ExactAspectDeg,
+  FivePlanetId,
+  PersonalRhythmV3,
+  WindowArchetype,
+} from '../../../types/cosmos.schema';
+import {
+  BODY_DISPLAY_META,
+  FIVE_PLANETS_ORDER,
+  KNOWLEDGE_DICT,
+  evaluateRhythmDayV3,
+  formatUtcDateOnly,
+  lookupClassicalDignity,
+  type TransitWindowMode,
+} from '../../ui/cosmosClient';
+import './RhythmTimeline.css';
+
+interface RhythmTimelineSectionProps {
+  snapshot: CosmosSnapshot;
+  rhythm: PersonalRhythmV3;
+  referenceUtcIso: string;
+  transitMode: TransitWindowMode;
+  defaultShowFullDetails?: boolean;
+  onChangeReferenceDate: (nextUtcIso: string) => void;
+  onChangeTransitMode: (mode: TransitWindowMode) => void;
+}
+
+type WesternSubTab = 'retrogrades' | 'ingresses' | 'aspects';
+
+const DAY_MS = 86_400_000;
+
+const ARCHETYPE_THEME: Record<
+  WindowArchetype,
+  { accent: string; soft: string; border: string; label: string }
+> = {
+  expansion: {
+    accent: '#64bfa8',
+    soft: 'rgba(100, 191, 168, 0.16)',
+    border: 'rgba(100, 191, 168, 0.42)',
+    label: '顺势拓展',
+  },
+  breakthrough: {
+    accent: '#e29d4e',
+    soft: 'rgba(226, 157, 78, 0.16)',
+    border: 'rgba(226, 157, 78, 0.42)',
+    label: '破局转折',
+  },
+  calibration_recharge: {
+    accent: '#6fa7d6',
+    soft: 'rgba(111, 167, 214, 0.16)',
+    border: 'rgba(111, 167, 214, 0.42)',
+    label: '校准慢行',
+  },
+  consolidation_review: {
+    accent: '#d2ae70',
+    soft: 'rgba(210, 174, 112, 0.16)',
+    border: 'rgba(210, 174, 112, 0.42)',
+    label: '沉淀复盘',
+  },
+};
+
+const ASPECT_LABELS: Record<ExactAspectDeg, string> = {
+  0: '0° 合相',
+  90: '90° 刑相',
+  120: '120° 拱相',
+  180: '180° 冲相',
+};
+
+const NATAL_TARGET_CN: Record<string, string> = {
+  Sun: '本命太阳',
+  Moon: '本命月亮',
+  Mercury: '本命水星',
+  Venus: '本命金星',
+  Mars: '本命火星',
+  Jupiter: '本命木星',
+  Saturn: '本命土星',
+  ASC: '本命上升点',
+};
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function formatHumanDate(iso: string): string {
+  const dt = DateTime.fromISO(iso, { zone: 'utc' });
+  return dt.isValid ? `${dt.year}年${dt.month}月${dt.day}日` : formatUtcDateOnly(iso);
+}
+
+export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
+  snapshot,
+  rhythm,
+  referenceUtcIso,
+  transitMode,
+  defaultShowFullDetails = false,
+  onChangeReferenceDate,
+  onChangeTransitMode,
+}) => {
+  const [activeDayIndex, setActiveDayIndex] = useState<number>(rhythm.defaultFocusDayIndex);
+  const [evidenceOpen, setEvidenceOpen] = useState<boolean>(false);
+  const [showFullDetails, setShowFullDetails] = useState<boolean>(defaultShowFullDetails);
+  const [westernTab, setWesternTab] = useState<WesternSubTab>('retrogrades');
+  const [planetFilter, setPlanetFilter] = useState<FivePlanetId | 'ALL'>('ALL');
+  const waveSvgRef = useRef<SVGSVGElement | null>(null);
+  const peakButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+
+  // Re-focus annual peak whenever birth input, range, or transit mode changes
+  useEffect(() => {
+    setActiveDayIndex(rhythm.defaultFocusDayIndex);
+    setEvidenceOpen(false);
+  }, [
+    snapshot.layer1.time.utcIso,
+    rhythm.rangeStartUtc,
+    rhythm.rangeEndUtc,
+    rhythm.defaultFocusDayIndex,
+  ]);
+
+  const totalDays = Math.max(1, rhythm.totalDays);
+  const safeDayIndex = clamp(activeDayIndex, 0, totalDays);
+  const rangeStartMs = Date.parse(rhythm.rangeStartUtc);
+  const rangeEndMs = Date.parse(rhythm.rangeEndUtc);
+
+  const probeUtcIso = useMemo(() => {
+    const pt = rhythm.dailyIntensityCurve[safeDayIndex];
+    if (pt) return pt.utcIso;
+    return new Date(rangeStartMs + safeDayIndex * DAY_MS).toISOString();
+  }, [rhythm.dailyIntensityCurve, safeDayIndex, rangeStartMs]);
+
+  const dayProbe = useMemo(
+    () => evaluateRhythmDayV3(snapshot, rhythm, probeUtcIso),
+    [snapshot, rhythm, probeUtcIso],
+  );
+
+  const activeWin = dayProbe.matchedWindow;
+  const activeTheme = activeWin
+    ? ARCHETYPE_THEME[activeWin.archetype]
+    : {
+        accent: '#9da9b8',
+        soft: 'rgba(157, 169, 184, 0.14)',
+        border: 'rgba(157, 169, 184, 0.34)',
+        label: '平稳蓄能日',
+      };
+
+  const selectWindow = (winId: string) => {
+    const target = rhythm.windows.find((w) => w.id === winId);
+    if (!target) return;
+    const peakIdx = clamp(
+      Math.round((Date.parse(target.peakUtcIso) - rangeStartMs) / DAY_MS),
+      0,
+      totalDays,
+    );
+    setActiveDayIndex(peakIdx);
+    setEvidenceOpen(false);
+    const btn = peakButtonRefs.current.get(winId);
+    if (btn && typeof btn.scrollIntoView === 'function') {
+      btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  };
+
+  // Waveform geometry (880 x 154 viewBox, zero overlapping SVG labels)
+  const W = 880;
+  const H = 154;
+  const padL = 22;
+  const padR = 22;
+  const topY = 20;
+  const baseY = 122;
+  const xOfDay = (day: number): number =>
+    padL + (clamp(day, 0, totalDays) / totalDays) * (W - padL - padR);
+  const yOfIntensity = (val: number): number =>
+    baseY - (clamp(val, 0, 100) / 100) * (baseY - topY);
+
+  const { linePath, areaPath, monthTicks, refMarkerDay } = useMemo(() => {
+    const curve = rhythm.dailyIntensityCurve;
+    const step = curve.length > 220 ? 2 : 1;
+    const coords: string[] = [];
+    for (let i = 0; i < curve.length; i += step) {
+      const pt = curve[i]!;
+      coords.push(`${xOfDay(pt.dayIndex).toFixed(1)},${yOfIntensity(pt.intensity).toFixed(1)}`);
+    }
+    const last = curve[curve.length - 1];
+    if (last) {
+      coords.push(`${xOfDay(last.dayIndex).toFixed(1)},${yOfIntensity(last.intensity).toFixed(1)}`);
+    }
+    const lineD = coords.length > 0 ? `M ${coords.join(' L ')}` : `M ${padL},${baseY} L ${W - padR},${baseY}`;
+    const areaD = `${lineD} L ${xOfDay(totalDays).toFixed(1)},${baseY} L ${xOfDay(0).toFixed(1)},${baseY} Z`;
+
+    const startDt = DateTime.fromMillis(rangeStartMs, { zone: 'utc' });
+    const ticks: Array<{ label: string; x: number }> = [];
+    for (let m = 0; m <= 12; m += 2) {
+      const dt = startDt.plus({ months: m });
+      const day = Math.round((dt.toMillis() - rangeStartMs) / DAY_MS);
+      if (day >= 0 && day <= totalDays + 3) {
+        ticks.push({
+          label: `${dt.month}月`,
+          x: xOfDay(clamp(day, 0, totalDays)),
+        });
+      }
+    }
+
+    const refMs = Date.parse(referenceUtcIso);
+    const refDay =
+      Number.isFinite(refMs) && refMs >= rangeStartMs && refMs <= rangeEndMs
+        ? Math.round((refMs - rangeStartMs) / DAY_MS)
+        : null;
+
+    return { linePath: lineD, areaPath: areaD, monthTicks: ticks, refMarkerDay: refDay };
+  }, [rhythm.dailyIntensityCurve, rangeStartMs, rangeEndMs, referenceUtcIso, totalDays]);
+
+  const handleWaveClick = (ev: React.MouseEvent<SVGSVGElement>) => {
+    const svg = waveSvgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const svgX = ((ev.clientX - rect.left) / rect.width) * W;
+    const ratio = clamp((svgX - padL) / (W - padL - padR), 0, 1);
+    setActiveDayIndex(Math.round(ratio * totalDays));
+  };
+
+  const curX = xOfDay(safeDayIndex);
+  const curY = yOfIntensity(dayProbe.intensity);
+
+  const { transits } = snapshot.layer1;
+  const { dayun } = snapshot.layer2.bazi;
+  const { activeDayun, activeDayunProgress, liunian, liuyue } = dayProbe.eastern;
+
+  const filteredRetrogrades = useMemo(
+    () =>
+      planetFilter === 'ALL'
+        ? transits.retrogrades
+        : transits.retrogrades.filter((r) => r.planet === planetFilter),
+    [transits.retrogrades, planetFilter],
+  );
+  const filteredIngresses = useMemo(
+    () =>
+      planetFilter === 'ALL'
+        ? transits.ingresses
+        : transits.ingresses.filter((i) => i.planet === planetFilter),
+    [transits.ingresses, planetFilter],
+  );
+  const filteredAspects = useMemo(
+    () =>
+      planetFilter === 'ALL'
+        ? transits.aspects
+        : transits.aspects.filter((a) => a.transitPlanet === planetFilter),
+    [transits.aspects, planetFilter],
+  );
+
+  const refDateValue = formatUtcDateOnly(referenceUtcIso);
+  const rangeSpanTitle =
+    transitMode === 'birth_year'
+      ? `出生后首年（${formatUtcDateOnly(rhythm.rangeStartUtc).slice(0, 7)} — ${formatUtcDateOnly(rhythm.rangeEndUtc).slice(0, 7)}）`
+      : `未来一年（${formatUtcDateOnly(rhythm.rangeStartUtc).slice(0, 7)} — ${formatUtcDateOnly(rhythm.rangeEndUtc).slice(0, 7)}）`;
+
+  return (
+    <div className="obs-panel obs-panel-bronze rhythm-v3-root">
+      <div className="obs-panel-header rhythm-v3-header">
+        <div className="rhythm-v3-heading">
+          <h3 className="obs-panel-title">
+            <span>年度节律星轨与关键窗口</span>
+            <span className="source-tag-pill source-tag-action">[行动参考]</span>
+          </h3>
+          <span className="rhythm-v3-sub">
+            波峰越高代表越值得关注 · 点选高光窗口直接查看行动清单
+          </span>
+        </div>
+
+        <div className="rhythm-controls-bar">
+          <div className="seg-group" aria-label="推演窗口模式">
+            <button
+              type="button"
+              className={`seg-btn ${transitMode === 'reference_year' ? 'active' : ''}`}
+              onClick={() => onChangeTransitMode('reference_year')}
+            >
+              未来一年
+            </button>
+            <button
+              type="button"
+              className={`seg-btn ${transitMode === 'birth_year' ? 'active' : ''}`}
+              onClick={() => onChangeTransitMode('birth_year')}
+            >
+              出生首年
+            </button>
+          </div>
+
+          <label className="rhythm-date-picker">
+            <span>观测起点</span>
+            <input
+              type="date"
+              className="obs-input rhythm-date-input"
+              value={refDateValue}
+              onChange={(e) => {
+                if (!e.target.value) return;
+                onChangeReferenceDate(`${e.target.value}T00:00:00.000Z`);
+              }}
+            />
+          </label>
+        </div>
+      </div>
+
+      <div className="obs-panel-body rhythm-v3-body">
+        {/* 1. Interactive Waveform & Curiosity Peak Cards Stage */}
+        <div className="rhythm-wave-stage">
+          <div className="rhythm-wave-top">
+            <span className="rhythm-wave-count">
+              {rangeSpanTitle}共筛出 <strong>{rhythm.windows.length} 个核心共振窗口期</strong>
+            </span>
+            <div className="rhythm-legend">
+              {(['expansion', 'breakthrough', 'calibration_recharge', 'consolidation_review'] as const).map(
+                (key) => (
+                  <span key={key} className="rhythm-leg-item">
+                    <span className="rhythm-dot" style={{ background: ARCHETYPE_THEME[key].accent }} />
+                    {ARCHETYPE_THEME[key].label}
+                  </span>
+                ),
+              )}
+            </div>
+          </div>
+
+          {/* Curiosity Peak Chips (Horizontal Snap-Scroll on Mobile, 3-5 Cols on Desktop) */}
+          {rhythm.windows.length > 0 && (
+            <div
+              className="rhythm-peaks-rail"
+              style={
+                {
+                  '--peak-cols': String(Math.min(5, Math.max(3, rhythm.windows.length))),
+                } as React.CSSProperties
+              }
+              role="tablist"
+              aria-label="年度高光共振窗口"
+            >
+              {rhythm.windows.map((win) => {
+                const theme = ARCHETYPE_THEME[win.archetype];
+                const isAct = activeWin?.id === win.id;
+                return (
+                  <button
+                    key={win.id}
+                    ref={(el) => {
+                      if (el) peakButtonRefs.current.set(win.id, el);
+                      else peakButtonRefs.current.delete(win.id);
+                    }}
+                    type="button"
+                    role="tab"
+                    aria-selected={isAct}
+                    className={`rhythm-peak-chip ${isAct ? 'active' : ''}`}
+                    style={{ '--chip-accent': theme.accent } as React.CSSProperties}
+                    onClick={() => selectWindow(win.id)}
+                  >
+                    {win.isAnnualPeak && <span className="rhythm-peak-crown">全年最强</span>}
+                    <div className="rhythm-peak-top">
+                      <span className="rhythm-peak-date mono">{win.shortSpanLabel}</span>
+                      <span className="rhythm-peak-score mono">★ {win.personalRelevanceScore}</span>
+                    </div>
+                    <div className="rhythm-peak-hook">{win.hookTitle}</div>
+                    <div className="rhythm-peak-kind">
+                      ● {win.kindLabel} · {win.baguaPrimary}卦
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Glowing Annual Resonance Spline SVG */}
+          <div className="rhythm-svg-wrap">
+            <svg
+              ref={waveSvgRef}
+              className="rhythm-wave-svg"
+              viewBox={`0 0 ${W} ${H}`}
+              role="img"
+              aria-label="年度个人节律共振波形轴"
+              onClick={handleWaveClick}
+            >
+              <defs>
+                <linearGradient id="rhythmAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#d2ae70" stopOpacity="0.34" />
+                  <stop offset="65%" stopColor="#64bfa8" stopOpacity="0.1" />
+                  <stop offset="100%" stopColor="#0b0d10" stopOpacity="0" />
+                </linearGradient>
+                <linearGradient id="rhythmStrokeGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#6fa7d6" />
+                  <stop offset="32%" stopColor="#64bfa8" />
+                  <stop offset="62%" stopColor="#d2ae70" />
+                  <stop offset="100%" stopColor="#e29d4e" />
+                </linearGradient>
+              </defs>
+
+              {/* Subtle Guide Lines */}
+              <line
+                x1={padL}
+                y1={yOfIntensity(75)}
+                x2={W - padR}
+                y2={yOfIntensity(75)}
+                stroke="rgba(236,229,213,0.07)"
+                strokeDasharray="4 4"
+              />
+              <line
+                x1={padL}
+                y1={yOfIntensity(45)}
+                x2={W - padR}
+                y2={yOfIntensity(45)}
+                stroke="rgba(236,229,213,0.05)"
+                strokeDasharray="4 4"
+              />
+
+              {/* Highlight Window Bands */}
+              {rhythm.windows.map((win) => {
+                const sDay = clamp(
+                  Math.round((Date.parse(win.startUtcIso) - rangeStartMs) / DAY_MS),
+                  0,
+                  totalDays,
+                );
+                const eDay = clamp(
+                  Math.round((Date.parse(win.endUtcIso) - rangeStartMs) / DAY_MS),
+                  0,
+                  totalDays,
+                );
+                const pDay = clamp(
+                  Math.round((Date.parse(win.peakUtcIso) - rangeStartMs) / DAY_MS),
+                  0,
+                  totalDays,
+                );
+                const x1 = xOfDay(sDay);
+                const x2 = xOfDay(eDay);
+                const xp = xOfDay(pDay);
+                const yp = yOfIntensity(win.personalRelevanceScore);
+                const theme = ARCHETYPE_THEME[win.archetype];
+                const isAct = activeWin?.id === win.id;
+
+                return (
+                  <g
+                    key={win.id}
+                    className="rhythm-win-band"
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      selectWindow(win.id);
+                    }}
+                  >
+                    <rect
+                      x={x1.toFixed(1)}
+                      y={topY}
+                      width={Math.max(10, x2 - x1).toFixed(1)}
+                      height={baseY - topY}
+                      rx="4"
+                      fill={theme.accent}
+                      fillOpacity={isAct ? 0.25 : 0.11}
+                    />
+                    <line
+                      x1={xp.toFixed(1)}
+                      y1={yp.toFixed(1)}
+                      x2={xp.toFixed(1)}
+                      y2={baseY}
+                      stroke={theme.accent}
+                      strokeOpacity={isAct ? 0.85 : 0.36}
+                      strokeWidth={isAct ? 1.8 : 1}
+                      strokeDasharray="3 3"
+                    />
+                    <circle
+                      cx={xp.toFixed(1)}
+                      cy={yp.toFixed(1)}
+                      r={isAct ? 11 : 7}
+                      fill={theme.accent}
+                      fillOpacity={isAct ? 0.26 : 0.14}
+                    />
+                    <circle
+                      cx={xp.toFixed(1)}
+                      cy={yp.toFixed(1)}
+                      r={isAct ? 5.2 : 3.8}
+                      fill={theme.accent}
+                      stroke="#0b0d10"
+                      strokeWidth="1.6"
+                    />
+                  </g>
+                );
+              })}
+
+              {/* Luminous Spline Area & Curve */}
+              <path d={areaPath} fill="url(#rhythmAreaGrad)" />
+              <path
+                d={linePath}
+                fill="none"
+                stroke="url(#rhythmStrokeGrad)"
+                strokeWidth="2.2"
+                strokeLinejoin="round"
+              />
+
+              {/* Distinct Subtle Reference-Date ("起点") Marker */}
+              {refMarkerDay !== null && (
+                <g aria-label="观测起点刻度">
+                  <line
+                    x1={xOfDay(refMarkerDay).toFixed(1)}
+                    y1={baseY - 12}
+                    x2={xOfDay(refMarkerDay).toFixed(1)}
+                    y2={baseY + 4}
+                    stroke="#ece5d5"
+                    strokeOpacity="0.65"
+                    strokeWidth="1.4"
+                  />
+                  <text
+                    x={Math.max(padL + 16, Math.min(W - padR - 16, xOfDay(refMarkerDay))).toFixed(1)}
+                    y={baseY - 16}
+                    fill="rgba(236,229,213,0.7)"
+                    fontSize="9.5"
+                    textAnchor="middle"
+                  >
+                    起点
+                  </text>
+                </g>
+              )}
+
+              {/* Base Axis & Evenly Spaced Month Ticks (Zero Overlap on 375px Mobile) */}
+              <line
+                x1={padL}
+                y1={baseY}
+                x2={W - padR}
+                y2={baseY}
+                stroke="rgba(236,229,213,0.18)"
+              />
+              {monthTicks.map((t, idx) => (
+                <g key={`${t.label}-${idx}`}>
+                  <line
+                    x1={t.x.toFixed(1)}
+                    y1={baseY}
+                    x2={t.x.toFixed(1)}
+                    y2={baseY + 5}
+                    stroke="rgba(236,229,213,0.24)"
+                  />
+                  <text
+                    x={t.x.toFixed(1)}
+                    y={baseY + 20}
+                    fill="#958f82"
+                    fontSize="11"
+                    textAnchor="middle"
+                  >
+                    {t.label}
+                  </text>
+                </g>
+              ))}
+
+              {/* Active Probe Needle */}
+              <line
+                x1={curX.toFixed(1)}
+                y1={topY - 4}
+                x2={curX.toFixed(1)}
+                y2={baseY}
+                stroke={activeTheme.accent}
+                strokeWidth="1.7"
+              />
+              <circle
+                cx={curX.toFixed(1)}
+                cy={curY.toFixed(1)}
+                r="6"
+                fill="#0b0d10"
+                stroke={activeTheme.accent}
+                strokeWidth="2.4"
+              />
+            </svg>
+          </div>
+
+          {/* Free-Day Scrubber */}
+          <div className="rhythm-scrubber-row">
+            <span className="rhythm-scrubber-label">自由探测任意一天：</span>
+            <input
+              type="range"
+              className="obs-range rhythm-scrubber-range"
+              aria-label="年度时空流转日期滑块"
+              min={0}
+              max={totalDays}
+              step={1}
+              value={safeDayIndex}
+              onChange={(e) => setActiveDayIndex(Number(e.target.value))}
+            />
+            <span className="rhythm-day-badge mono">{formatUtcDateOnly(probeUtcIso)}</span>
+          </div>
+        </div>
+
+        {/* 2. RESULT-FIRST STYLE A ACTION HERO CARD (80% Visual Weight on Results & Actions) */}
+        <article
+          className="rhythm-action-hero"
+          style={
+            {
+              '--card-accent': activeTheme.accent,
+              '--card-accent-soft': activeTheme.soft,
+              '--card-accent-border': activeTheme.border,
+            } as React.CSSProperties
+          }
+          aria-label="核心窗口行动建议卡"
+        >
+          {activeWin ? (
+            <>
+              <div className="rhythm-card-head">
+                <div className="rhythm-card-title-col">
+                  <div className="rhythm-card-badges">
+                    <span className="rhythm-span-pill mono">{activeWin.fullSpanLabel}</span>
+                    <span className="rhythm-kind-pill">{activeWin.kindLabel}</span>
+                    <span className="rhythm-bagua-pill">{activeWin.baguaPostureLabel}</span>
+                  </div>
+                  <h4 className="serif rhythm-card-title">{activeWin.headline}</h4>
+                </div>
+                <div className="rhythm-score-box">
+                  <div className="rhythm-score-num mono">
+                    {activeWin.personalRelevanceScore}
+                    <span>/100</span>
+                  </div>
+                  <div className="rhythm-score-cap">个人共振强度</div>
+                </div>
+              </div>
+
+              {/* High-Contrast One-Line Verdict */}
+              <div className="rhythm-verdict-banner">{activeWin.oneLineVerdict}</div>
+
+              {/* Style A: Dominant 3 Concrete Action Columns */}
+              <div className="rhythm-action-grid">
+                <div className="rhythm-act-block do-block">
+                  <div className="rhythm-act-head">
+                    <strong className="rhythm-act-title">✓ 这几天适合做</strong>
+                    <span className="source-tag-pill source-tag-action">[行动参考]</span>
+                  </div>
+                  <ul className="rhythm-act-list">
+                    {activeWin.doList.map((item, idx) => (
+                      <li key={`do-${idx}`}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="rhythm-act-block avoid-block">
+                  <div className="rhythm-act-head">
+                    <strong className="rhythm-act-title">⚠ 容易踩的坑</strong>
+                    <span className="source-tag-pill source-tag-action">[行动参考]</span>
+                  </div>
+                  <ul className="rhythm-act-list">
+                    {activeWin.avoidList.map((item, idx) => (
+                      <li key={`avoid-${idx}`}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="rhythm-act-block energy-block">
+                  <div className="rhythm-act-head">
+                    <strong className="rhythm-act-title">✦ 精力抓手</strong>
+                    <span className="source-tag-pill source-tag-action">[行动参考]</span>
+                  </div>
+                  <ul className="rhythm-act-list">
+                    {activeWin.energyList.map((item, idx) => (
+                      <li key={`en-${idx}`}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              {/* Subtle Collapsible Evidence Footer (Process Quietly Behind Results) */}
+              <div className="rhythm-evidence-drawer">
+                <button
+                  type="button"
+                  className="rhythm-evidence-toggle"
+                  aria-expanded={evidenceOpen}
+                  onClick={() => setEvidenceOpen((v) => !v)}
+                >
+                  <span className="rhythm-evidence-trigger">
+                    {evidenceOpen
+                      ? '▾ 收起判断依据'
+                      : '▸ 为什么是这几天？查看天象实测与命理依据'}
+                  </span>
+                  <span className="rhythm-evidence-inline">{activeWin.evidenceSummary}</span>
+                </button>
+
+                {evidenceOpen && (
+                  <div className="rhythm-evidence-body">
+                    <div className="rhythm-ev-row">
+                      <span className="source-tag-pill source-tag-physical">
+                        {activeWin.physicalEvidence.tag}
+                      </span>
+                      <span>{activeWin.physicalEvidence.text}</span>
+                    </div>
+                    <div className="rhythm-ev-row">
+                      <span className="source-tag-pill source-tag-symbolic">
+                        {activeWin.symbolicEvidence.tag}
+                      </span>
+                      <span>{activeWin.symbolicEvidence.text}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            /* Quiet-Day Card with Direct Jump to Next Peak */
+            <>
+              <div className="rhythm-card-head">
+                <div className="rhythm-card-title-col">
+                  <div className="rhythm-card-badges">
+                    <span className="rhythm-span-pill mono">{dayProbe.probeDateLabel}</span>
+                    <span className="rhythm-kind-pill">平稳蓄能日</span>
+                    <span className="rhythm-bagua-pill">{dayProbe.baguaPostureLabel}</span>
+                  </div>
+                  <h4 className="serif rhythm-card-title">{dayProbe.quietHeadline}</h4>
+                </div>
+                <div className="rhythm-score-box">
+                  <div className="rhythm-score-num mono">
+                    {Math.round(dayProbe.intensity)}
+                    <span>/100</span>
+                  </div>
+                  <div className="rhythm-score-cap">平稳节律值</div>
+                </div>
+              </div>
+
+              <div className="rhythm-verdict-banner">
+                <p style={{ margin: 0 }}>{dayProbe.quietVerdict}</p>
+                {dayProbe.nextWindow && (
+                  <button
+                    type="button"
+                    className="rhythm-jump-next-btn"
+                    onClick={() => selectWindow(dayProbe.nextWindow!.id)}
+                  >
+                    距离下一个重要窗口「{dayProbe.nextWindow.hookTitle}」还有{' '}
+                    {dayProbe.nextWindow.daysUntil} 天 → 点击直达
+                  </button>
+                )}
+              </div>
+
+              <div className="rhythm-action-grid">
+                <div className="rhythm-act-block do-block">
+                  <div className="rhythm-act-head">
+                    <strong className="rhythm-act-title">✓ 今天适合做</strong>
+                    <span className="source-tag-pill source-tag-action">[行动参考]</span>
+                  </div>
+                  <ul className="rhythm-act-list">
+                    {dayProbe.quietDoList.map((item, idx) => (
+                      <li key={`qdo-${idx}`}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="rhythm-act-block avoid-block">
+                  <div className="rhythm-act-head">
+                    <strong className="rhythm-act-title">⚠ 留意一点</strong>
+                    <span className="source-tag-pill source-tag-action">[行动参考]</span>
+                  </div>
+                  <ul className="rhythm-act-list">
+                    {dayProbe.quietAvoidList.map((item, idx) => (
+                      <li key={`qav-${idx}`}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="rhythm-act-block energy-block">
+                  <div className="rhythm-act-head">
+                    <strong className="rhythm-act-title">✦ 精力抓手</strong>
+                    <span className="source-tag-pill source-tag-action">[行动参考]</span>
+                  </div>
+                  <ul className="rhythm-act-list">
+                    {dayProbe.quietEnergyList.map((item, idx) => (
+                      <li key={`qen-${idx}`}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              <div className="rhythm-evidence-drawer">
+                <button
+                  type="button"
+                  className="rhythm-evidence-toggle"
+                  aria-expanded={evidenceOpen}
+                  onClick={() => setEvidenceOpen((v) => !v)}
+                >
+                  <span className="rhythm-evidence-trigger">
+                    {evidenceOpen ? '▾ 收起当日依据' : '▸ 查看当日天象实测与岁运依据'}
+                  </span>
+                  <span className="rhythm-evidence-inline">
+                    {activeDayun ? `${activeDayun.ganZhi}大运` : '起运前阶段'} · {liunian.ganZhi}流年 ·{' '}
+                    {liuyue.ganZhi}流月 × {dayProbe.baguaPostureLabel}
+                  </span>
+                </button>
+
+                {evidenceOpen && (
+                  <div className="rhythm-evidence-body">
+                    <div className="rhythm-ev-row">
+                      <span className="source-tag-pill source-tag-physical">
+                        {dayProbe.quietPhysicalEvidence.tag}
+                      </span>
+                      <span>{dayProbe.quietPhysicalEvidence.text}</span>
+                    </div>
+                    <div className="rhythm-ev-row">
+                      <span className="source-tag-pill source-tag-symbolic">
+                        {dayProbe.quietSymbolicEvidence.tag}
+                      </span>
+                      <span>{dayProbe.quietSymbolicEvidence.text}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </article>
+
+        {/* 3. Bottom Collapsible Complete 10-Year DaYun & Raw Western Transit Drawer */}
+        <div className="rhythm-details-drawer">
+          <button
+            type="button"
+            className="details-drawer-toggle"
+            aria-expanded={showFullDetails}
+            onClick={() => setShowFullDetails((v) => !v)}
+          >
+            {showFullDetails
+              ? '▾ 收起完整十年大运与原始天文明细'
+              : `▸ 展开完整十年大运与原始天文明细（全部十年大运 · ${transits.retrogrades.length} 段逆行 · ${transits.ingresses.length} 次换座 · ${transits.aspects.length} 次相位）`}
+          </button>
+
+          {showFullDetails && (
+            <div className="rhythm-details-grid">
+              {/* Eastern 10-Year DaYun Cycles 1:1 Synced to Probed Date */}
+              <div className="rhythm-detail-panel">
+                <div className="rhythm-detail-head">
+                  <strong>东方历法 · 十年大运与岁运</strong>
+                  <span className="pill-tag pill-bronze">
+                    当前探测日期：{dayProbe.probeDateLabel}
+                  </span>
+                </div>
+
+                <div className="rhythm-dayun-hero">
+                  <div className="rhythm-dayun-meta">
+                    <span>排运方向：{dayun.isForward ? '顺排' : '逆排'}</span>
+                    <span className="mono">
+                      起运：{dayun.startAgeYears}岁 {dayun.startAgeMonths}月 {dayun.startAgeDays}天
+                    </span>
+                  </div>
+                  {activeDayun ? (
+                    <>
+                      <div className="rhythm-dayun-current">
+                        <strong className="serif">当前十年大运：{activeDayun.ganZhi}</strong>
+                        <span className="mono">
+                          {activeDayun.startYear}–{activeDayun.endYear}（已行{' '}
+                          {(activeDayunProgress * 100).toFixed(1)}%）
+                        </span>
+                      </div>
+                      <div className="dayun-progress-track">
+                        <div
+                          className="dayun-progress-fill"
+                          style={{ width: `${clamp(activeDayunProgress * 100, 0, 100)}%` }}
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <div className="rhythm-dayun-pre">
+                      当前探测日期早于交运日期，处于起运前阶段。
+                    </div>
+                  )}
+                  <div className="rhythm-dayun-pillars">
+                    <span>流年：{liunian.ganZhi}年（{liunian.year}）</span>
+                    <span>流月：{liuyue.ganZhi}月（{liuyue.solarTermName}）</span>
+                    <span>当令卦势：{dayProbe.baguaPostureLabel}</span>
+                  </div>
+                </div>
+
+                <div className="dayun-cycles-grid">
+                  {dayun.cycles.map((cycle) => {
+                    const isAct = activeDayun !== null && activeDayun.index === cycle.index;
+                    return (
+                      <div
+                        key={cycle.index}
+                        className={`dayun-cycle-card ${isAct ? 'active' : ''}`}
+                      >
+                        <span className="dayun-cycle-gz">{cycle.ganZhi}</span>
+                        <span className="dayun-cycle-age">
+                          {cycle.startAge}–{cycle.endAge}岁
+                        </span>
+                        <span className="dayun-cycle-age">
+                          {cycle.startYear}–{cycle.endYear}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Western Raw Transit Lists */}
+              <div className="rhythm-detail-panel">
+                <div className="rhythm-detail-head">
+                  <strong>西方天文 · 完整行运记录</strong>
+                  <div className="seg-group" role="tablist" aria-label="西方明细切换">
+                    <button
+                      type="button"
+                      className={`seg-btn ${westernTab === 'retrogrades' ? 'active' : ''}`}
+                      onClick={() => setWesternTab('retrogrades')}
+                    >
+                      逆行 ({filteredRetrogrades.length})
+                    </button>
+                    <button
+                      type="button"
+                      className={`seg-btn ${westernTab === 'ingresses' ? 'active' : ''}`}
+                      onClick={() => setWesternTab('ingresses')}
+                    >
+                      换座 ({filteredIngresses.length})
+                    </button>
+                    <button
+                      type="button"
+                      className={`seg-btn ${westernTab === 'aspects' ? 'active' : ''}`}
+                      onClick={() => setWesternTab('aspects')}
+                    >
+                      相位 ({filteredAspects.length})
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rhythm-planet-filter">
+                  <button
+                    type="button"
+                    className={`compass-toggle-btn ${planetFilter === 'ALL' ? 'active' : ''}`}
+                    onClick={() => setPlanetFilter('ALL')}
+                  >
+                    全五星
+                  </button>
+                  {FIVE_PLANETS_ORDER.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      className={`compass-toggle-btn ${planetFilter === p ? 'active' : ''}`}
+                      onClick={() => setPlanetFilter(p)}
+                    >
+                      {BODY_DISPLAY_META[p].glyph} {BODY_DISPLAY_META[p].westernCn}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="rhythm-raw-list">
+                  {westernTab === 'retrogrades' &&
+                    (filteredRetrogrades.length === 0 ? (
+                      <div className="rhythm-raw-empty">当前筛选条件下该年度无逆行周期。</div>
+                    ) : (
+                      filteredRetrogrades.map((rx, idx) => {
+                        const meta = BODY_DISPLAY_META[rx.planet];
+                        return (
+                          <div key={`rx-${rx.planet}-${idx}`} className="rhythm-raw-item">
+                            <strong>
+                              <span style={{ color: meta.color }}>{meta.glyph}</span>{' '}
+                              {meta.westernCn}视逆行周期
+                            </strong>
+                            <span className="mono">
+                              {formatHumanDate(rx.stationRetrogradeUtc)} —{' '}
+                              {formatHumanDate(rx.stationDirectUtc)}
+                            </span>
+                          </div>
+                        );
+                      })
+                    ))}
+
+                  {westernTab === 'ingresses' &&
+                    (filteredIngresses.length === 0 ? (
+                      <div className="rhythm-raw-empty">当前筛选条件下该年度无换座记录。</div>
+                    ) : (
+                      filteredIngresses.map((ing, idx) => {
+                        const meta = BODY_DISPLAY_META[ing.planet];
+                        const toSec = KNOWLEDGE_DICT.zodiacSectors[ing.toSectorIndex];
+                        const dig = lookupClassicalDignity(ing.planet, ing.toSectorIndex);
+                        return (
+                          <div key={`ing-${ing.planet}-${idx}`} className="rhythm-raw-item">
+                            <strong>
+                              <span style={{ color: meta.color }}>{meta.glyph}</span>{' '}
+                              {meta.westernCn}入{toSec?.zodiacCn}（{dig.labelCn}）
+                            </strong>
+                            <span className="mono">{formatHumanDate(ing.utcIso)}</span>
+                          </div>
+                        );
+                      })
+                    ))}
+
+                  {westernTab === 'aspects' &&
+                    (filteredAspects.length === 0 ? (
+                      <div className="rhythm-raw-empty">当前筛选条件下该年度无精确本命相位。</div>
+                    ) : (
+                      filteredAspects.slice(0, 30).map((asp, idx) => {
+                        const meta = BODY_DISPLAY_META[asp.transitPlanet];
+                        return (
+                          <div key={`asp-${asp.transitPlanet}-${idx}`} className="rhythm-raw-item">
+                            <strong>
+                              <span style={{ color: meta.color }}>{meta.glyph}</span>{' '}
+                              {meta.westernCn} {ASPECT_LABELS[asp.aspectDeg]}{' '}
+                              {NATAL_TARGET_CN[asp.natalTarget] ?? asp.natalTarget}
+                            </strong>
+                            <span className="mono">{formatHumanDate(asp.exactUtcIso)}</span>
+                          </div>
+                        );
+                      })
+                    ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

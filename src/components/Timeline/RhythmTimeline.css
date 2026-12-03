@@ -1,0 +1,649 @@
+/* ==========================================================================
+   Act 3 V3 — RhythmTimelineSection (Mobile-First Waveform + Style A Hero)
+   ========================================================================== */
+
+.rhythm-v3-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.rhythm-v3-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rhythm-v3-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.rhythm-controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.rhythm-date-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.rhythm-date-input {
+  width: 146px;
+  height: 34px;
+  font-size: 12.5px;
+}
+
+.rhythm-v3-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* 1. Interactive Waveform & Peak Chips Stage */
+.rhythm-wave-stage {
+  background: linear-gradient(180deg, rgba(14, 18, 26, 0.96) 0%, rgba(10, 13, 19, 0.98) 100%);
+  border: 1px solid var(--border-ink);
+  border-radius: var(--radius-md);
+  padding: 15px 15px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rhythm-wave-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rhythm-wave-count {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.rhythm-wave-count strong {
+  color: #f5ebd4;
+}
+
+.rhythm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.rhythm-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.rhythm-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+/* Curiosity Peak Cards Rail */
+.rhythm-peaks-rail {
+  display: grid;
+  grid-template-columns: repeat(var(--peak-cols, 4), minmax(0, 1fr));
+  gap: 9px;
+  padding-top: 6px;
+}
+
+.rhythm-peak-chip {
+  appearance: none;
+  position: relative;
+  text-align: left;
+  background: rgba(22, 28, 38, 0.9);
+  border: 1px solid rgba(236, 229, 213, 0.12);
+  border-radius: 10px;
+  padding: 11px 12px;
+  cursor: pointer;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.rhythm-peak-chip:hover {
+  transform: translateY(-2px);
+  border-color: rgba(210, 174, 112, 0.48);
+}
+
+.rhythm-peak-chip.active {
+  background: linear-gradient(135deg, rgba(32, 42, 56, 0.98), rgba(20, 26, 36, 0.98));
+  border-color: var(--chip-accent, var(--accent-bronze));
+  box-shadow: 0 0 0 1px var(--chip-accent, var(--accent-bronze)), 0 8px 22px rgba(0, 0, 0, 0.45);
+  transform: translateY(-2px);
+}
+
+.rhythm-peak-crown {
+  position: absolute;
+  top: -8px;
+  right: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #d2ae70;
+  color: #0b0d10;
+}
+
+.rhythm-peak-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 5px;
+}
+
+.rhythm-peak-date {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.rhythm-peak-score {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: var(--chip-accent, var(--accent-bronze));
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.rhythm-peak-hook {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.35;
+  margin-bottom: 5px;
+}
+
+.rhythm-peak-kind {
+  font-size: 11px;
+  color: var(--chip-accent, var(--accent-bronze));
+}
+
+/* SVG Waveform */
+.rhythm-svg-wrap {
+  width: 100%;
+  cursor: pointer;
+  user-select: none;
+}
+
+.rhythm-wave-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.rhythm-win-band {
+  cursor: pointer;
+}
+
+/* Free-Day Scrubber */
+.rhythm-scrubber-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(236, 229, 213, 0.09);
+}
+
+.rhythm-scrubber-label {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.rhythm-scrubber-range {
+  flex: 1;
+}
+
+.rhythm-day-badge {
+  font-size: 11.5px;
+  color: #e6cb96;
+  background: rgba(210, 174, 112, 0.12);
+  border: 1px solid rgba(210, 174, 112, 0.28);
+  padding: 2px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+/* 2. RESULT-FIRST STYLE A ACTION HERO CARD */
+.rhythm-action-hero {
+  background: linear-gradient(160deg, #171e29 0%, #11151d 55%, #0e1218 100%);
+  border: 1px solid rgba(210, 174, 112, 0.34);
+  border-radius: var(--radius-md);
+  padding: 20px 22px 18px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.rhythm-action-hero::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--card-accent, #64bfa8), transparent);
+}
+
+.rhythm-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.rhythm-card-title-col {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rhythm-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.rhythm-span-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #f4ecda;
+}
+
+.rhythm-kind-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: var(--card-accent, #64bfa8);
+  background: var(--card-accent-soft, rgba(100, 191, 168, 0.16));
+  border: 1px solid var(--card-accent-border, rgba(100, 191, 168, 0.42));
+}
+
+.rhythm-bagua-pill {
+  font-size: 11.5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: #e7cca0;
+  background: rgba(201, 166, 107, 0.13);
+  border: 1px solid rgba(201, 166, 107, 0.3);
+}
+
+.rhythm-card-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #faf5e8;
+  line-height: 1.35;
+}
+
+.rhythm-score-box {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.rhythm-score-num {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--card-accent, #64bfa8);
+  line-height: 1;
+}
+
+.rhythm-score-num span {
+  font-size: 13px;
+  opacity: 0.65;
+}
+
+.rhythm-score-cap {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+.rhythm-verdict-banner {
+  font-size: 16.5px;
+  font-weight: 500;
+  line-height: 1.65;
+  color: #fbf7ee;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 3.5px solid var(--card-accent, #64bfa8);
+  padding: 13px 16px;
+  border-radius: 0 10px 10px 0;
+}
+
+.rhythm-jump-next-btn {
+  appearance: none;
+  margin-top: 10px;
+  min-height: 40px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(210, 174, 112, 0.18);
+  border: 1px solid rgba(210, 174, 112, 0.45);
+  color: #f3dba4;
+  font-size: 13px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+}
+
+.rhythm-jump-next-btn:hover {
+  background: rgba(210, 174, 112, 0.28);
+}
+
+/* Dominant 3 Concrete Action Columns (Style A) */
+.rhythm-action-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 0.9fr;
+  gap: 12px;
+}
+
+.rhythm-act-block {
+  border-radius: 11px;
+  padding: 15px 16px;
+  border: 1px solid var(--border-ink);
+  background: rgba(11, 14, 20, 0.74);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rhythm-act-block.do-block {
+  border-color: rgba(100, 191, 168, 0.36);
+  background: linear-gradient(180deg, rgba(100, 191, 168, 0.1) 0%, rgba(11, 14, 20, 0.78) 100%);
+}
+
+.rhythm-act-block.avoid-block {
+  border-color: rgba(226, 157, 78, 0.34);
+  background: linear-gradient(180deg, rgba(226, 157, 78, 0.09) 0%, rgba(11, 14, 20, 0.78) 100%);
+}
+
+.rhythm-act-block.energy-block {
+  border-color: rgba(111, 167, 214, 0.32);
+  background: linear-gradient(180deg, rgba(111, 167, 214, 0.09) 0%, rgba(11, 14, 20, 0.78) 100%);
+}
+
+.rhythm-act-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.rhythm-act-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.do-block .rhythm-act-title { color: #7cd6bf; }
+.avoid-block .rhythm-act-title { color: #f0b56a; }
+.energy-block .rhythm-act-title { color: #8ec0e8; }
+
+.rhythm-act-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rhythm-act-list li {
+  font-size: 15px;
+  line-height: 1.62;
+  color: #f4eee1;
+  padding-left: 16px;
+  position: relative;
+}
+
+.rhythm-act-list li::before {
+  content: '•';
+  position: absolute;
+  left: 2px;
+  font-weight: 700;
+}
+
+.do-block .rhythm-act-list li::before { color: #7cd6bf; }
+.avoid-block .rhythm-act-list li::before { color: #f0b56a; }
+.energy-block .rhythm-act-list li::before { color: #8ec0e8; }
+
+/* Collapsible Process Evidence Footer */
+.rhythm-evidence-drawer {
+  border-top: 1px solid rgba(236, 229, 213, 0.09);
+  padding-top: 11px;
+}
+
+.rhythm-evidence-toggle {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 12px;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  text-align: left;
+  padding: 4px 0;
+}
+
+.rhythm-evidence-toggle:hover {
+  color: var(--accent-bronze);
+}
+
+.rhythm-evidence-inline {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.rhythm-evidence-body {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--border-ink);
+  background: rgba(9, 11, 16, 0.76);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.rhythm-ev-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* 3. Bottom Collapsed DaYun & Raw Transit Drawer */
+.rhythm-details-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rhythm-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.rhythm-detail-panel {
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-ink);
+  background: var(--bg-panel-recessed);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rhythm-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.rhythm-dayun-hero {
+  padding: 11px 12px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-bronze);
+  background: rgba(201, 166, 107, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rhythm-dayun-meta,
+.rhythm-dayun-current,
+.rhythm-dayun-pillars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.rhythm-dayun-current strong {
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+.rhythm-dayun-pre {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.rhythm-planet-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.rhythm-raw-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.rhythm-raw-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-ink);
+  background: var(--bg-panel);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.rhythm-raw-item strong {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.rhythm-raw-empty {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  padding: 10px;
+}
+
+/* Mobile-First Responsive Rules (375px - 768px) */
+@media (max-width: 900px) {
+  .rhythm-action-grid,
+  .rhythm-details-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .rhythm-controls-bar {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .rhythm-date-input {
+    height: 44px;
+    font-size: 16px;
+    width: 158px;
+  }
+  .rhythm-controls-bar .seg-btn {
+    min-height: 42px;
+  }
+  /* Horizontal Snap-Scroll Carousel for Curiosity Peak Chips on Phones */
+  .rhythm-peaks-rail {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    gap: 10px;
+    padding: 10px 2px 6px;
+  }
+  .rhythm-peak-chip {
+    flex: 0 0 76%;
+    scroll-snap-align: center;
+    min-height: 92px;
+  }
+  .rhythm-action-hero {
+    padding: 16px 14px;
+  }
+  .rhythm-card-title {
+    font-size: 19px;
+  }
+  .rhythm-verdict-banner {
+    font-size: 15.5px;
+    padding: 11px 13px;
+  }
+  .rhythm-act-list li {
+    font-size: 15.5px;
+  }
+  .rhythm-scrubber-label {
+    display: none;
+  }
+}
