@@ -1331,7 +1331,7 @@ export const ArmillaryWheel: React.FC<ArmillaryWheelProps> = ({
                 {node.degText}
               </text>
 
-              <title>{`${meta.westernCn} · ${meta.easternName} [Layer 2 符号隐喻: ${meta.wuXingBadge}] · 视黄经 ${state.apparentEclipticLongitudeDeg.toFixed(2)}° · 速度 ${state.longitudeSpeedDegPerDay.toFixed(3)}°/日 · 几何地平高度 ${state.altitudeDeg.toFixed(1)}° (${state.isAboveHorizon ? '在地平线上，几何高度 ≥ 0°' : '在地平线下，几何高度 < 0°'}) · 方位角 ${state.azimuthDeg.toFixed(1)}°`}</title>
+              <title>{`${meta.westernCn} · ${meta.easternName} [符号隐喻: ${meta.wuXingBadge}] · 视黄经 ${state.apparentEclipticLongitudeDeg.toFixed(2)}° · 速度 ${state.longitudeSpeedDegPerDay.toFixed(3)}°/日 · 几何地平高度 ${state.altitudeDeg.toFixed(1)}° (${state.isAboveHorizon ? '在地平线上，几何高度 ≥ 0°' : '在地平线下，几何高度 < 0°'}) · 方位角 ${state.azimuthDeg.toFixed(1)}°`}</title>
             </g>
           );
         })}

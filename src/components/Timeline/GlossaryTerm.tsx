@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 export type GlossaryKey =
   | 'dayun'
@@ -55,28 +55,95 @@ interface GlossaryTermProps {
   children: React.ReactNode;
 }
 
+const VIEWPORT_MARGIN = 12;
+const POPOVER_MAX_WIDTH = 260;
+
 export const GlossaryTerm: React.FC<GlossaryTermProps> = ({ termKey, children }) => {
   const [open, setOpen] = useState(false);
+  const [coords, setCoords] = useState<{
+    left: number;
+    width: number;
+    top?: number;
+    bottom?: number;
+  } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const entry = GLOSSARY_ENTRIES[termKey];
+
+  const computeViewportPosition = useCallback(() => {
+    const el = triggerRef.current;
+    if (!el || typeof window === 'undefined') return;
+    const rect = el.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const width = Math.min(POPOVER_MAX_WIDTH, Math.max(180, vw - VIEWPORT_MARGIN * 2));
+    const idealLeft = rect.left + rect.width / 2 - width / 2;
+    const clampedLeft = Math.max(
+      VIEWPORT_MARGIN,
+      Math.min(vw - width - VIEWPORT_MARGIN, idealLeft),
+    );
+
+    if (rect.top < 120) {
+      setCoords({ left: clampedLeft, width, top: rect.bottom + 8 });
+    } else {
+      setCoords({ left: clampedLeft, width, bottom: vh - rect.top + 8 });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    computeViewportPosition();
+    const handleReposition = () => computeViewportPosition();
+    const handleScroll = () => setOpen(false);
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleScroll);
+    };
+  }, [open, computeViewportPosition]);
 
   return (
     <span
       className="glossary-term-wrap"
-      onMouseEnter={() => setOpen(true)}
+      onMouseEnter={() => {
+        computeViewportPosition();
+        setOpen(true);
+      }}
       onMouseLeave={() => setOpen(false)}
     >
       <button
+        ref={triggerRef}
         type="button"
         className="glossary-trigger"
         title={`${entry.title}：${entry.plainText}`}
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          computeViewportPosition();
+          setOpen((v) => !v);
+        }}
         onBlur={() => setOpen(false)}
       >
         {children}
       </button>
       {open && (
-        <span className="glossary-popover" role="tooltip">
+        <span
+          className="glossary-popover"
+          role="tooltip"
+          style={
+            coords
+              ? {
+                  position: 'fixed',
+                  left: `${coords.left}px`,
+                  width: `${coords.width}px`,
+                  ...(coords.top !== undefined ? { top: `${coords.top}px`, bottom: 'auto' } : {}),
+                  ...(coords.bottom !== undefined
+                    ? { bottom: `${coords.bottom}px`, top: 'auto' }
+                    : {}),
+                  transform: 'none',
+                }
+              : undefined
+          }
+        >
           <strong>{entry.title}</strong>
           <span>{entry.plainText}</span>
         </span>

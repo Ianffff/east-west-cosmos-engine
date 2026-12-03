@@ -5,6 +5,7 @@ import type {
   ExactAspectDeg,
   FivePlanetId,
 } from '../../../types/cosmos.schema';
+import { evaluateTimelineProbe } from '../../engine/timelineProbe';
 import {
   BODY_DISPLAY_META,
   FIVE_PLANETS_ORDER,
@@ -23,6 +24,7 @@ interface DualTrackTimelineProps {
   snapshot: CosmosSnapshot;
   referenceUtcIso: string;
   transitMode: TransitWindowMode;
+  defaultShowFullDetails?: boolean;
   onChangeReferenceDate: (nextUtcIso: string) => void;
   onChangeTransitMode: (mode: TransitWindowMode) => void;
 }
@@ -61,18 +63,19 @@ export const DualTrackTimeline: React.FC<DualTrackTimelineProps> = ({
   snapshot,
   referenceUtcIso,
   transitMode,
+  defaultShowFullDetails = false,
   onChangeReferenceDate,
   onChangeTransitMode,
 }) => {
   const [probeUtcIso, setProbeUtcIso] = useState<string>(referenceUtcIso);
-  const [showFullDetails, setShowFullDetails] = useState<boolean>(false);
+  const [showFullDetails, setShowFullDetails] = useState<boolean>(defaultShowFullDetails);
   const [westernTab, setWesternTab] = useState<WesternSubTab>('retrogrades');
   const [planetFilter, setPlanetFilter] = useState<FivePlanetId | 'ALL'>('ALL');
   const [aspectFilter, setAspectFilter] = useState<ExactAspectDeg | 'ALL'>('ALL');
 
   const { transits } = snapshot.layer1;
   const { bazi } = snapshot.layer2;
-  const { currentTimeline, dayun } = bazi;
+  const { dayun } = bazi;
 
   // Keep probe instant aligned when anchor date or transit range shifts
   useEffect(() => {
@@ -86,11 +89,26 @@ export const DualTrackTimeline: React.FC<DualTrackTimelineProps> = ({
     }
   }, [referenceUtcIso, transits.range.startUtc, transits.range.endUtc]);
 
-  // BUGFIX: Resolve active DaYun strictly by `cycle.index === currentDayunIndex` (NOT array index!)
-  const activeDayun =
-    currentTimeline.currentDayunIndex !== null
-      ? dayun.cycles.find((c) => c.index === currentTimeline.currentDayunIndex) ?? null
-      : null;
+  const effectiveProbeIso = useMemo(() => {
+    const startMs = Date.parse(transits.range.startUtc);
+    const endMs = Date.parse(transits.range.endUtc);
+    const rawMs = Date.parse(probeUtcIso);
+    const clampedMs = Number.isFinite(rawMs)
+      ? Math.max(startMs, Math.min(endMs, rawMs))
+      : startMs;
+    return new Date(clampedMs).toISOString();
+  }, [probeUtcIso, transits.range.startUtc, transits.range.endUtc]);
+
+  // Single source of truth for SingleAxisTimeline, expanded DaYun hero, and cycle highlight (V2-03)
+  const probeResult = useMemo(
+    () => evaluateTimelineProbe(snapshot, effectiveProbeIso),
+    [snapshot, effectiveProbeIso],
+  );
+
+  const activeDayun = probeResult.eastern.activeDayun;
+  const activeDayunProgress = probeResult.eastern.activeDayunProgress;
+  const activeLiunian = probeResult.eastern.liunian;
+  const activeLiuyue = probeResult.eastern.liuyue;
 
   const filteredRetrogrades = useMemo(
     () =>
@@ -168,7 +186,8 @@ export const DualTrackTimeline: React.FC<DualTrackTimelineProps> = ({
           {/* 1. Primary V2 Unified Single-Axis Space-Time Probe */}
           <SingleAxisTimeline
             snapshot={snapshot}
-            probeUtcIso={probeUtcIso}
+            probeUtcIso={effectiveProbeIso}
+            probeResult={probeResult}
             onChangeProbeUtcIso={setProbeUtcIso}
           />
 
@@ -192,12 +211,13 @@ export const DualTrackTimeline: React.FC<DualTrackTimelineProps> = ({
 
             {showFullDetails && (
               <div className="dual-tracks-grid">
-                {/* LEFT COLUMN: Complete Eastern DaYun & Annual Pillars */}
+                {/* LEFT COLUMN: Complete Eastern DaYun & Annual Pillars (Synced 1:1 with probeResult) */}
                 <div className="obs-panel">
                   <div className="obs-panel-header">
                     <h4 className="obs-panel-title">
                       <span>东方历法 · 十年大运与岁运明细</span>
                     </h4>
+                    <span className="pill-tag pill-bronze">{probeResult.probeDateLabel}</span>
                   </div>
 
                   <div className="obs-panel-body">
@@ -244,27 +264,27 @@ export const DualTrackTimeline: React.FC<DualTrackTimelineProps> = ({
                             </span>
                             <span className="mono" style={{ fontSize: 12, color: 'var(--accent-bronze)' }}>
                               {activeDayun.startYear}–{activeDayun.endYear}（已行{' '}
-                              {(currentTimeline.currentDayunProgress * 100).toFixed(1)}%）
+                              {(activeDayunProgress * 100).toFixed(1)}%）
                             </span>
                           </div>
                           <div className="dayun-progress-track">
                             <div
                               className="dayun-progress-fill"
-                              style={{ width: `${clampPct(currentTimeline.currentDayunProgress * 100)}%` }}
+                              style={{ width: `${clampPct(activeDayunProgress * 100)}%` }}
                             />
                           </div>
                         </>
                       ) : (
                         <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 4 }}>
-                          当前观测日早于起运日期，尚处于童限阶段。
+                          当前探测时刻早于起运日期，尚处于童限阶段。
                         </div>
                       )}
                     </div>
 
-                    {/* All DaYun 10-Year Cycles */}
+                    {/* All DaYun 10-Year Cycles (Never truncated so final-cycle highlight stays visible) */}
                     <div className="dayun-cycles-grid">
-                      {dayun.cycles.slice(0, 8).map((cycle) => {
-                        const isActive = currentTimeline.currentDayunIndex === cycle.index;
+                      {dayun.cycles.map((cycle) => {
+                        const isActive = activeDayun !== null && activeDayun.index === cycle.index;
                         return (
                           <div
                             key={cycle.index}
@@ -282,7 +302,7 @@ export const DualTrackTimeline: React.FC<DualTrackTimelineProps> = ({
                       })}
                     </div>
 
-                    {/* Liunian & Liuyue */}
+                    {/* Liunian & Liuyue synced with active probe */}
                     <div className="liunian-grid">
                       <div className="liunian-card">
                         <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -292,7 +312,7 @@ export const DualTrackTimeline: React.FC<DualTrackTimelineProps> = ({
                           className="serif"
                           style={{ fontSize: 19, fontWeight: 600, color: 'var(--accent-bronze)' }}
                         >
-                          {currentTimeline.liunian.ganZhi} 年 · {currentTimeline.liunian.year}
+                          {activeLiunian.ganZhi} 年 · {activeLiunian.year}
                         </span>
                       </div>
 
@@ -301,10 +321,10 @@ export const DualTrackTimeline: React.FC<DualTrackTimelineProps> = ({
                           当令流月（按十二节切换）
                         </span>
                         <span className="serif" style={{ fontSize: 19, fontWeight: 600, color: '#74b5a4' }}>
-                          {currentTimeline.liuyue.ganZhi} 月
+                          {activeLiuyue.ganZhi} 月
                         </span>
                         <span style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
-                          {currentTimeline.liuyue.solarTermName}节气段
+                          {activeLiuyue.solarTermName}节气段
                         </span>
                       </div>
                     </div>

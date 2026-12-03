@@ -113,7 +113,7 @@ export const WuXingPentagramRadar: React.FC<WuXingPentagramRadarProps> = ({
       <div className="obs-panel-header">
         <h3 className="obs-panel-title">
           <span>五芒星五行相生相克双层雷达与四层量化明细</span>
-          <span className="layer-badge layer-badge-2">Layer 2 · 四层量化模型</span>
+          <span className="layer-badge layer-badge-2">[符号隐喻] · 四层五行量化</span>
         </h3>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {currentFieldPercentages && (

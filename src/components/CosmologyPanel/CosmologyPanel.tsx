@@ -1,14 +1,19 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import type {
   PersonalCosmologyPayload,
   SourceTag,
   WindowArchetype,
 } from '../../../types/cosmos.schema';
-import { BODY_DISPLAY_META, formatUtcDateOnly } from '../../ui/cosmosClient';
+import {
+  BODY_DISPLAY_META,
+  formatUtcDateOnly,
+  type TransitWindowMode,
+} from '../../ui/cosmosClient';
 import './CosmologyPanel.css';
 
 interface CosmologyPanelProps {
   layer3?: PersonalCosmologyPayload;
+  transitMode?: TransitWindowMode;
 }
 
 const ARCHETYPE_LABELS: Record<WindowArchetype, { cn: string; pillClass: string }> = {
@@ -29,14 +34,21 @@ function getSourceTagClass(tag: SourceTag): string {
   }
 }
 
-export const CosmologyPanel: React.FC<CosmologyPanelProps> = ({ layer3 }) => {
+export const CosmologyPanel: React.FC<CosmologyPanelProps> = ({ layer3, transitMode }) => {
   const [showRawAppendix, setShowRawAppendix] = useState<boolean>(false);
 
-  const sortedWindows = layer3
-    ? [...layer3.windows].sort((a, b) => b.personalRelevanceScore - a.personalRelevanceScore)
-    : [];
-
   const synthesis = layer3?.synthesisV2;
+  const rawWindowCount = layer3?.windows.length ?? 0;
+
+  // Lazy sorting: only sort the full raw list when appendix drawer is opened or in fallback mode (V2-12)
+  const sortedWindows = useMemo(() => {
+    if (!layer3) return [];
+    if (synthesis && !showRawAppendix) return [];
+    return [...layer3.windows].sort((a, b) => b.personalRelevanceScore - a.personalRelevanceScore);
+  }, [layer3, synthesis, showRawAppendix]);
+
+  const section2TitlePrefix =
+    transitMode === 'birth_year' ? '二 · 出生后首年核心共振窗口' : '二 · 未来一年核心共振窗口';
 
   return (
     <div className="obs-panel cosmology-panel-root">
@@ -73,16 +85,25 @@ export const CosmologyPanel: React.FC<CosmologyPanelProps> = ({ layer3 }) => {
 
               <div className="essence-split-grid">
                 <div className="essence-pillar-box bronze">
-                  <span className="essence-pillar-kicker">东方八字 · 气候与调候</span>
+                  <div className="inline-tagged-head">
+                    <span className="essence-pillar-kicker">东方八字 · 气候与调候</span>
+                    <span className="source-tag-pill source-tag-symbolic">[符号隐喻]</span>
+                  </div>
                   <p>{synthesis.natalEastWestEssence.baziCore}</p>
                 </div>
                 <div className="essence-pillar-box cobalt">
-                  <span className="essence-pillar-kicker">西方五星 · 本命敏感度</span>
+                  <div className="inline-tagged-head">
+                    <span className="essence-pillar-kicker">西方五星 · 本命敏感度</span>
+                    <span className="source-tag-pill source-tag-symbolic">[符号隐喻]</span>
+                  </div>
                   <p>{synthesis.natalEastWestEssence.planetaryResonanceCore}</p>
                 </div>
               </div>
 
-              <p className="essence-harmony-line">{synthesis.natalEastWestEssence.harmonyPrinciple}</p>
+              <div className="essence-harmony-line">
+                <span className="source-tag-pill source-tag-action">[行动参考]</span>
+                <span>{synthesis.natalEastWestEssence.harmonyPrinciple}</span>
+              </div>
 
               <div className="statement-list">
                 {synthesis.natalEastWestEssence.statements.map((stmt, idx) => (
@@ -94,18 +115,19 @@ export const CosmologyPanel: React.FC<CosmologyPanelProps> = ({ layer3 }) => {
               </div>
             </section>
 
-            {/* PART 2: Curated 3–5 East-West Synthesis Windows */}
-            {synthesis.featuredWindows.length > 0 && (
-              <section className="cosmo-chapter" aria-label="未来一年核心共振窗口">
-                <div className="cosmo-chapter-head">
-                  <span className="cosmo-chapter-num">
-                    二 · 未来一年精选合参窗口（共 {synthesis.featuredWindows.length} 个高共振节点）
-                  </span>
-                  <h4 className="cosmo-chapter-title serif">
-                    东西方节律交汇之处，见微知著
-                  </h4>
-                </div>
+            {/* PART 2: Curated 3–5 East-West Synthesis Windows (Always rendered with clear scope note) */}
+            <section className="cosmo-chapter" aria-label="核心共振窗口">
+              <div className="cosmo-chapter-head">
+                <span className="cosmo-chapter-num">
+                  {section2TitlePrefix}
+                  {synthesis.featuredWindows.length > 0
+                    ? `（精选 ${synthesis.featuredWindows.length} 个高共振节点）`
+                    : ''}
+                </span>
+                <h4 className="cosmo-chapter-title serif">东西方节律交汇之处，见微知著</h4>
+              </div>
 
+              {synthesis.featuredWindows.length > 0 ? (
                 <div className="featured-windows-stack">
                   {synthesis.featuredWindows.map((win) => {
                     const arch = ARCHETYPE_LABELS[win.archetype];
@@ -134,14 +156,20 @@ export const CosmologyPanel: React.FC<CosmologyPanelProps> = ({ layer3 }) => {
                           <span className={`pill-tag ${arch.pillClass}`}>{arch.cn}</span>
                         </div>
 
-                        {/* East-West Parallel Context */}
+                        {/* East-West Parallel Context — Each block carries its adjacent source tag (V2-08) */}
                         <div className="featured-context-grid">
                           <div className="featured-context-item">
-                            <span className="featured-context-label">东方岁运脉络</span>
+                            <div className="inline-tagged-head">
+                              <span className="featured-context-label">东方岁运脉络</span>
+                              <span className="source-tag-pill source-tag-symbolic">[符号隐喻]</span>
+                            </div>
                             <p>{win.easternContext}</p>
                           </div>
                           <div className="featured-context-item">
-                            <span className="featured-context-label">西方行运脉络</span>
+                            <div className="inline-tagged-head">
+                              <span className="featured-context-label">西方行运脉络</span>
+                              <span className="source-tag-pill source-tag-symbolic">[符号隐喻]</span>
+                            </div>
                             <p>{win.westernContext}</p>
                           </div>
                         </div>
@@ -168,18 +196,27 @@ export const CosmologyPanel: React.FC<CosmologyPanelProps> = ({ layer3 }) => {
                           </div>
                         </div>
 
-                        {/* People / Work / Resources Actionable Lenses */}
+                        {/* People / Work / Resources Actionable Lenses — Each tagged [行动参考] (V2-08) */}
                         <div className="featured-impact-row">
                           <div className="featured-impact-cell">
-                            <span>人 · 关系沟通</span>
+                            <div className="inline-tagged-head">
+                              <span className="featured-impact-title">人 · 关系沟通</span>
+                              <span className="source-tag-pill source-tag-action">[行动参考]</span>
+                            </div>
                             <p>{win.impactOnPeople}</p>
                           </div>
                           <div className="featured-impact-cell">
-                            <span>事 · 节奏推进</span>
+                            <div className="inline-tagged-head">
+                              <span className="featured-impact-title">事 · 节奏推进</span>
+                              <span className="source-tag-pill source-tag-action">[行动参考]</span>
+                            </div>
                             <p>{win.impactOnWork}</p>
                           </div>
                           <div className="featured-impact-cell">
-                            <span>物 · 精力与资源</span>
+                            <div className="inline-tagged-head">
+                              <span className="featured-impact-title">物 · 精力与资源</span>
+                              <span className="source-tag-pill source-tag-action">[行动参考]</span>
+                            </div>
                             <p>{win.impactOnResources}</p>
                           </div>
                         </div>
@@ -187,8 +224,17 @@ export const CosmologyPanel: React.FC<CosmologyPanelProps> = ({ layer3 }) => {
                     );
                   })}
                 </div>
-              </section>
-            )}
+              ) : (
+                <div className="empty-windows-notice" role="status">
+                  <span className="source-tag-pill source-tag-action">[行动参考]</span>
+                  <p>
+                    {transitMode === 'birth_year'
+                      ? '当前处于「出生后第一年」历史回看模式，该区间早于所选观测起点，因此未筛出面向未来的核心行动窗口；如需查看未来 12 个月的 3–5 个精选合参窗口，请在上方时空推演栏切换回「观测日起未来一年」。'
+                      : '当前选定的观测区间内未检测到高共振行运窗口；可调整上方观测起点或切换至「观测日起未来一年」以查看完整节律窗口。'}
+                  </p>
+                </div>
+              )}
+            </section>
 
             {/* PART 3: Closing Philosophical Reflection — Editorial Centerpiece */}
             <section className="closing-reflection-stage" aria-label="时空流转与自我调频">
@@ -231,7 +277,7 @@ export const CosmologyPanel: React.FC<CosmologyPanelProps> = ({ layer3 }) => {
               >
                 {showRawAppendix
                   ? '▾ 收起全部原始窗口与跨文化科普注脚'
-                  : `▸ 展开全部原始窗口与科普注脚（${sortedWindows.length} 条行运记录 · ${layer3.culturalFootnotes.length} 篇历法科普）`}
+                  : `▸ 展开全部原始窗口与科普注脚（${rawWindowCount} 条行运记录 · ${layer3.culturalFootnotes.length} 篇历法科普）`}
               </button>
 
               {showRawAppendix && (

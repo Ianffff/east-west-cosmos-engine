@@ -57,12 +57,9 @@
 }
 
 .glossary-popover {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 40;
-  width: min(260px, 78vw);
+  position: fixed;
+  z-index: 60;
+  max-width: calc(100vw - 24px);
   padding: 9px 11px;
   border-radius: var(--radius-xs);
   border: 1px solid var(--border-bronze-strong);

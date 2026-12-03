@@ -182,7 +182,7 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
               </div>
             ) : (
               <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                黄赤交角 23.44° 立体层次 · 实时同步下方时间推演滑块
+                地心黄经立体示意环（倾角 23.44°）· 空间方位射线按本地真实地平高度与方位角独立投射
               </span>
             )}
 
@@ -336,7 +336,9 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
                     {compassOrientation.topLabel}
                   </span>
                   <span className="mono">
-                    黄赤交角 23.44° · 上升点 {activeEphemeris.horizon.ascendantLonDeg.toFixed(1)}°
+                    太阳实测高度 {activeEphemeris.geocentric.Sun.altitudeDeg.toFixed(1)}° · 方位{' '}
+                    {activeEphemeris.geocentric.Sun.azimuthDeg.toFixed(1)}° · 上升点{' '}
+                    {activeEphemeris.horizon.ascendantLonDeg.toFixed(1)}°
                   </span>
                 </div>
 
@@ -507,17 +509,17 @@ export const CosmosCompass: React.FC<CosmosCompassProps> = ({ snapshot }) => {
               </div>
             )}
 
-            {/* Classical Seven Ephemeris Table — Preserves explicit Layer 1 & Layer 2 separation */}
+            {/* Classical Seven Ephemeris Table — Visible source labels + semantic boundary attribute */}
             <div className="inspector-card">
               <div className="inspector-card-title">
                 <span>七政五星实时坐标（点击聚焦）</span>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                  <span className="layer-badge layer-badge-1">Layer 1 · 物理坐标</span>
-                  <span className="layer-badge layer-badge-2">Layer 2 · [符号隐喻]</span>
+                  <span className="layer-badge layer-badge-1">[物理观测] · 天文坐标</span>
+                  <span className="layer-badge layer-badge-2">[符号隐喻] · 传统五行</span>
                 </div>
               </div>
               <div className="table-scroll-wrap">
-                <table className="ephemeris-table">
+                <table className="ephemeris-table" data-coordinate-layer="Layer 1">
                   <thead>
                     <tr>
                       <th>天体</th>

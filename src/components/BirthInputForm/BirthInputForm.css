@@ -242,8 +242,27 @@
   line-height: 1.4;
 }
 
+.city-match-hint.manual {
+  color: var(--accent-bronze);
+}
+
 .city-match-hint.muted {
   color: var(--text-muted);
+}
+
+.city-unmatched-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 7px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid rgba(212, 154, 74, 0.42);
+  background: rgba(212, 154, 74, 0.08);
+  font-size: 11.5px;
+  color: var(--text-primary);
+  line-height: 1.48;
 }
 
 /* Contextual Late Zi / DST Attention Bar */
