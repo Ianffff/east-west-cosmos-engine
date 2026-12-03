@@ -806,3 +806,134 @@ export interface CosmosSnapshot {
   layer2: MetaphysicsFusionPayload;
   layer3?: PersonalCosmologyPayload;
 }
+
+// ============================================================================
+// V3.0 Additive Contracts (100% V1/V2-Backward-Compatible)
+// ============================================================================
+
+export type LaterHeavenBaguaId = '震' | '巽' | '离' | '坤' | '兑' | '乾' | '坎' | '艮';
+
+export interface LifeFireAspectLinkV3 {
+  fromIndex: number;
+  toIndex: number;
+  fromBody: ClassicalSevenBodyId;
+  toBody: ClassicalSevenBodyId;
+  kind: 'harmony' | 'tension';
+  aspectDeg: 0 | 60 | 90 | 120 | 180;
+  exactSepDeg: number;
+}
+
+export interface LifeFireRibbonV3 {
+  id: number;
+  element: WuXing;
+  basePhi: number;
+  shell: number;
+  cliffordBeta: number;
+  isCounter: boolean;
+  lonAnchorRad: number;
+  phase: number;
+  weightNorm: number;
+}
+
+export interface LifeFirePlanetNodeV3 {
+  body: ClassicalSevenBodyId;
+  cn: string;
+  glyph: string;
+  element: WuXing;
+  lonDeg: number;
+  v4: [number, number, number, number];
+}
+
+export interface LifeFireSignatureV3 {
+  fingerprintCode: string;
+  title: string;
+  baziPillarsLabel: string;
+  temperamentTag: string;
+  poeticDescription: string;
+  tag: '[符号隐喻]';
+  flowScore: number;
+  clashScore: number;
+  dominantElement: WuXing;
+  secondaryElement: WuXing;
+  weights: Record<WuXing, number>;
+  knotP: number;
+  knotQ: number;
+  lobeHarmonic: number;
+  pinchAmp: number;
+  eccentricity: number;
+  xwSpeed: number;
+  ywSpeed: number;
+  zwSpeed: number;
+  ribbons: LifeFireRibbonV3[];
+  planets4D: LifeFirePlanetNodeV3[];
+  links: LifeFireAspectLinkV3[];
+  aspectHarmonyCount: number;
+  aspectTensionCount: number;
+}
+
+export interface RhythmWindowV3 {
+  id: string;
+  startUtcIso: string;
+  peakUtcIso: string;
+  endUtcIso: string;
+  durationDays: number;
+  shortSpanLabel: string;
+  fullSpanLabel: string;
+  hookTitle: string;
+  headline: string;
+  kindLabel: string;
+  archetype: WindowArchetype;
+  personalRelevanceScore: number;
+  isAnnualPeak: boolean;
+  triggerPlanet: FivePlanetId;
+  baguaPrimary: LaterHeavenBaguaId;
+  baguaPostureLabel: string;
+  oneLineVerdict: string;
+  doList: string[];
+  avoidList: string[];
+  energyList: string[];
+  evidenceSummary: string;
+  physicalEvidence: TaggedStatement;
+  symbolicEvidence: TaggedStatement;
+}
+
+export interface RhythmDayCurvePointV3 {
+  dayIndex: number;
+  utcIso: string;
+  dateLabel: string;
+  intensity: number;
+  windowId: string | null;
+}
+
+export interface DayRhythmProbeV3 {
+  probeUtcIso: string;
+  probeDateLabel: string;
+  matchedWindow: RhythmWindowV3 | null;
+  nextWindow: {
+    id: string;
+    hookTitle: string;
+    daysUntil: number;
+    targetDayIndex: number;
+  } | null;
+  intensity: number;
+  eastern: TimelineProbeResult['eastern'];
+  baguaPrimary: LaterHeavenBaguaId;
+  baguaPostureLabel: string;
+  quietHeadline: string;
+  quietVerdict: string;
+  quietDoList: string[];
+  quietAvoidList: string[];
+  quietEnergyList: string[];
+  quietPhysicalEvidence: TaggedStatement;
+  quietSymbolicEvidence: TaggedStatement;
+}
+
+export interface PersonalRhythmV3 {
+  rangeStartUtc: string;
+  rangeEndUtc: string;
+  referenceUtcIso: string;
+  totalDays: number;
+  defaultFocusDayIndex: number;
+  windows: RhythmWindowV3[];
+  dailyIntensityCurve: RhythmDayCurvePointV3[];
+}
