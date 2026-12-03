@@ -131,52 +131,36 @@ body {
   color: var(--accent-bronze);
 }
 
-/* Layer Architecture Legend Strip */
-.layer-legend-strip {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 24px;
-}
-
-.layer-legend-card {
+/* Lightweight Single-Line Reading Guide */
+.reading-guide-bar {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 14px;
-  background: var(--bg-panel);
-  border: 1px solid var(--border-ink);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+  padding: 9px 14px;
+  margin-bottom: 28px;
   border-radius: var(--radius-sm);
+  border: 1px solid var(--border-ink);
+  background: rgba(18, 22, 30, 0.72);
 }
 
-.layer-legend-card.l1 {
-  border-left: 3px solid var(--layer1-color);
-}
-
-.layer-legend-card.l2 {
-  border-left: 3px solid var(--layer2-color);
-}
-
-.layer-legend-card.l3 {
-  border-left: 3px solid var(--layer3-color);
-}
-
-.layer-legend-text {
+.reading-guide-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 12px;
   color: var(--text-secondary);
-  line-height: 1.45;
 }
 
-.layer-legend-text strong {
-  display: block;
-  color: var(--text-primary);
-  font-weight: 500;
-  margin-bottom: 2px;
+.act-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
 /* Act Section Containers */
 .cosmos-act {
-  margin-bottom: 34px;
+  margin-bottom: 42px;
   scroll-margin-top: 20px;
 }
 

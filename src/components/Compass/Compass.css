@@ -359,6 +359,155 @@
   gap: 7px;
 }
 
+/* 3D Perspective Armillary Stage */
+.seg-btn-3d {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.badge-3d-highlight {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: #f4dfab;
+  background: rgba(201, 166, 107, 0.24);
+  border: 1px solid rgba(201, 166, 107, 0.52);
+  white-space: nowrap;
+}
+
+.compass-canvas-box.stage-3d {
+  background: radial-gradient(circle at 50% 42%, #18202c 0%, #090c11 76%);
+  border-color: var(--border-bronze-strong);
+}
+
+.armillary-3d-shell {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.armillary-3d-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.armillary-3d-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.armillary-3d-viewport {
+  width: 100%;
+  height: 540px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  cursor: grab;
+  background: radial-gradient(circle at 50% 50%, rgba(201, 166, 107, 0.08) 0%, rgba(9, 12, 17, 0.95) 72%);
+  border: 1px solid rgba(201, 166, 107, 0.22);
+}
+
+.armillary-3d-viewport:active {
+  cursor: grabbing;
+}
+
+.armillary-3d-loading {
+  width: 100%;
+  height: 540px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-bronze);
+  font-family: var(--font-serif);
+  font-size: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-bronze);
+  background: rgba(11, 14, 19, 0.72);
+}
+
+.armillary-3d-fallback {
+  width: 100%;
+  min-height: 400px;
+  padding: 24px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-bronze);
+  background: radial-gradient(circle at 50% 45%, #161d28 0%, #0a0d12 75%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.armillary-fallback-rings {
+  position: relative;
+  width: 210px;
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 520px;
+}
+
+.fallback-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1.5px solid rgba(201, 166, 107, 0.58);
+}
+
+.fallback-ring.ring-outer {
+  width: 196px;
+  height: 196px;
+  transform: rotateX(66deg);
+}
+
+.fallback-ring.ring-ecliptic {
+  width: 164px;
+  height: 164px;
+  border-color: rgba(229, 190, 115, 0.78);
+  transform: rotateX(56deg) rotateY(23deg);
+}
+
+.fallback-ring.ring-inner {
+  width: 112px;
+  height: 112px;
+  border-style: dashed;
+  border-color: rgba(114, 161, 201, 0.55);
+  transform: rotateX(62deg) rotateY(-18deg);
+}
+
+.fallback-core {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #3b7178 0%, #152b30 100%);
+  border: 1px solid rgba(116, 181, 164, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--text-primary);
+}
+
+.armillary-fallback-caption {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  max-width: 46ch;
+}
+
+.armillary-fallback-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
 @media (max-width: 1080px) {
   .compass-stage-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -368,6 +517,11 @@
 @media (max-width: 768px) {
   .compass-canvas-box {
     padding: 8px;
+  }
+
+  .armillary-3d-viewport,
+  .armillary-3d-loading {
+    height: 360px;
   }
 
   .selected-metrics-grid {

@@ -1,12 +1,18 @@
 /* ==========================================================================
-   Act 3 — Dual-Track Synchronized Timeline (Eastern + Western + Macro Era)
-   Calm bronze/amber station volatility bands — ZERO panic red alarms.
+   Act 3 — Single-Axis Space-Time Probe, Three-Culture Historical Comparison,
+   Glossary Tooltips, and Collapsible Ephemeris Details
    ========================================================================== */
 
 .timeline-stack {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
+}
+
+.timeline-body-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
 }
 
 .timeline-controls-bar {
@@ -25,25 +31,140 @@
   color: var(--text-secondary);
 }
 
-/* Shared 365-Day Synchronized Swimlane Chart */
-.swimlane-box {
-  background: var(--bg-panel-recessed);
-  border: 1px solid var(--border-bronze);
-  border-radius: var(--radius-sm);
-  padding: 14px 16px;
+/* Glossary Plain-Language Inline Tooltip */
+.glossary-term-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.glossary-trigger {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: help;
+  border-bottom: 1px dotted rgba(201, 166, 107, 0.72);
+  line-height: 1.3;
+}
+
+.glossary-trigger:hover,
+.glossary-trigger:focus-visible {
+  color: var(--accent-bronze);
+  outline: none;
+}
+
+.glossary-popover {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  width: min(260px, 78vw);
+  padding: 9px 11px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-bronze-strong);
+  background: #151a24;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+}
+
+.glossary-popover strong {
+  color: var(--accent-bronze);
+  font-size: 12px;
+}
+
+/* Single-Axis Space-Time Scrubber */
+.single-axis-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.single-axis-box {
+  background: var(--bg-panel-recessed);
+  border: 1px solid var(--border-bronze);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-width: 0;
   max-width: 100%;
 }
 
+.single-axis-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.single-axis-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.single-axis-subnote {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.single-axis-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.legend-pill-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-swatch-amber {
+  width: 14px;
+  height: 9px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(212, 154, 74, 0.55),
+    rgba(212, 154, 74, 0.55) 2px,
+    rgba(212, 154, 74, 0.16) 2px,
+    rgba(212, 154, 74, 0.16) 4px
+  );
+  border: 1px solid rgba(212, 154, 74, 0.72);
+}
+
+.legend-swatch-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-bronze);
+}
+
 .swimlane-axis-months {
   position: relative;
-  height: 20px;
-  border-bottom: 1px solid var(--border-ink);
+  height: 18px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 10.5px;
   color: var(--text-muted);
   min-width: 0;
   overflow: hidden;
@@ -56,73 +177,38 @@
   white-space: nowrap;
 }
 
-.swimlane-row {
-  display: grid;
-  grid-template-columns: 128px minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  max-width: 100%;
+.swimlane-month-tick:first-child {
+  transform: translateX(0);
 }
 
-.swimlane-row > * {
-  min-width: 0;
-  max-width: 100%;
+.swimlane-month-tick:last-child {
+  transform: translateX(-100%);
 }
 
-.swimlane-label {
-  font-size: 11.5px;
-  color: var(--text-secondary);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.swimlane-label small {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--text-muted);
-}
-
-.swimlane-track {
+.single-axis-track {
   position: relative;
-  min-height: 24px;
-  background: rgba(236, 229, 213, 0.025);
-  border: 1px solid var(--border-ink);
-  border-radius: 4px;
+  height: 36px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-subtle);
+  background: linear-gradient(180deg, rgba(236, 229, 213, 0.03) 0%, rgba(11, 14, 19, 0.85) 100%);
+  cursor: pointer;
   overflow: hidden;
-}
-
-.swimlane-eastern-band {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 10px;
-  margin: 3px;
-  padding: 2px 10px;
-  border-radius: 3px;
-  background: linear-gradient(90deg, rgba(201, 166, 107, 0.16), rgba(94, 158, 142, 0.16));
-  border: 1px solid rgba(201, 166, 107, 0.28);
-  font-size: 11px;
-  color: var(--text-primary);
-  overflow-wrap: anywhere;
 }
 
 .swimlane-rx-bar {
   position: absolute;
-  top: 5px;
-  bottom: 5px;
+  top: 9px;
+  bottom: 9px;
   border-radius: 3px;
-  background: rgba(114, 161, 201, 0.28);
+  background: rgba(114, 161, 201, 0.24);
   border: 1px solid rgba(114, 161, 201, 0.55);
 }
 
-/* Calm amber/bronze ±3 day Station high-volatility band (NEVER scary red) */
+/* Calm amber/bronze ±3 day Station high-volatility band (NEVER panic red) */
 .swimlane-station-band {
   position: absolute;
-  top: 2px;
-  bottom: 2px;
+  top: 3px;
+  bottom: 3px;
   border-radius: 2px;
   background: repeating-linear-gradient(
     -45deg,
@@ -131,29 +217,462 @@
     rgba(212, 154, 74, 0.16) 3px,
     rgba(212, 154, 74, 0.16) 6px
   );
-  border: 1px solid rgba(212, 154, 74, 0.7);
+  border: 1px solid rgba(212, 154, 74, 0.72);
 }
 
-.swimlane-marker-dot {
+.axis-milestone-dot {
   position: absolute;
   top: 50%;
-  width: 7px;
-  height: 7px;
+  width: 9px;
+  height: 9px;
+  padding: 0;
   border-radius: 50%;
+  border: 1.5px solid #0b0e13;
   transform: translate(-50%, -50%);
-  border: 1px solid #0b0d10;
+  cursor: pointer;
+  z-index: 3;
 }
 
-.swimlane-marker-diamond {
+.axis-probe-needle {
   position: absolute;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  transform: translate(-50%, -50%) rotate(45deg);
-  border: 1px solid #0b0d10;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #f0d396;
+  box-shadow: 0 0 10px rgba(240, 211, 150, 0.75);
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 4;
 }
 
-/* Two Parallel Track Detail Columns */
+.single-axis-range-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.milestone-quick-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.milestone-quick-label {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.milestone-jump-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-ink);
+  background: rgba(236, 229, 213, 0.03);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+}
+
+.milestone-jump-pill:hover,
+.milestone-jump-pill.active {
+  border-color: var(--border-bronze);
+  background: var(--accent-bronze-soft);
+  color: var(--text-primary);
+}
+
+/* Probe Intersection Slice Card */
+.probe-slice-card {
+  background: linear-gradient(180deg, rgba(201, 166, 107, 0.055) 0%, var(--bg-panel-recessed) 100%);
+  border: 1px solid var(--border-bronze);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.probe-slice-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-ink);
+}
+
+.probe-slice-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.probe-slice-eyebrow {
+  font-size: 11.5px;
+  color: var(--accent-bronze);
+}
+
+.probe-slice-date {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.probe-pillars-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.probe-pillar-chip {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-ink);
+  background: rgba(11, 14, 19, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 126px;
+}
+
+.probe-pillar-chip.bronze {
+  border-color: var(--border-bronze);
+  background: rgba(201, 166, 107, 0.09);
+}
+
+.probe-pillar-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.probe-pillar-chip strong {
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.probe-pillar-sub {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.probe-western-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.probe-western-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.probe-western-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.probe-summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* People / Work / Resources Impact Matrix */
+.impact-matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.impact-card {
+  padding: 13px 15px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-ink);
+  background: rgba(11, 14, 19, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.impact-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.impact-card p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.65;
+}
+
+.probe-reflection-box {
+  padding: 13px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(116, 181, 164, 0.28);
+  background: rgba(94, 158, 142, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.probe-reflection-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--layer3-color);
+}
+
+.probe-reflection-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--text-primary);
+  line-height: 1.6;
+}
+
+/* Three-Culture Historical & Classical Comparison */
+.historical-epoch-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 6px;
+}
+
+.section-subhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+
+.section-subhead-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-subhead-title h4 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.section-subhead-note {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.historical-columns-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.historical-columns-grid > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.historical-card {
+  padding: 15px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-ink);
+  background: var(--bg-panel-recessed);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.historical-card.bronze {
+  border-color: var(--border-bronze);
+}
+
+.historical-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.historical-kicker {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.historical-card-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.historical-citation {
+  margin: 0;
+  padding: 8px 11px;
+  border-left: 2px solid var(--accent-bronze);
+  background: rgba(201, 166, 107, 0.05);
+  font-family: var(--font-serif);
+  font-size: 12.5px;
+  color: var(--text-primary);
+  line-height: 1.6;
+}
+
+.historical-benchmark-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.historical-benchmark-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--border-ink);
+}
+
+.historical-benchmark-item:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.historical-benchmark-years {
+  font-size: 11px;
+  color: var(--accent-bronze);
+}
+
+.historical-benchmark-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.historical-benchmark-copy strong {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.historical-observation {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.outer-planet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.outer-planet-row {
+  padding: 9px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-ink);
+  background: rgba(236, 229, 213, 0.02);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.outer-planet-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+}
+
+.outer-planet-parallel {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.outer-planet-note {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.historical-synthesis-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 15px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-bronze);
+  background: rgba(201, 166, 107, 0.06);
+}
+
+.historical-synthesis-bar p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-primary);
+  line-height: 1.65;
+}
+
+/* Progressive Disclosure Drawer for Full Tables */
+.timeline-details-drawer {
+  border-top: 1px solid var(--border-ink);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.details-drawer-toggle {
+  appearance: none;
+  align-self: flex-start;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel-recessed);
+  color: var(--text-secondary);
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease;
+  max-width: 100%;
+  text-align: left;
+}
+
+.details-drawer-toggle:hover {
+  border-color: var(--border-bronze);
+  color: var(--text-primary);
+}
+
+/* Two Parallel Track Detail Columns inside Drawer */
 .dual-tracks-grid {
   display: grid;
   grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.25fr);
@@ -161,7 +680,11 @@
   align-items: start;
 }
 
-/* Eastern Track: DaYun, Liunian, Liuyue */
+.dual-tracks-grid > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .dayun-hero-box {
   padding: 13px 14px;
   border-radius: var(--radius-sm);
@@ -239,7 +762,6 @@
   gap: 4px;
 }
 
-/* Western Track Event Lists */
 .western-filter-row {
   display: flex;
   flex-wrap: wrap;
@@ -253,7 +775,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 410px;
+  max-height: 400px;
   overflow-y: auto;
   padding-right: 4px;
 }
@@ -308,49 +830,24 @@
   overflow-wrap: anywhere;
 }
 
-/* Macro Era Context Strip */
-.macro-era-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.dual-tracks-grid > *,
-.macro-era-grid > * {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.macro-era-card {
-  padding: 12px 14px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-ink);
-  background: var(--bg-panel-recessed);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.macro-era-card.bronze {
-  border-color: var(--border-bronze);
-}
-
 @media (max-width: 1080px) {
-  .dual-tracks-grid,
-  .macro-era-grid {
+  .impact-matrix-grid,
+  .historical-columns-grid,
+  .dual-tracks-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 768px) {
-  .swimlane-box {
-    padding: 10px 10px;
+  .single-axis-box,
+  .probe-slice-card {
+    padding: 12px;
   }
-  .swimlane-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 5px;
+  .probe-pillars-row {
+    width: 100%;
+  }
+  .probe-pillar-chip {
+    flex: 1 1 130px;
   }
   .dayun-cycles-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

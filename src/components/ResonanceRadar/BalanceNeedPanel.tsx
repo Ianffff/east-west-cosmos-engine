@@ -61,7 +61,7 @@ export const BalanceNeedPanel: React.FC<BalanceNeedPanelProps> = ({
         {/* Strength & Climate Metrics */}
         <div className="climate-summary-row">
           <div className="climate-metric-box">
-            <span className="climate-metric-label">日主强弱判定 (dayMasterStrength)</span>
+            <span className="climate-metric-label">日主强弱判定</span>
             <span className="climate-metric-val">
               {STRENGTH_LABELS[balanceNeed.dayMasterStrength]}
             </span>
@@ -71,7 +71,7 @@ export const BalanceNeedPanel: React.FC<BalanceNeedPanelProps> = ({
           </div>
 
           <div className="climate-metric-box">
-            <span className="climate-metric-label">月令季节气候 (seasonalClimate)</span>
+            <span className="climate-metric-label">月令季节气候</span>
             <span className="climate-metric-val">
               {CLIMATE_LABELS[balanceNeed.seasonalClimate]}
             </span>
