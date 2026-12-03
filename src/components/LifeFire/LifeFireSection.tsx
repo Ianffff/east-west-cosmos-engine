@@ -8,6 +8,7 @@ import { WUXING_META, WUXING_ORDER } from '../../ui/cosmosClient';
 import { BaZiPillarsCard } from '../ResonanceRadar/BaZiPillarsCard';
 import { BalanceNeedPanel } from '../ResonanceRadar/BalanceNeedPanel';
 import { PlanetResonanceBars } from '../ResonanceRadar/PlanetResonanceBars';
+import '../ResonanceRadar/ResonanceRadar.css';
 import { LifeFire4DCanvas } from './LifeFire4DCanvas';
 import './LifeFire.css';
 

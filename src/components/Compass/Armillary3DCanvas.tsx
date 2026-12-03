@@ -15,6 +15,7 @@ import {
   KNOWLEDGE_DICT,
   ZODIAC_GLYPHS,
 } from '../../ui/cosmosClient';
+import './Compass.css';
 
 export type Armillary3DCameraPreset = 'perspective45' | 'top_down' | 'horizon';
 

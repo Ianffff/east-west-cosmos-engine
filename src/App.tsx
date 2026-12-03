@@ -1,10 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import type { BirthInput } from '../types/cosmos.schema';
+import type { BirthInput, SourceTag } from '../types/cosmos.schema';
 import { BirthInputForm } from './components/BirthInputForm/BirthInputForm';
-import { CosmosCompass } from './components/Compass/CosmosCompass';
-import { CosmologyPanel } from './components/CosmologyPanel/CosmologyPanel';
-import { ResonanceRadarSection } from './components/ResonanceRadar/ResonanceRadarSection';
-import { DualTrackTimeline } from './components/Timeline/DualTrackTimeline';
+import { SolarSystem3DStage } from './components/Compass/SolarSystem3DStage';
+import { LifeFireSection } from './components/LifeFire/LifeFireSection';
+import { RhythmTimelineSection } from './components/Timeline/RhythmTimelineSection';
 import {
   BIRTH_PRESETS,
   computeCosmosClientBundle,
@@ -14,12 +13,24 @@ import {
 
 const DEFAULT_PRESET = BIRTH_PRESETS[0]!;
 
+function getSourceTagClass(tag: SourceTag): string {
+  switch (tag) {
+    case '[物理观测]':
+      return 'source-tag-pill source-tag-physical';
+    case '[符号隐喻]':
+      return 'source-tag-pill source-tag-symbolic';
+    case '[行动参考]':
+      return 'source-tag-pill source-tag-action';
+  }
+}
+
 export const App: React.FC = () => {
   const [birthInput, setBirthInput] = useState<BirthInput>(DEFAULT_PRESET.input);
   const [activePresetId, setActivePresetId] = useState<string | null>(DEFAULT_PRESET.id);
   const [referenceUtcIso, setReferenceUtcIso] = useState<string>(() => new Date().toISOString());
   const [transitMode, setTransitMode] = useState<TransitWindowMode>('reference_year');
   const [lastValidBundle, setLastValidBundle] = useState<CosmosClientBundle | null>(null);
+  const [showFootnotes, setShowFootnotes] = useState<boolean>(false);
 
   const computation = useMemo<{ bundle: CosmosClientBundle | null; error: string | null }>(() => {
     try {
@@ -30,12 +41,15 @@ export const App: React.FC = () => {
       return { bundle, error: null };
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : '时空坐标计算失败，请检查输入日期、夏令时跳时或经纬度范围。';
+        err instanceof Error
+          ? err.message
+          : '时空坐标计算失败，请检查输入日期、夏令时跳时或经纬度范围。';
       return { bundle: null, error: message };
     }
   }, [birthInput, referenceUtcIso, transitMode]);
 
   const activeBundle = computation.bundle ?? lastValidBundle;
+  const culturalFootnotes = activeBundle?.snapshot.layer3?.culturalFootnotes ?? [];
 
   const handleApplyInput = (nextInput: BirthInput, presetId: string | null) => {
     if (computation.bundle) {
@@ -47,27 +61,27 @@ export const App: React.FC = () => {
 
   return (
     <div className="cosmos-app">
-      {/* Calm Observatory Header — Zero ALL-CAPS Kicker or Engineering Banners */}
+      {/* Calm Mobile-First Observatory Header */}
       <header className="cosmos-header">
         <div className="cosmos-brand">
           <h1 className="cosmos-title">乾坤星穹</h1>
           <p className="cosmos-subtitle">
-            以精密天文观测为尺，映照东西方时空节律，在变化中看见自己的步伐
+            以真实天象为尺，映照独一无二的生命之火与年度关键节律
           </p>
         </div>
 
-        <nav className="act-nav" aria-label="探索导航">
+        <nav className="act-nav" aria-label="三幕导航">
           <a href="#act-1" className="act-nav-link">
             <span className="act-nav-num">一</span>
-            <span>回到出生现场</span>
+            <span>生命初始化</span>
           </a>
           <a href="#act-2" className="act-nav-link">
             <span className="act-nav-num">二</span>
-            <span>本命共振场</span>
+            <span>生命之火</span>
           </a>
           <a href="#act-3" className="act-nav-link">
             <span className="act-nav-num">三</span>
-            <span>时空推演与宇宙观</span>
+            <span>时空流转</span>
           </a>
         </nav>
       </header>
@@ -84,19 +98,19 @@ export const App: React.FC = () => {
         </span>
         <span className="reading-guide-item">
           <span className="source-tag-pill source-tag-action">[行动参考]</span>
-          <span>理性自我觉察与节奏建议（非宿命预言）</span>
+          <span>理性自我觉察与具体节奏建议</span>
         </span>
       </div>
 
-      {/* ACT 1: Birth Input + 2D/3D Armillary & Heliocentric Orrery */}
+      {/* ACT 1: 生命初始化 (Birth Input + 3D Heliocentric Solar System / 3D Earth Sky Toggle) */}
       <section id="act-1" className="cosmos-act" aria-labelledby="act-1-title">
         <div className="act-header">
           <div className="act-title-group">
             <span className="act-index">一</span>
             <h2 id="act-1-title" className="act-title">
-              回到出生现场
+              生命初始化
             </h2>
-            <p className="act-desc">输入出生时刻与城市，在 2D 精密浑天盘与 3D 立体浑天仪间自由观测</p>
+            <p className="act-desc">输入出生时刻与城市，在 3D 太阳系日心全景中重现属于你的宇宙起点</p>
           </div>
         </div>
 
@@ -109,57 +123,86 @@ export const App: React.FC = () => {
             onApply={handleApplyInput}
           />
 
-          {activeBundle && <CosmosCompass snapshot={activeBundle.snapshot} />}
+          {activeBundle && <SolarSystem3DStage snapshot={activeBundle.snapshot} />}
         </div>
       </section>
 
-      {/* ACT 2: Natal Resonance Field */}
+      {/* ACT 2: 生命之火 (Pure 4D Fine Aurora Silk Energy Field — Unique Per Person) */}
       {activeBundle && (
         <section id="act-2" className="cosmos-act" aria-labelledby="act-2-title">
           <div className="act-header">
             <div className="act-title-group">
               <span className="act-index">二</span>
               <h2 id="act-2-title" className="act-title">
-                本命星体共振场
+                生命之火
               </h2>
-              <p className="act-desc">四柱节气基底 · 五行相生相克雷达 · 星体敏感度与调候平衡严格拆离</p>
+              <p className="act-desc">
+                当刻太阳系星阵 × 五行八卦四维极光流形 — 无论舒展或锋芒，每一团生命之火皆为唯一
+              </p>
             </div>
           </div>
 
-          <ResonanceRadarSection
+          <LifeFireSection
             snapshot={activeBundle.snapshot}
+            lifeFire={activeBundle.lifeFireV3}
             currentFieldPercentages={activeBundle.currentFieldPercentages}
           />
         </section>
       )}
 
-      {/* ACT 3: Single-Axis Timeline Probe, Historical Comparison & Closing Cosmology */}
+      {/* ACT 3: 时空流转 (Annual Highlight Waveform + Result-First Style A Action Card) */}
       {activeBundle && (
         <section id="act-3" className="cosmos-act" aria-labelledby="act-3-title">
           <div className="act-header">
             <div className="act-title-group">
               <span className="act-index">三</span>
               <h2 id="act-3-title" className="act-title">
-                时空流转与个人宇宙观
+                时空流转
               </h2>
-              <p className="act-desc">单轴拖动探测任意一日中西交汇 · 三文明历史对照 · 个人宇宙观压轴收束</p>
+              <p className="act-desc">
+                一眼看懂全年关键共振窗口 · 星象 × 五行 × 后天八卦三维合参 · 结果与行动先行
+              </p>
             </div>
           </div>
 
-          <div className="act-stack">
-            <DualTrackTimeline
-              snapshot={activeBundle.snapshot}
-              referenceUtcIso={activeBundle.referenceUtcIso}
-              transitMode={transitMode}
-              onChangeReferenceDate={(iso) => setReferenceUtcIso(iso)}
-              onChangeTransitMode={(mode) => setTransitMode(mode)}
-            />
+          <RhythmTimelineSection
+            snapshot={activeBundle.snapshot}
+            rhythm={activeBundle.rhythmV3}
+            referenceUtcIso={activeBundle.referenceUtcIso}
+            transitMode={transitMode}
+            onChangeReferenceDate={(iso) => setReferenceUtcIso(iso)}
+            onChangeTransitMode={(mode) => setTransitMode(mode)}
+          />
+        </section>
+      )}
 
-            <CosmologyPanel
-              layer3={activeBundle.snapshot.layer3}
-              transitMode={transitMode}
-            />
-          </div>
+      {/* Compact Collapsed Appendix: Cross-Cultural Footnotes Only */}
+      {culturalFootnotes.length > 0 && (
+        <section className="appendix-footnotes-wrap" aria-label="跨文化历法科普注脚">
+          <button
+            type="button"
+            className="details-drawer-toggle"
+            aria-expanded={showFootnotes}
+            onClick={() => setShowFootnotes((v) => !v)}
+          >
+            {showFootnotes
+              ? '▾ 收起深度参考：跨文化历法科普注脚'
+              : `▸ 深度参考：跨文化历法科普注脚（${culturalFootnotes.length} 篇）`}
+          </button>
+
+          {showFootnotes && (
+            <div className="footnotes-drawer-grid">
+              {culturalFootnotes.map((fn) => (
+                <article key={fn.key} className="footnote-drawer-card">
+                  <div className="footnote-drawer-head">
+                    <strong>{fn.title}</strong>
+                    <span className={getSourceTagClass(fn.tag)}>{fn.tag}</span>
+                  </div>
+                  <p>{fn.explanation}</p>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
       )}
 

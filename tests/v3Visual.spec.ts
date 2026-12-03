@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { App } from '../src/App';
 import { SolarSystem3DCanvas } from '../src/components/Compass/SolarSystem3DCanvas';
 import { SolarSystem3DStage } from '../src/components/Compass/SolarSystem3DStage';
 import { LifeFireSection } from '../src/components/LifeFire/LifeFireSection';
@@ -160,5 +161,35 @@ describe('V3 Visual Redesign TDD Suite', () => {
     expect(expandedMarkup).toContain('乙卯');
     expect(expandedMarkup).toContain('2021–2030');
     expect(expandedMarkup).not.toMatch(/当前十年大运[：:]\s*甲寅/);
+  });
+
+  it('Full App V3: renders calm 3-act structure (生命初始化 / 生命之火 / 时空流转) with zero legacy 2D/Cosmology bloat, zero code jargon, and all 3 public source tags', () => {
+    const markup = renderToStaticMarkup(createElement(App));
+    const visibleText = markup.replace(/<[^>]*>/g, ' ');
+
+    expect(visibleText).toContain('生命初始化');
+    expect(visibleText).toContain('生命之火');
+    expect(visibleText).toContain('时空流转');
+    expect(visibleText).toContain('3D 太阳系');
+    expect(visibleText).toContain('这几天适合做');
+    expect(visibleText).toContain('深度参考：跨文化历法科普注脚');
+
+    // Removed V2 bloat must not render in App
+    expect(visibleText).not.toContain('回到出生现场');
+    expect(visibleText).not.toContain('个人宇宙观节奏建议面板');
+    expect(visibleText).not.toContain('三文明历史对照');
+    expect(markup).not.toContain('五层同心浑天八卦罗盘');
+    expect(markup).not.toContain('太阳系上帝视角日心坐标星轨图');
+
+    // Required public source labels & zero raw engineering jargon
+    expect(visibleText).toContain('[物理观测]');
+    expect(visibleText).toContain('[符号隐喻]');
+    expect(visibleText).toContain('[行动参考]');
+    expect(
+      visibleText.match(
+        /\b(?:Layer\s+[123]|setSect|wuXingAssigned|PhysicalAstroPayload|MetaphysicsFusionPayload|PersonalCosmologyPayload|SSOT\s+V1|SCHEMA\s+V1)\b/gi,
+      ),
+    ).toBeNull();
+    expect(markup).not.toMatch(NONFINITE_RE);
   });
 });
