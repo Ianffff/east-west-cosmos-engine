@@ -47,15 +47,18 @@ export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({ snapshot
     let lastTs = performance.now();
 
     const tick = (now: number) => {
-      const dtSec = Math.min((now - lastTs) / 1000, 0.1);
+      rafId = requestAnimationFrame(tick);
+      const dtSec = (now - lastTs) / 1000;
+      // Throttle playback recalculation to ~20fps so mobile main thread stays cool & responsive
+      if (dtSec < 0.05) return;
+      const clampedDt = Math.min(dtSec, 0.12);
       lastTs = now;
       const stepPerSec = sliderScale === 'hours' ? 8 : 24 * 14;
       const maxRange = sliderScale === 'hours' ? 72 : 24 * 180;
       setOffsetHours((prev) => {
-        const next = prev + stepPerSec * dtSec;
+        const next = prev + stepPerSec * clampedDt;
         return next > maxRange ? -maxRange : next;
       });
-      rafId = requestAnimationFrame(tick);
     };
 
     rafId = requestAnimationFrame(tick);
@@ -191,7 +194,7 @@ export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({ snapshot
           <div className="solar-scrubber-bar">
             <div className="solar-scrubber-top">
               <div className="solar-scrubber-readout mono">
-                <span>UTC {formatUtcShort(activeEphemeris.time.utcIso)}</span>
+                <span>{formatUtcShort(activeEphemeris.time.utcIso)}</span>
                 <span className="solar-offset-pill">{formatOffsetLabel()}</span>
               </div>
               <div className="solar-scrubber-actions">
@@ -267,10 +270,14 @@ export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({ snapshot
               <div>
                 <h4 className="serif solar-focus-name">
                   {selectedBody ? BODY_DISPLAY_META[selectedBody].westernCn : '太阳'}
-                  {selectedQizheng ? ` · ${selectedQizheng.easternName}` : ''}
+                  {selectedQizheng &&
+                  selectedBody &&
+                  selectedQizheng.easternName !== BODY_DISPLAY_META[selectedBody].westernCn
+                    ? ` · ${selectedQizheng.easternName}`
+                    : ''}
                 </h4>
                 <span className="solar-focus-sub">
-                  出生节气：{sunAlignment.solarTermCn}（{sunAlignment.earthlyBranch}月 · {sunAlignment.laterHeavenBagua}卦） · 太阳落{sunAlignment.zodiacCn}（{WESTERN_ELEMENT_META[sunAlignment.westernElement].cn}）
+                  {Math.abs(offsetHours) < 0.01 ? '出生节气' : '当前推演节气'}：{sunAlignment.solarTermCn}（{sunAlignment.earthlyBranch}月 · {sunAlignment.laterHeavenBagua}卦） · 太阳落{sunAlignment.zodiacCn}（{WESTERN_ELEMENT_META[sunAlignment.westernElement].cn}）
                 </span>
               </div>
             </div>

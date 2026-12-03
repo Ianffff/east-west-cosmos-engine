@@ -165,4 +165,24 @@ describe('V3 Rhythm Timeline Engine (Multi-day windows & Astrology × WuXing × 
       expect(probed.eastern.activeDayun?.ganZhi ?? null).toBe(expectedGz);
     }
   });
+
+  it('enforces planetary diversity (no single planet monopolizing all 5 peaks), unique hook titles, and clean prose across all 9 BIRTH_PRESETS', () => {
+    for (const preset of BIRTH_PRESETS) {
+      const snap = buildCosmosSnapshot(preset.input, RANGE_2026, REF_2026);
+      const rhythm = computeRhythmTimelineV3(snap.layer1, snap.layer2, REF_2026);
+      expect(rhythm.windows.length, preset.id).toBeGreaterThanOrEqual(3);
+      expect(rhythm.windows.length, preset.id).toBeLessThanOrEqual(5);
+
+      const distinctPlanets = new Set(rhythm.windows.map((w) => w.triggerPlanet));
+      expect(distinctPlanets.size, `${preset.id} should span >= 2 distinct planets`).toBeGreaterThanOrEqual(2);
+
+      const distinctHooks = new Set(rhythm.windows.map((w) => w.hookTitle));
+      expect(distinctHooks.size, `${preset.id} hookTitles must be unique`).toBe(rhythm.windows.length);
+
+      for (const w of rhythm.windows) {
+        expect(w.physicalEvidence.text, preset.id).not.toMatch(SYMBOLIC_WORDS);
+        expect(w.oneLineVerdict, preset.id).not.toMatch(RAW_ISO_RE);
+      }
+    }
+  });
 });

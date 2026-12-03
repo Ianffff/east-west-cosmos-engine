@@ -178,23 +178,12 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
     resizeObserver?.observe(frame);
 
-    let intersectionObserver: IntersectionObserver | null = null;
-    if (typeof IntersectionObserver !== 'undefined') {
-      intersectionObserver = new IntersectionObserver(
-        (entries) => {
-          if (entries[0]) isVisible = entries[0].isIntersecting;
-        },
-        { threshold: 0.05 },
-      );
-      intersectionObserver.observe(frame);
-    }
-
     const onPointerDown = (e: PointerEvent) => {
       if (e.pointerType === 'touch' && !touchRotateRef.current) return;
       dragging = true;
       lastPtr = { x: e.clientX, y: e.clientY };
       try {
-        frame.setPointerCapture(e.pointerId);
+        canvas.setPointerCapture(e.pointerId);
       } catch {
         // Ignore capture failures on synthetic pointer events
       }
@@ -212,20 +201,20 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
       lastPtr = null;
     };
 
-    frame.addEventListener('pointerdown', onPointerDown);
-    frame.addEventListener('pointermove', onPointerMove);
-    frame.addEventListener('pointerup', stopDrag);
-    frame.addEventListener('pointercancel', stopDrag);
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerup', stopDrag);
+    canvas.addEventListener('pointercancel', stopDrag);
 
     let rafId = 0;
     let lastNow = performance.now();
 
     const renderFrame = (now: number) => {
-      rafId = requestAnimationFrame(renderFrame);
       if (!isVisible) {
-        lastNow = now;
+        rafId = 0;
         return;
       }
+      rafId = requestAnimationFrame(renderFrame);
 
       const dt = Math.min(0.05, (now - lastNow) / 1000);
       lastNow = now;
@@ -241,7 +230,7 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
 
       const cx = viewW / 2;
       const cy = viewH / 2;
-      const scale = Math.min(viewW, viewH) * 1.18;
+      const scale = Math.min(viewW, viewH) * 1.72;
 
       ctx.clearRect(0, 0, viewW, viewH);
 
@@ -335,7 +324,7 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
           const p2 = pts[s + 2] ?? pts[0]!;
           const avgD = (p0.depth + p1.depth + p2.depth) / 3;
           const alpha = (0.055 + avgD * 0.29) * (0.72 + rb.weightNorm * 0.45);
-          const lw = (0.45 + avgD * 1.25) * (0.85 + rb.weightNorm * 0.25);
+          const lw = Math.min(1.7, (0.45 + avgD * 1.15) * (0.82 + rb.weightNorm * 0.2));
 
           ctx.strokeStyle = rgba(rgb, alpha);
           ctx.lineWidth = lw;
@@ -477,16 +466,35 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
       ctx.restore();
     };
 
+    let intersectionObserver: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      intersectionObserver = new IntersectionObserver(
+        (entries) => {
+          const visible = entries[0]?.isIntersecting ?? true;
+          isVisible = visible;
+          if (visible && rafId === 0) {
+            lastNow = performance.now();
+            rafId = requestAnimationFrame(renderFrame);
+          } else if (!visible && rafId !== 0) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        },
+        { threshold: 0.05 },
+      );
+      intersectionObserver.observe(frame);
+    }
+
     rafId = requestAnimationFrame(renderFrame);
 
     return () => {
       cancelAnimationFrame(rafId);
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
-      frame.removeEventListener('pointerdown', onPointerDown);
-      frame.removeEventListener('pointermove', onPointerMove);
-      frame.removeEventListener('pointerup', stopDrag);
-      frame.removeEventListener('pointercancel', stopDrag);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerup', stopDrag);
+      canvas.removeEventListener('pointercancel', stopDrag);
     };
   }, []);
 
@@ -499,6 +507,7 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
       <canvas
         ref={canvasRef}
         className="lifefire-canvas"
+        style={{ touchAction: touchRotateEnabled ? 'none' : 'pan-y' }}
         role="img"
         aria-label={`生命之火四维极光游丝动态能量场 · ${signature.title}`}
       />
@@ -514,6 +523,7 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
         type="button"
         className={`touch-lock-pill lifefire-touch-btn ${touchRotateEnabled ? 'unlocked' : ''}`}
         aria-pressed={touchRotateEnabled}
+        onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation();
           setTouchRotateEnabled((v) => !v);

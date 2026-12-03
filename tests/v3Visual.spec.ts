@@ -37,6 +37,8 @@ describe('V3 Visual Redesign TDD Suite', () => {
     // Must not render removed 2D views
     expect(markup).not.toContain('五层同心浑天八卦罗盘');
     expect(markup).not.toContain('太阳系上帝视角日心坐标星轨图');
+    expect(markup).not.toContain('UTC 1988-07-15');
+    expect(markup).not.toContain('太阳 · 太阳');
     expect(markup).not.toMatch(NONFINITE_RE);
   });
 

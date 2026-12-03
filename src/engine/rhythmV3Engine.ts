@@ -675,21 +675,36 @@ function collectCandidateTriggers(
 
 function selectGlobalNonOverlapping(candidates: CandidateTrigger[]): CandidateTrigger[] {
   const picked: CandidateTrigger[] = [];
+  const planetCounts = new Map<FivePlanetId, number>();
 
   const fits = (cand: CandidateTrigger, gapMs: number): boolean =>
     picked.every(
       (existing) => cand.endMs + gapMs < existing.startMs || cand.startMs > existing.endMs + gapMs,
     );
 
-  // Pass 1: clean global spacing (>= 4 day gap across all planets) up to 5 peaks
+  // Pass 1: clean global spacing (>= 4 day gap) with planetary diversity (max 2 windows per planet)
   for (const cand of candidates) {
+    const count = planetCounts.get(cand.planet) ?? 0;
+    if (count >= 2) continue;
     if (fits(cand, MIN_GAP_MS)) {
       picked.push(cand);
+      planetCounts.set(cand.planet, count + 1);
       if (picked.length === 5) break;
     }
   }
 
-  // Pass 2: for tight/short ranges with fewer than 3 peaks, allow non-overlapping with 1-day gap
+  // Pass 2: if diverse pool yielded < 5 spaced windows, allow remaining spaced candidates
+  if (picked.length < 5) {
+    for (const cand of candidates) {
+      if (picked.some((p) => p.id === cand.id)) continue;
+      if (fits(cand, MIN_GAP_MS)) {
+        picked.push(cand);
+        if (picked.length === 5) break;
+      }
+    }
+  }
+
+  // Pass 3: for tight/short ranges with fewer than 3 peaks, allow non-overlapping with 1-day gap
   if (picked.length < 3) {
     for (const cand of candidates) {
       if (picked.some((p) => p.id === cand.id)) continue;
@@ -938,6 +953,16 @@ export function computeRhythmTimelineV3(
   const windows = selectedCandidates.map((cand) =>
     synthesizeWindow(cand, cand.id === annualPeakId, layer1, layer2),
   );
+
+  // Guarantee unique curiosity hook titles across all selected highlight cards
+  const seenHooks = new Set<string>();
+  for (const win of windows) {
+    if (seenHooks.has(win.hookTitle)) {
+      const prefix = win.hookTitle.split(' · ')[0] ?? win.hookTitle;
+      win.hookTitle = `${prefix} · ${win.baguaPrimary}卦${BAGUA_POSTURES[win.baguaPrimary].shortCue}`;
+    }
+    seenHooks.add(win.hookTitle);
+  }
   const dailyIntensityCurve = buildDailyIntensityCurve(
     rangeStartMs,
     totalDays,
@@ -985,9 +1010,10 @@ export function evaluateDayV3(
   if (!parsed.isValid) {
     throw new RangeError(`Invalid probe UTC ISO timestamp: ${probeUtcIso}`);
   }
-  const probeMs = parsed.toMillis();
+  const utcDt = parsed.toUTC();
+  const probeMs = utcDt.toMillis();
   const normalizedIso = new Date(probeMs).toISOString();
-  const probeDateLabel = `${parsed.year}年${parsed.month}月${parsed.day}日`;
+  const probeDateLabel = `${utcDt.year}年${utcDt.month}月${utcDt.day}日`;
 
   const probedBaZi = computeBaZiAndQuantification(layer1, normalizedIso).bazi;
   const { currentTimeline, dayun } = probedBaZi;
@@ -1054,10 +1080,33 @@ export function evaluateDayV3(
     (rx) =>
       probeMs >= Date.parse(rx.stationRetrogradeUtc) && probeMs <= Date.parse(rx.stationDirectUtc),
   );
+  const sameDayAspects = layer1.transits.aspects.filter(
+    (asp) => Math.abs(Date.parse(asp.exactUtcIso) - probeMs) <= DAY_MS,
+  );
+  const sameDayIngresses = layer1.transits.ingresses.filter(
+    (ing) => Math.abs(Date.parse(ing.utcIso) - probeMs) <= DAY_MS,
+  );
+
+  const physicalBits: string[] = [];
+  if (activeSlowRetrogrades.length > 0) {
+    physicalBits.push(
+      `处于${activeSlowRetrogrades.map((r) => PLANET_CN[r.planet]).join('、')}视逆行运行区间`,
+    );
+  }
+  if (sameDayIngresses.length > 0) {
+    physicalBits.push(
+      `临近${sameDayIngresses.map((i) => `${PLANET_CN[i.planet]}跨越 ${i.boundaryLonDeg}° 边界`).slice(0, 2).join('、')}`,
+    );
+  }
+  if (sameDayAspects.length > 0) {
+    physicalBits.push(
+      `临近${sameDayAspects.map((a) => `${PLANET_CN[a.transitPlanet]}与出生${TARGET_CN[a.natalTarget]} ${a.aspectDeg}° 角距`).slice(0, 2).join('、')}`,
+    );
+  }
   const retroPhysicalNote =
-    activeSlowRetrogrades.length > 0
-      ? `当日背景处于${activeSlowRetrogrades.map((r) => PLANET_CN[r.planet]).join('、')}视逆行运行区间，无转向停滞或精确黄经角距事件。`
-      : '当日五大行星运行平稳，无转向停滞或精确黄经角距事件。';
+    physicalBits.length > 0
+      ? `当日未落入年度精选核心高光区间，天象背景${physicalBits.join('，')}。`
+      : '当日五大行星运行平稳，未落入年度精选高光区间，且前后 24 小时内无转向停滞、换界或精确黄经角距事件。';
 
   return {
     probeUtcIso: normalizedIso,

@@ -514,10 +514,10 @@
   }
   .preset-chip {
     flex-shrink: 0;
-    min-height: 40px;
+    min-height: 44px;
   }
   .advanced-toggle-btn {
-    min-height: 40px;
+    min-height: 44px;
   }
   .advanced-coords-grid,
   .advanced-options-row,

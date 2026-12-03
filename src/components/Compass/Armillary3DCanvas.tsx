@@ -514,12 +514,15 @@ export const Armillary3DCanvas: React.FC<Armillary3DCanvasProps> = ({
   const sceneStateRef = useRef<{
     camera: THREE.PerspectiveCamera;
     controls: OrbitControls;
+    domElement: HTMLCanvasElement;
     targetCamPos: THREE.Vector3 | null;
     bodyNodes: Map<GeocentricBodyId, DynamicBodyNodes>;
     localSpaceGroup: THREE.Group;
     localSpaceNodes: Map<ClassicalSevenBodyId, LocalSpaceNode>;
-    isVisible: boolean;
   } | null>(null);
+
+  const touchRotateRef = useRef<boolean>(touchRotateEnabled);
+  touchRotateRef.current = touchRotateEnabled;
 
   useEffect(() => {
     const st = sceneStateRef.current;
@@ -527,7 +530,9 @@ export const Armillary3DCanvas: React.FC<Armillary3DCanvasProps> = ({
     const isCoarse =
       typeof window !== 'undefined' &&
       (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768);
-    st.controls.enabled = !isCoarse || touchRotateEnabled;
+    const allowControls = !isCoarse || touchRotateEnabled;
+    st.controls.enabled = allowControls;
+    st.domElement.style.touchAction = allowControls ? 'none' : 'pan-y';
   }, [touchRotateEnabled]);
 
   const cameraPresetRef = useRef<Armillary3DCameraPreset>(cameraPreset);
@@ -581,7 +586,9 @@ export const Armillary3DCanvas: React.FC<Armillary3DCanvasProps> = ({
     const isCoarse =
       typeof window !== 'undefined' &&
       (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768);
-    controls.enabled = !isCoarse;
+    const allowControls = !isCoarse || touchRotateRef.current;
+    controls.enabled = allowControls;
+    renderer.domElement.style.touchAction = allowControls ? 'none' : 'pan-y';
     controls.update();
 
     scene.add(new THREE.AmbientLight(0xd8d0be, 0.72));
@@ -600,11 +607,11 @@ export const Armillary3DCanvas: React.FC<Armillary3DCanvasProps> = ({
     sceneStateRef.current = {
       camera,
       controls,
+      domElement: renderer.domElement,
       targetCamPos: null,
       bodyNodes,
       localSpaceGroup,
       localSpaceNodes,
-      isVisible: true,
     };
 
     const raycaster = new THREE.Raycaster();
@@ -646,24 +653,16 @@ export const Armillary3DCanvas: React.FC<Armillary3DCanvasProps> = ({
     });
     resizeObserver.observe(container);
 
-    let intersectionObserver: IntersectionObserver | null = null;
-    if (typeof IntersectionObserver !== 'undefined') {
-      intersectionObserver = new IntersectionObserver(
-        (entries) => {
-          if (sceneStateRef.current && entries[0]) {
-            sceneStateRef.current.isVisible = entries[0].isIntersecting;
-          }
-        },
-        { threshold: 0.05 },
-      );
-      intersectionObserver.observe(container);
-    }
-
     let rafId = 0;
+    let isVisible = true;
     const animate = () => {
+      if (!isVisible) {
+        rafId = 0;
+        return;
+      }
       rafId = requestAnimationFrame(animate);
       const st = sceneStateRef.current;
-      if (!st || !st.isVisible) return;
+      if (!st) return;
       if (st.targetCamPos) {
         camera.position.lerp(st.targetCamPos, 0.09);
         if (camera.position.distanceTo(st.targetCamPos) < 0.06) {
@@ -673,7 +672,26 @@ export const Armillary3DCanvas: React.FC<Armillary3DCanvasProps> = ({
       controls.update();
       renderer.render(scene, camera);
     };
-    animate();
+
+    let intersectionObserver: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      intersectionObserver = new IntersectionObserver(
+        (entries) => {
+          const visible = entries[0]?.isIntersecting ?? true;
+          isVisible = visible;
+          if (visible && rafId === 0) {
+            rafId = requestAnimationFrame(animate);
+          } else if (!visible && rafId !== 0) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        },
+        { threshold: 0.05 },
+      );
+      intersectionObserver.observe(container);
+    }
+
+    rafId = requestAnimationFrame(animate);
 
     return () => {
       cancelAnimationFrame(rafId);

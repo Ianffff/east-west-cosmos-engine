@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Strict TypeScript (`npm run typecheck`: 0 errors); zero suppression comments (`@ts-ignore`, `@ts-nocheck`, `eslint-disable`), zero stubs/TODOs (`npm run check:floor` clean).
+- Strict TypeScript (`npm run typecheck`: 0 errors); zero type/lint suppression pragmas and zero unfinished stubs (`npm run check:floor` clean).
 - Zero deleted tests or removed assertions in existing `tests/*.spec.ts`; total tests must exceed V2's 561 passing assertions with 0 failures (`npm test`).
 - Gate-1 Layer 1 (`time.ts`, `ephemeris.ts`, `transits.ts`) and Layer 2 (`bazi.ts`, `fusionRules.ts`, `knowledgeDict.json`) remain unmodified.
 - Frontend files (`src/App.tsx`, `src/components/**`, `src/ui/**`) MUST NOT import `astronomy-engine` or `lunar-javascript` or compute JD/ephemeris/pillar formulas (`tests/redlines.spec.ts`).

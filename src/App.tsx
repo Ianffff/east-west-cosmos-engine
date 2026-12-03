@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { BirthInput, SourceTag } from '../types/cosmos.schema';
 import { BirthInputForm } from './components/BirthInputForm/BirthInputForm';
 import { SolarSystem3DStage } from './components/Compass/SolarSystem3DStage';
@@ -48,13 +48,16 @@ export const App: React.FC = () => {
     }
   }, [birthInput, referenceUtcIso, transitMode]);
 
+  useEffect(() => {
+    if (computation.bundle) {
+      setLastValidBundle(computation.bundle);
+    }
+  }, [computation.bundle]);
+
   const activeBundle = computation.bundle ?? lastValidBundle;
   const culturalFootnotes = activeBundle?.snapshot.layer3?.culturalFootnotes ?? [];
 
   const handleApplyInput = (nextInput: BirthInput, presetId: string | null) => {
-    if (computation.bundle) {
-      setLastValidBundle(computation.bundle);
-    }
     setBirthInput(nextInput);
     setActivePresetId(presetId);
   };
@@ -69,22 +72,23 @@ export const App: React.FC = () => {
             以真实天象为尺，映照独一无二的生命之火与年度关键节律
           </p>
         </div>
-
-        <nav className="act-nav" aria-label="三幕导航">
-          <a href="#act-1" className="act-nav-link">
-            <span className="act-nav-num">一</span>
-            <span>生命初始化</span>
-          </a>
-          <a href="#act-2" className="act-nav-link">
-            <span className="act-nav-num">二</span>
-            <span>生命之火</span>
-          </a>
-          <a href="#act-3" className="act-nav-link">
-            <span className="act-nav-num">三</span>
-            <span>时空流转</span>
-          </a>
-        </nav>
       </header>
+
+      {/* Sticky 3-Act Navigation Bar (Direct child of .cosmos-app so sticky works smoothly on mobile) */}
+      <nav className="act-nav" aria-label="三幕导航">
+        <a href="#act-1" className="act-nav-link">
+          <span className="act-nav-num">一</span>
+          <span>生命初始化</span>
+        </a>
+        <a href="#act-2" className="act-nav-link">
+          <span className="act-nav-num">二</span>
+          <span>生命之火</span>
+        </a>
+        <a href="#act-3" className="act-nav-link">
+          <span className="act-nav-num">三</span>
+          <span>时空流转</span>
+        </a>
+      </nav>
 
       {/* Lightweight Single-Line Reading Guide (Strict 3-Layer Visual Separation) */}
       <div className="reading-guide-bar" aria-label="阅读层次说明">

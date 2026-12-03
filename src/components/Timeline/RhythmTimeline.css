@@ -155,6 +155,7 @@
 .rhythm-peak-date {
   font-size: 11px;
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .rhythm-peak-score {
@@ -164,6 +165,8 @@
   border-radius: 999px;
   color: var(--chip-accent, var(--accent-bronze));
   background: rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .rhythm-peak-hook {
@@ -594,7 +597,13 @@
   padding: 10px;
 }
 
-/* Mobile-First Responsive Rules (375px - 768px) */
+/* Mobile-First Responsive Rules (375px - 1120px) */
+@media (max-width: 1120px) and (min-width: 769px) {
+  .rhythm-peaks-rail {
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  }
+}
+
 @media (max-width: 900px) {
   .rhythm-action-grid,
   .rhythm-details-grid {
@@ -612,8 +621,10 @@
     font-size: 16px;
     width: 158px;
   }
-  .rhythm-controls-bar .seg-btn {
-    min-height: 42px;
+  .rhythm-controls-bar .seg-btn,
+  .rhythm-jump-next-btn,
+  .rhythm-evidence-toggle {
+    min-height: 44px;
   }
   /* Horizontal Snap-Scroll Carousel for Curiosity Peak Chips on Phones */
   .rhythm-peaks-rail {

@@ -309,6 +309,8 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
 
   const cameraPresetRef = useRef<SolarSystemCameraPreset>(cameraPreset);
   cameraPresetRef.current = cameraPreset;
+  const touchRotateRef = useRef<boolean>(touchRotateEnabled);
+  touchRotateRef.current = touchRotateEnabled;
   const onSelectBodyRef = useRef(onSelectBody);
   onSelectBodyRef.current = onSelectBody;
   const ephemerisRef = useRef(ephemeris);
@@ -317,25 +319,28 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
   const sceneRef = useRef<{
     camera: THREE.PerspectiveCamera;
     controls: OrbitControls;
+    domElement: HTMLCanvasElement;
     targetCamPos: THREE.Vector3 | null;
     sunSelectionRing: THREE.Mesh;
+    moonSelectionRing: THREE.Mesh;
     sunGlow: THREE.Sprite;
     planetNodes: Map<Exclude<SolarSystemBodyId, 'Sun' | 'Moon'>, DynamicSolarNode>;
     moonMesh: THREE.Mesh;
     moonOrbit: THREE.Line;
     earthSunRayAttr: THREE.BufferAttribute;
     earthSunRayPositions: Float32Array;
-    isVisible: boolean;
   } | null>(null);
 
-  // Sync mobile touch-action safety with OrbitControls
+  // Sync mobile touch-action directly on the WebGL <canvas> (OrbitControls overrides canvas.style.touchAction!)
   useEffect(() => {
     const st = sceneRef.current;
     if (!st) return;
     const isCoarse =
       typeof window !== 'undefined' &&
       (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768);
-    st.controls.enabled = !isCoarse || touchRotateEnabled;
+    const allowControls = !isCoarse || touchRotateEnabled;
+    st.controls.enabled = allowControls;
+    st.domElement.style.touchAction = allowControls ? 'none' : 'pan-y';
   }, [touchRotateEnabled]);
 
   useEffect(() => {
@@ -379,7 +384,9 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
     const isCoarse =
       typeof window !== 'undefined' &&
       (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768);
-    controls.enabled = !isCoarse;
+    const allowControls = !isCoarse || touchRotateRef.current;
+    controls.enabled = allowControls;
+    renderer.domElement.style.touchAction = allowControls ? 'none' : 'pan-y';
     controls.update();
 
     scene.add(new THREE.AmbientLight(0xd8d2c2, 0.58));
@@ -500,6 +507,14 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
     scene.add(moonMesh);
     clickableMeshes.push(moonMesh);
 
+    const moonSelectionRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.14, 0.015, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0xf4d68c }),
+    );
+    moonSelectionRing.rotation.x = Math.PI / 2;
+    moonSelectionRing.visible = false;
+    moonMesh.add(moonSelectionRing);
+
     const earthSunRayPositions = new Float32Array(6);
     const earthSunGeom = new THREE.BufferGeometry();
     const earthSunRayAttr = new THREE.BufferAttribute(earthSunRayPositions, 3);
@@ -514,15 +529,16 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
     sceneRef.current = {
       camera,
       controls,
+      domElement: renderer.domElement,
       targetCamPos: null,
       sunSelectionRing,
+      moonSelectionRing,
       sunGlow,
       planetNodes,
       moonMesh,
       moonOrbit,
       earthSunRayAttr,
       earthSunRayPositions,
-      isVisible: true,
     };
 
     const raycaster = new THREE.Raycaster();
@@ -560,26 +576,19 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
     });
     resizeObserver.observe(container);
 
-    // Pause WebGL rAF when scrolled outside viewport for mobile thermals & battery
-    let intersectionObserver: IntersectionObserver | null = null;
-    if (typeof IntersectionObserver !== 'undefined') {
-      intersectionObserver = new IntersectionObserver(
-        (entries) => {
-          if (sceneRef.current && entries[0]) {
-            sceneRef.current.isVisible = entries[0].isIntersecting;
-          }
-        },
-        { threshold: 0.05 },
-      );
-      intersectionObserver.observe(container);
-    }
-
+    // Truly stop/restart rAF when scrolled offscreen for mobile battery & thermal efficiency
     let rafId = 0;
+    let isVisible = true;
     const startTs = performance.now();
+
     const animate = (now: number) => {
+      if (!isVisible) {
+        rafId = 0;
+        return;
+      }
       rafId = requestAnimationFrame(animate);
       const st = sceneRef.current;
-      if (!st || !st.isVisible) return;
+      if (!st) return;
 
       const t = (now - startTs) / 1000;
       const glowPulse = 2.48 + Math.sin(t * 2.0) * 0.14;
@@ -594,6 +603,25 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
       controls.update();
       renderer.render(scene, camera);
     };
+
+    let intersectionObserver: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      intersectionObserver = new IntersectionObserver(
+        (entries) => {
+          const visible = entries[0]?.isIntersecting ?? true;
+          isVisible = visible;
+          if (visible && rafId === 0) {
+            rafId = requestAnimationFrame(animate);
+          } else if (!visible && rafId !== 0) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        },
+        { threshold: 0.05 },
+      );
+      intersectionObserver.observe(container);
+    }
+
     rafId = requestAnimationFrame(animate);
 
     return () => {
@@ -615,6 +643,7 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
     if (!st) return;
 
     st.sunSelectionRing.visible = selectedBody === 'Sun';
+    st.moonSelectionRing.visible = selectedBody === 'Moon';
 
     let earthPos = new THREE.Vector3(2.2, 0, 0);
     for (const body of ORBIT_PLANETS) {

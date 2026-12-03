@@ -173,15 +173,10 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
 
   const { linePath, areaPath, monthTicks, refMarkerDay } = useMemo(() => {
     const curve = rhythm.dailyIntensityCurve;
-    const step = curve.length > 220 ? 2 : 1;
     const coords: string[] = [];
-    for (let i = 0; i < curve.length; i += step) {
+    for (let i = 0; i < curve.length; i += 1) {
       const pt = curve[i]!;
       coords.push(`${xOfDay(pt.dayIndex).toFixed(1)},${yOfIntensity(pt.intensity).toFixed(1)}`);
-    }
-    const last = curve[curve.length - 1];
-    if (last) {
-      coords.push(`${xOfDay(last.dayIndex).toFixed(1)},${yOfIntensity(last.intensity).toFixed(1)}`);
     }
     const lineD = coords.length > 0 ? `M ${coords.join(' L ')}` : `M ${padL},${baseY} L ${W - padR},${baseY}`;
     const areaD = `${lineD} L ${xOfDay(totalDays).toFixed(1)},${baseY} L ${xOfDay(0).toFixed(1)},${baseY} Z`;
@@ -285,14 +280,20 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
           </div>
 
           <label className="rhythm-date-picker">
-            <span>观测起点</span>
+            <span>{transitMode === 'birth_year' ? '起止由出生日锁定' : '观测起点'}</span>
             <input
               type="date"
               className="obs-input rhythm-date-input"
+              min="1900-01-01"
+              max="2100-12-31"
+              disabled={transitMode === 'birth_year'}
               value={refDateValue}
               onChange={(e) => {
-                if (!e.target.value) return;
-                onChangeReferenceDate(`${e.target.value}T00:00:00.000Z`);
+                const raw = e.target.value;
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return;
+                const iso = `${raw}T00:00:00.000Z`;
+                if (!DateTime.fromISO(iso, { zone: 'utc' }).isValid) return;
+                onChangeReferenceDate(iso);
               }}
             />
           </label>
@@ -880,6 +881,8 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                   <div className="seg-group" role="tablist" aria-label="西方明细切换">
                     <button
                       type="button"
+                      role="tab"
+                      aria-selected={westernTab === 'retrogrades'}
                       className={`seg-btn ${westernTab === 'retrogrades' ? 'active' : ''}`}
                       onClick={() => setWesternTab('retrogrades')}
                     >
@@ -887,6 +890,8 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                     </button>
                     <button
                       type="button"
+                      role="tab"
+                      aria-selected={westernTab === 'ingresses'}
                       className={`seg-btn ${westernTab === 'ingresses' ? 'active' : ''}`}
                       onClick={() => setWesternTab('ingresses')}
                     >
@@ -894,6 +899,8 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                     </button>
                     <button
                       type="button"
+                      role="tab"
+                      aria-selected={westernTab === 'aspects'}
                       className={`seg-btn ${westernTab === 'aspects' ? 'active' : ''}`}
                       onClick={() => setWesternTab('aspects')}
                     >

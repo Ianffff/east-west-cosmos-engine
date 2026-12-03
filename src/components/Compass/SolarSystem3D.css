@@ -365,7 +365,7 @@
   }
   .solar-3d-controls .seg-btn,
   .touch-lock-pill {
-    min-height: 40px;
+    min-height: 44px;
   }
   .solar-3d-viewport {
     height: 360px;
@@ -383,7 +383,7 @@
   }
   .body-quick-chip {
     flex-shrink: 0;
-    min-height: 38px;
-    padding: 6px 11px;
+    min-height: 44px;
+    padding: 6px 12px;
   }
 }
