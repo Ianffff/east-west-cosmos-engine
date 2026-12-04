@@ -120,6 +120,11 @@ describe('V3 Visual Redesign TDD Suite', () => {
     );
 
     expect(markup).toContain('全年最强');
+    expect(markup).toContain('此时空你的八字与星象如何运转');
+    expect(markup).toContain('八字十神');
+    expect(markup).toContain('紫微四化');
+    expect(markup).toContain('星盘落宫');
+    expect(markup).toContain('五行八卦');
     expect(markup).toContain('这几天适合做');
     expect(markup).toContain('容易踩的坑');
     expect(markup).toContain('精力抓手');

@@ -895,6 +895,8 @@ export interface RhythmWindowV3 {
   evidenceSummary: string;
   physicalEvidence: TaggedStatement;
   symbolicEvidence: TaggedStatement;
+  /** V3.5 full multi-discipline classical synthesis (BaZi Ten Gods × ZiWei SiHua × Astro House × Bagua) */
+  synthesisV35?: MultiDisciplineSynthesisV35;
 }
 
 export interface RhythmDayCurvePointV3 {
@@ -926,6 +928,8 @@ export interface DayRhythmProbeV3 {
   quietEnergyList: string[];
   quietPhysicalEvidence: TaggedStatement;
   quietSymbolicEvidence: TaggedStatement;
+  /** V3.5 full multi-discipline synthesis for any probed day (window or quiet day) */
+  synthesisV35?: MultiDisciplineSynthesisV35;
 }
 
 export interface PersonalRhythmV3 {
@@ -936,4 +940,176 @@ export interface PersonalRhythmV3 {
   defaultFocusDayIndex: number;
   windows: RhythmWindowV3[];
   dailyIntensityCurve: RhythmDayCurvePointV3[];
+  /** V3.5 natal Zi Wei Dou Shu chart computed once per birth snapshot */
+  ziweiChart?: ZiWeiChartV35;
+}
+
+// ============================================================================
+// V3.5 Additive Classical Multi-Discipline Contracts (BaZi Ten Gods + Zi Wei Dou Shu)
+// ============================================================================
+
+export type BaZiTenGod =
+  | '比肩'
+  | '劫财'
+  | '食神'
+  | '伤官'
+  | '偏财'
+  | '正财'
+  | '七杀'
+  | '正官'
+  | '偏印'
+  | '正印';
+
+export type BaZiLifeStage =
+  | '长生'
+  | '沐浴'
+  | '冠带'
+  | '临官'
+  | '帝旺'
+  | '衰'
+  | '病'
+  | '死'
+  | '墓'
+  | '绝'
+  | '胎'
+  | '养';
+
+export interface BaZiPillarTenGodSummary {
+  pillarKey: 'year' | 'month' | 'day' | 'hour';
+  pillarCn: string;
+  domainLabel: string;
+  ganZhi: string;
+  stemTenGod: BaZiTenGod | '日主';
+  branchMainTenGod: BaZiTenGod;
+  lifeStage: BaZiLifeStage;
+}
+
+export interface BaZiInteractionHit {
+  kind:
+    | 'stem_combine'
+    | 'ten_god_combo'
+    | 'branch_clash'
+    | 'branch_combine'
+    | 'branch_triple'
+    | 'branch_punish'
+    | 'branch_harm';
+  label: string;
+  sourceLabel: string;
+  affectedPillar: string;
+  affectedDomain: string;
+  tone: 'flow' | 'tension' | 'catalyst';
+  plainMeaning: string;
+}
+
+export interface BaZiPeriodDynamicsV35 {
+  dayMaster: string;
+  dayMasterElement: WuXing;
+  natalPatternLabel: string;
+  natalPillars: BaZiPillarTenGodSummary[];
+  periodTenGods: {
+    dayunLabel: string;
+    dayunStemGod: BaZiTenGod | null;
+    dayunBranchGod: BaZiTenGod | null;
+    liunianLabel: string;
+    liunianStemGod: BaZiTenGod;
+    liunianBranchGod: BaZiTenGod;
+    liuyueLabel: string;
+    liuyueStemGod: BaZiTenGod;
+    liuyueBranchGod: BaZiTenGod;
+    liuyueLifeStage: BaZiLifeStage;
+  };
+  interactions: BaZiInteractionHit[];
+  flowNarrative: string;
+  classicalRef: string;
+}
+
+export type ZiWeiPalaceName =
+  | '命宫'
+  | '兄弟'
+  | '夫妻'
+  | '子女'
+  | '财帛'
+  | '疾厄'
+  | '迁移'
+  | '交友'
+  | '官禄'
+  | '田宅'
+  | '福德'
+  | '父母';
+
+export type ZiWeiSiHuaType = '化禄' | '化权' | '化科' | '化忌';
+
+export interface ZiWeiSiHuaHit {
+  type: ZiWeiSiHuaType;
+  star: string;
+  natalPalace: ZiWeiPalaceName;
+  annualPalace?: ZiWeiPalaceName;
+  branch: string;
+  plainMeaning: string;
+}
+
+export interface ZiWeiPalaceV35 {
+  branch: string;
+  stem: string;
+  ganZhi: string;
+  name: ZiWeiPalaceName;
+  majorStars: string[];
+  assistantStars: string[];
+  natalSiHua: ZiWeiSiHuaType[];
+  isBodyPalace: boolean;
+}
+
+export interface ZiWeiChartV35 {
+  schoolNote: string;
+  lunarDateLabel: string;
+  bureauName: string;
+  bureauNumber: 2 | 3 | 4 | 5 | 6;
+  mingBranch: string;
+  mingGanZhi: string;
+  mingMajorStars: string[];
+  shenBranch: string;
+  shenPalaceName: ZiWeiPalaceName;
+  shenMajorStars: string[];
+  palaces: ZiWeiPalaceV35[];
+  natalSiHua: ZiWeiSiHuaHit[];
+}
+
+export interface ZiWeiTransitOverlayV35 {
+  liunianGanZhi: string;
+  liuyueGanZhi: string;
+  liunianMingBranch: string;
+  liunianMingNatalPalace: ZiWeiPalaceName;
+  liunianMingStars: string[];
+  annualSiHua: ZiWeiSiHuaHit[];
+  monthlySiHua: ZiWeiSiHuaHit[];
+  summaryNarrative: string;
+  classicalRef: string;
+}
+
+export interface WesternHouseTransitV35 {
+  transitPlanetCn: string;
+  transitZodiacCn: string;
+  natalHouseNumber: number;
+  natalHouseTitle: string;
+  natalHouseArena: string;
+  aspectSummary: string;
+  dignityCn: string;
+  narrative: string;
+  classicalRef: string;
+}
+
+export interface MultiDisciplineSynthesisV35 {
+  /** Cohesive, non-templated expert narrative explaining how the chart runs in this spacetime */
+  runningPanorama: string;
+  /** Short 1-line classical resonance badge summarizing all 4 disciplines */
+  fourDisciplineTagline: string;
+  baziDynamics: BaZiPeriodDynamicsV35;
+  ziweiOverlay: ZiWeiTransitOverlayV35;
+  westernOverlay: WesternHouseTransitV35;
+  baguaSummary: {
+    trigram: LaterHeavenBaguaId;
+    postureLabel: string;
+    seasonalNote: string;
+    classicalImage: string;
+  };
 }

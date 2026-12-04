@@ -4,8 +4,10 @@ import type {
   CosmosSnapshot,
   ExactAspectDeg,
   FivePlanetId,
+  MultiDisciplineSynthesisV35,
   PersonalRhythmV3,
   WindowArchetype,
+  ZiWeiChartV35,
 } from '../../../types/cosmos.schema';
 import {
   BODY_DISPLAY_META,
@@ -29,6 +31,202 @@ interface RhythmTimelineSectionProps {
 }
 
 type WesternSubTab = 'retrogrades' | 'ingresses' | 'aspects';
+type DisciplineTab = 'bazi' | 'ziwei' | 'astro' | 'bagua';
+
+const SIHUA_BADGE_CLASS: Record<string, string> = {
+  化禄: 'sihua-lu',
+  化权: 'sihua-quan',
+  化科: 'sihua-ke',
+  化忌: 'sihua-ji',
+};
+
+const DisciplineProofStrip: React.FC<{
+  synthesis: MultiDisciplineSynthesisV35;
+  ziweiChart?: ZiWeiChartV35;
+  activeTab: DisciplineTab | null;
+  onToggleTab: (tab: DisciplineTab) => void;
+}> = ({ synthesis, ziweiChart, activeTab, onToggleTab }) => {
+  const { baziDynamics, ziweiOverlay, westernOverlay, baguaSummary } = synthesis;
+  const annLu = ziweiOverlay.annualSiHua[0];
+  const pills: Array<{ id: DisciplineTab; title: string; sub: string }> = [
+    {
+      id: 'bazi',
+      title: '八字十神',
+      sub: `${baziDynamics.periodTenGods.liuyueStemGod}当令 · ${baziDynamics.periodTenGods.liuyueLifeStage}`,
+    },
+    {
+      id: 'ziwei',
+      title: '紫微四化',
+      sub: annLu ? `${annLu.star}禄入${annLu.natalPalace}` : ziweiOverlay.liunianMingNatalPalace,
+    },
+    {
+      id: 'astro',
+      title: '星盘落宫',
+      sub: `第 ${westernOverlay.natalHouseNumber} 宫 · ${westernOverlay.transitPlanetCn}`,
+    },
+    {
+      id: 'bagua',
+      title: '五行八卦',
+      sub: `${baguaSummary.trigram}卦 · ${baguaSummary.postureLabel.split(' · ')[1] ?? ''}`,
+    },
+  ];
+
+  return (
+    <div className="rhythm-discipline-wrap" aria-label="四维典籍印证">
+      <div className="rhythm-discipline-head">
+        <span className="rhythm-discipline-caption">四维典籍合参印证（点选展开原始排盘与推演）：</span>
+        <span className="source-tag-pill source-tag-symbolic">[符号隐喻]</span>
+      </div>
+      <div className="rhythm-discipline-pills" role="tablist" aria-label="四门学科典籍印证标签">
+        {pills.map((p) => {
+          const isOpen = activeTab === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={isOpen}
+              className={`rhythm-disc-pill ${isOpen ? 'active' : ''}`}
+              onClick={() => onToggleTab(p.id)}
+            >
+              <span className="rhythm-disc-title">{p.title}</span>
+              <span className="rhythm-disc-sub">{p.sub}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {activeTab === 'bazi' && (
+        <div className="rhythm-disc-panel" role="tabpanel">
+          <div className="rhythm-disc-panel-head">
+            <strong>{baziDynamics.natalPatternLabel}</strong>
+            <span className="mono">
+              {baziDynamics.periodTenGods.dayunLabel} · {baziDynamics.periodTenGods.liunianLabel}（
+              {baziDynamics.periodTenGods.liunianStemGod}） · {baziDynamics.periodTenGods.liuyueLabel}（
+              {baziDynamics.periodTenGods.liuyueStemGod}／{baziDynamics.periodTenGods.liuyueLifeStage}）
+            </span>
+          </div>
+          <div className="rhythm-bazi-pillars-row">
+            {baziDynamics.natalPillars.map((p) => (
+              <div key={p.pillarKey} className="rhythm-bazi-pillar-chip">
+                <span className="rhythm-bp-top">
+                  {p.pillarCn} · <strong className="mono">{p.ganZhi}</strong>
+                </span>
+                <span className="rhythm-bp-god">
+                  天干{p.stemTenGod} / 地支{p.branchMainTenGod}（{p.lifeStage}）
+                </span>
+                <span className="rhythm-bp-dom">{p.domainLabel}</span>
+              </div>
+            ))}
+          </div>
+          {baziDynamics.interactions.length > 0 && (
+            <div className="rhythm-interactions-list">
+              {baziDynamics.interactions.map((hit, idx) => (
+                <div key={`${hit.label}-${idx}`} className={`rhythm-hit-row tone-${hit.tone}`}>
+                  <span className="rhythm-hit-badge">{hit.label}</span>
+                  <span>
+                    <strong>{hit.affectedDomain}：</strong>
+                    {hit.plainMeaning}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="rhythm-disc-prose">{baziDynamics.flowNarrative}</p>
+          <div className="rhythm-disc-ref">{baziDynamics.classicalRef}</div>
+        </div>
+      )}
+
+      {activeTab === 'ziwei' && (
+        <div className="rhythm-disc-panel" role="tabpanel">
+          <div className="rhythm-disc-panel-head">
+            <strong>
+              {ziweiChart
+                ? `紫微命盘 · ${ziweiChart.bureauName} · ${ziweiChart.mingMajorStars.join('·')}守命（${ziweiChart.mingGanZhi}）`
+                : '紫微斗数流年四化'}
+            </strong>
+            <span className="mono">
+              {ziweiChart ? `${ziweiChart.lunarDateLabel} · 身宫在${ziweiChart.shenPalaceName}` : ''}
+            </span>
+          </div>
+          <div className="rhythm-ziwei-annual-bar">
+            <span>
+              流年命宫走入本命 <strong>「{ziweiOverlay.liunianMingNatalPalace}宫」</strong>（
+              {ziweiOverlay.liunianMingBranch}宫 · 主星 {ziweiOverlay.liunianMingStars.join('·')}）
+            </span>
+          </div>
+          <div className="rhythm-sihua-section">
+            <div className="rhythm-sihua-label">流年四化（{ziweiOverlay.liunianGanZhi}）</div>
+            <div className="rhythm-sihua-grid">
+              {ziweiOverlay.annualSiHua.map((h) => (
+                <div key={`ann-${h.type}`} className="rhythm-sihua-card">
+                  <div className="rhythm-sihua-top">
+                    <span className={`rhythm-sihua-tag ${SIHUA_BADGE_CLASS[h.type] ?? ''}`}>
+                      {h.star}
+                      {h.type}
+                    </span>
+                    <span className="rhythm-sihua-palace">
+                      入本命{h.natalPalace}宫
+                      {h.annualPalace && h.annualPalace !== h.natalPalace
+                        ? ` / 流年${h.annualPalace}`
+                        : ''}
+                    </span>
+                  </div>
+                  <p className="rhythm-sihua-desc">{h.plainMeaning}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="rhythm-sihua-section">
+            <div className="rhythm-sihua-label">流月四化催化（{ziweiOverlay.liuyueGanZhi}）</div>
+            <div className="rhythm-sihua-mini-row">
+              {ziweiOverlay.monthlySiHua.map((h) => (
+                <span key={`mon-${h.type}`} className="rhythm-sihua-mini">
+                  <em className={`rhythm-sihua-tag ${SIHUA_BADGE_CLASS[h.type] ?? ''}`}>
+                    {h.star}
+                    {h.type}
+                  </em>
+                  <span>入{h.natalPalace}宫</span>
+                </span>
+              ))}
+            </div>
+          </div>
+          <p className="rhythm-disc-prose">{ziweiOverlay.summaryNarrative}</p>
+          <div className="rhythm-disc-ref">{ziweiOverlay.classicalRef}</div>
+        </div>
+      )}
+
+      {activeTab === 'astro' && (
+        <div className="rhythm-disc-panel" role="tabpanel">
+          <div className="rhythm-disc-panel-head">
+            <strong>
+              流运{westernOverlay.transitPlanetCn} · {westernOverlay.transitZodiacCn} → 本命
+              {westernOverlay.natalHouseTitle}
+            </strong>
+            <span className="mono">古典尊贵度：{westernOverlay.dignityCn}</span>
+          </div>
+          <div className="rhythm-astro-meta">
+            <span>激活领域：{westernOverlay.natalHouseArena}</span>
+            <span>核心相位：{westernOverlay.aspectSummary}</span>
+          </div>
+          <p className="rhythm-disc-prose">{westernOverlay.narrative}</p>
+          <div className="rhythm-disc-ref">{westernOverlay.classicalRef}</div>
+        </div>
+      )}
+
+      {activeTab === 'bagua' && (
+        <div className="rhythm-disc-panel" role="tabpanel">
+          <div className="rhythm-disc-panel-head">
+            <strong>{baguaSummary.postureLabel}</strong>
+            <span>{baguaSummary.seasonalNote}</span>
+          </div>
+          <p className="rhythm-disc-prose">{baguaSummary.classicalImage}</p>
+          <div className="rhythm-disc-ref">依《周易·说卦传》后天八卦时令方位与五行调候合参</div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 const DAY_MS = 86_400_000;
 
@@ -100,16 +298,22 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
 }) => {
   const [activeDayIndex, setActiveDayIndex] = useState<number>(rhythm.defaultFocusDayIndex);
   const [evidenceOpen, setEvidenceOpen] = useState<boolean>(false);
+  const [activeDisciplineTab, setActiveDisciplineTab] = useState<DisciplineTab | null>(null);
   const [showFullDetails, setShowFullDetails] = useState<boolean>(defaultShowFullDetails);
   const [westernTab, setWesternTab] = useState<WesternSubTab>('retrogrades');
   const [planetFilter, setPlanetFilter] = useState<FivePlanetId | 'ALL'>('ALL');
   const waveSvgRef = useRef<SVGSVGElement | null>(null);
   const peakButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
 
+  const toggleDisciplineTab = (tab: DisciplineTab) => {
+    setActiveDisciplineTab((prev) => (prev === tab ? null : tab));
+  };
+
   // Re-focus annual peak whenever birth input, range, or transit mode changes
   useEffect(() => {
     setActiveDayIndex(rhythm.defaultFocusDayIndex);
     setEvidenceOpen(false);
+    setActiveDisciplineTab(null);
   }, [
     snapshot.layer1.time.utcIso,
     rhythm.rangeStartUtc,
@@ -608,8 +812,24 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                 </div>
               </div>
 
-              {/* High-Contrast One-Line Verdict */}
-              <div className="rhythm-verdict-banner">{activeWin.oneLineVerdict}</div>
+              {/* V3.5 Multi-Discipline Running Panorama (2.A Centerpiece) */}
+              {activeWin.synthesisV35 ? (
+                <div className="rhythm-panorama-card">
+                  <div className="rhythm-panorama-top">
+                    <span className="rhythm-panorama-title">
+                      此时空你的八字与星象如何运转
+                    </span>
+                    <span className="rhythm-panorama-tagline">
+                      {activeWin.synthesisV35.fourDisciplineTagline}
+                    </span>
+                  </div>
+                  <p className="rhythm-panorama-body">
+                    {activeWin.synthesisV35.runningPanorama}
+                  </p>
+                </div>
+              ) : (
+                <div className="rhythm-verdict-banner">{activeWin.oneLineVerdict}</div>
+              )}
 
               {/* Style A: Dominant 3 Concrete Action Columns */}
               <div className="rhythm-action-grid">
@@ -649,6 +869,16 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                   </ul>
                 </div>
               </div>
+
+              {/* 4 Classical Discipline Proof Pills (八字十神 / 紫微四化 / 星盘落宫 / 五行八卦) */}
+              {activeWin.synthesisV35 && (
+                <DisciplineProofStrip
+                  synthesis={activeWin.synthesisV35}
+                  ziweiChart={rhythm.ziweiChart}
+                  activeTab={activeDisciplineTab}
+                  onToggleTab={toggleDisciplineTab}
+                />
+              )}
 
               {/* Subtle Collapsible Evidence Footer (Process Quietly Behind Results) */}
               <div className="rhythm-evidence-drawer">
@@ -705,19 +935,45 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                 </div>
               </div>
 
-              <div className="rhythm-verdict-banner">
-                <p style={{ margin: 0 }}>{dayProbe.quietVerdict}</p>
-                {dayProbe.nextWindow && (
-                  <button
-                    type="button"
-                    className="rhythm-jump-next-btn"
-                    onClick={() => selectWindow(dayProbe.nextWindow!.id)}
-                  >
-                    距离下一个重要窗口「{dayProbe.nextWindow.hookTitle}」还有{' '}
-                    {dayProbe.nextWindow.daysUntil} 天 → 点击直达
-                  </button>
-                )}
-              </div>
+              {dayProbe.synthesisV35 ? (
+                <div className="rhythm-panorama-card">
+                  <div className="rhythm-panorama-top">
+                    <span className="rhythm-panorama-title">
+                      这一天你的八字与星象如何运转
+                    </span>
+                    <span className="rhythm-panorama-tagline">
+                      {dayProbe.synthesisV35.fourDisciplineTagline}
+                    </span>
+                  </div>
+                  <p className="rhythm-panorama-body">
+                    {dayProbe.synthesisV35.runningPanorama}
+                  </p>
+                  {dayProbe.nextWindow && (
+                    <button
+                      type="button"
+                      className="rhythm-jump-next-btn"
+                      onClick={() => selectWindow(dayProbe.nextWindow!.id)}
+                    >
+                      距离下一个重要窗口「{dayProbe.nextWindow.hookTitle}」还有{' '}
+                      {dayProbe.nextWindow.daysUntil} 天 → 点击直达
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="rhythm-verdict-banner">
+                  <p style={{ margin: 0 }}>{dayProbe.quietVerdict}</p>
+                  {dayProbe.nextWindow && (
+                    <button
+                      type="button"
+                      className="rhythm-jump-next-btn"
+                      onClick={() => selectWindow(dayProbe.nextWindow!.id)}
+                    >
+                      距离下一个重要窗口「{dayProbe.nextWindow.hookTitle}」还有{' '}
+                      {dayProbe.nextWindow.daysUntil} 天 → 点击直达
+                    </button>
+                  )}
+                </div>
+              )}
 
               <div className="rhythm-action-grid">
                 <div className="rhythm-act-block do-block">
@@ -756,6 +1012,15 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                   </ul>
                 </div>
               </div>
+
+              {dayProbe.synthesisV35 && (
+                <DisciplineProofStrip
+                  synthesis={dayProbe.synthesisV35}
+                  ziweiChart={rhythm.ziweiChart}
+                  activeTab={activeDisciplineTab}
+                  onToggleTab={toggleDisciplineTab}
+                />
+              )}
 
               <div className="rhythm-evidence-drawer">
                 <button
