@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { BirthInput, SourceTag } from '../types/cosmos.schema';
 import { BirthInputForm } from './components/BirthInputForm/BirthInputForm';
 import { SolarSystem3DStage } from './components/Compass/SolarSystem3DStage';
@@ -29,9 +29,10 @@ export const App: React.FC = () => {
   const [activePresetId, setActivePresetId] = useState<string | null>(DEFAULT_PRESET.id);
   const [referenceUtcIso, setReferenceUtcIso] = useState<string>(() => new Date().toISOString());
   const [transitMode, setTransitMode] = useState<TransitWindowMode>('reference_year');
-  const [lastValidBundle, setLastValidBundle] = useState<CosmosClientBundle | null>(null);
+  const lastValidBundleRef = useRef<CosmosClientBundle | null>(null);
   const [showFootnotes, setShowFootnotes] = useState<boolean>(false);
   const [generationNonce, setGenerationNonce] = useState<number>(0);
+  const [pendingGenerateCount, setPendingGenerateCount] = useState<number>(0);
 
   const computation = useMemo<{ bundle: CosmosClientBundle | null; error: string | null }>(() => {
     try {
@@ -49,13 +50,20 @@ export const App: React.FC = () => {
     }
   }, [birthInput, referenceUtcIso, transitMode]);
 
-  useEffect(() => {
-    if (computation.bundle) {
-      setLastValidBundle(computation.bundle);
-    }
-  }, [computation.bundle]);
+  if (computation.bundle) {
+    lastValidBundleRef.current = computation.bundle;
+  }
 
-  const activeBundle = computation.bundle ?? lastValidBundle;
+  // Only pulse & scroll the 3D stage when an explicit submit succeeds with zero errors (fixes C3)
+  useEffect(() => {
+    if (pendingGenerateCount <= 0) return;
+    if (!computation.error && computation.bundle) {
+      setGenerationNonce((n) => n + 1);
+    }
+    setPendingGenerateCount(0);
+  }, [pendingGenerateCount, computation.bundle, computation.error]);
+
+  const activeBundle = computation.bundle ?? lastValidBundleRef.current;
   const culturalFootnotes = activeBundle?.snapshot.layer3?.culturalFootnotes ?? [];
   const generatedSummary = activeBundle
     ? `八字 ${activeBundle.lifeFireV3.baziPillarsLabel}`
@@ -67,7 +75,7 @@ export const App: React.FC = () => {
   };
 
   const handleExplicitGenerate = () => {
-    setGenerationNonce((n) => n + 1);
+    setPendingGenerateCount((c) => c + 1);
   };
 
   return (

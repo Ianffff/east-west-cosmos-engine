@@ -13,6 +13,22 @@ export function getDaysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, safeMonth, 0)).getUTCDate();
 }
 
+export function applyBirthDateFieldChange(
+  current: BirthInput,
+  key: 'year' | 'month' | 'day' | 'hour' | 'minute',
+  value: number,
+): BirthInput {
+  if (!Number.isFinite(value)) return current;
+  const next: BirthInput = { ...current, [key]: Math.floor(value) };
+  if (key === 'year' || key === 'month') {
+    const maxDay = getDaysInMonth(next.year, next.month);
+    if (next.day > maxDay) {
+      next.day = maxDay;
+    }
+  }
+  return next;
+}
+
 export function regionKeyOfCity(city: CityCatalogEntry): string {
   if (city.countryCn === '中国') {
     return city.provinceCn || '中国其他';
@@ -103,6 +119,9 @@ export function formatCityDisplayName(city: CityCatalogEntry): string {
       return `${city.provinceCn} · ${city.nameCn}市`;
     }
     return `中国 · ${city.nameCn}`;
+  }
+  if (city.countryCn === city.nameCn) {
+    return city.nameCn;
   }
   return `${city.countryCn} · ${city.nameCn}`;
 }

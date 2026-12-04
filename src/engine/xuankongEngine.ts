@@ -9,7 +9,98 @@ import type {
   XuanKongStarNumber,
 } from '../../types/cosmos.schema';
 
+const STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'] as const;
 const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'] as const;
+
+const PERIOD_META: Record<
+  XuanKongStarNumber,
+  { yuan: string; cn: string; trigramElement: string }
+> = {
+  1: { yuan: '上元', cn: '一运', trigramElement: '坎水当令' },
+  2: { yuan: '上元', cn: '二运', trigramElement: '坤土当令' },
+  3: { yuan: '上元', cn: '三运', trigramElement: '震木当令' },
+  4: { yuan: '中元', cn: '四运', trigramElement: '巽木当令' },
+  5: { yuan: '中元', cn: '五运', trigramElement: '中土当令' },
+  6: { yuan: '中元', cn: '六运', trigramElement: '乾金当令' },
+  7: { yuan: '下元', cn: '七运', trigramElement: '兑金当令' },
+  8: { yuan: '下元', cn: '八运', trigramElement: '艮土当令' },
+  9: { yuan: '下元', cn: '九运', trigramElement: '离火当令' },
+};
+
+/**
+ * Resolves the exact astronomical Lichun-adjusted birth BaZi year from Gate-1's authoritative year pillar.
+ * Guarantees 100% cross-Act parity for Jan 1 – Feb 4 boundary births across all timezones.
+ */
+export function resolveBirthBaziYear(
+  civilYear: number,
+  yearPillar: { stem: string; branch: string },
+): number {
+  for (const candidate of [civilYear - 1, civilYear, civilYear + 1]) {
+    const stem = STEMS[((candidate - 4) % 10 + 10) % 10];
+    const branch = BRANCHES[((candidate - 4) % 12 + 12) % 12];
+    if (stem === yearPillar.stem && branch === yearPillar.branch) {
+      return candidate;
+    }
+  }
+  return civilYear;
+}
+
+function resolvePeriodFromYear(baziYear: number): {
+  periodNumber: XuanKongStarNumber;
+  periodLabel: string;
+  yuanCn: string;
+} {
+  const cycleIdx = Math.floor((baziYear - 1864) / 20);
+  const startYear = 1864 + cycleIdx * 20;
+  const endYear = startYear + 19;
+  const periodNumber = ((((cycleIdx % 9) + 9) % 9) + 1) as XuanKongStarNumber;
+  const meta = PERIOD_META[periodNumber];
+  return {
+    periodNumber,
+    periodLabel: `${meta.yuan}${meta.cn} · ${meta.trigramElement}（${startYear}–${endYear}）`,
+    yuanCn: `${meta.yuan}${meta.cn}`,
+  };
+}
+
+function resolvePeriodStarVitality(
+  star: XuanKongStarNumber,
+  activePeriod: XuanKongStarNumber,
+): { score: number; phase: string } {
+  if (activePeriod === 9) {
+    return {
+      score: STAR_META[star].period9Score,
+      phase: STAR_META[star].period9Phase,
+    };
+  }
+  const pCn = PERIOD_META[activePeriod].cn;
+  const next1 = ((activePeriod % 9) + 1) as XuanKongStarNumber;
+  const next2 = (((activePeriod + 1) % 9) + 1) as XuanKongStarNumber;
+  if (star === activePeriod) {
+    return { score: 1.0, phase: `${pCn}当旺令星` };
+  }
+  if (star === next1) {
+    return { score: 0.82, phase: `${pCn}未来生气星` };
+  }
+  if (star === next2) {
+    return { score: 0.25, phase: `${pCn}远未来进气星` };
+  }
+  if (star === 5) {
+    return { score: -0.95, phase: '失令静守星（宜静不宜扰）' };
+  }
+  if (star === 1 || star === 6 || star === 8) {
+    return { score: 0.35, phase: '三白秩序正星' };
+  }
+  if (star === 4) {
+    return { score: 0.3, phase: '文昌助力正星' };
+  }
+  if (star === 9) {
+    return { score: 0.3, phase: '喜庆明火正星' };
+  }
+  if (star === 2) {
+    return { score: -0.28, phase: '退气养护星' };
+  }
+  return { score: -0.35, phase: '失令争动/退气星' };
+}
 
 const STAR_META: Record<
   XuanKongStarNumber,
@@ -224,12 +315,11 @@ export function computeXuanKongOverlay(
 
   const annualCenterStar = computeAnnualCenterStar(baziYear);
   const monthlyCenterStar = computeMonthlyCenterStar(yearBranchIdx, monthBranchIdx);
+  const periodInfo = resolvePeriodFromYear(baziYear);
+  const activePeriod = periodInfo.periodNumber;
 
-  // Determine birth BaZi year (accounting for Lichun via birth year pillar)
-  const birthYearBazi =
-    birthInput.month === 1 || (birthInput.month === 2 && birthInput.day < 4)
-      ? birthInput.year - 1
-      : birthInput.year;
+  // Determine exact astronomical Lichun-adjusted birth BaZi year from Gate-1 year pillar
+  const birthYearBazi = resolveBirthBaziYear(birthInput.year, eventBaZi.pillars.year);
   const kua = computePersonalKua(birthYearBazi, birthInput.gender);
   const personalAffinitySet = kua.group === 'east_four' ? EAST_FOUR_SET : WEST_FOUR_SET;
 
@@ -240,11 +330,13 @@ export function computeXuanKongOverlay(
     balanceNeed.seasonalClimate === 'hot_dry' && balanceNeed.antiNaiveDeficiencyTriggered;
 
   const palaces: XuanKongPalaceCellV4[] = LUOSHU_PALACES.map((p) => {
-    const periodStar = flyStarToPalace(9, p.num);
+    const periodStar = flyStarToPalace(activePeriod, p.num);
     const annualStar = flyStarToPalace(annualCenterStar, p.num);
     const monthlyStar = flyStarToPalace(monthlyCenterStar, p.num);
     const annMeta = STAR_META[annualStar];
     const monMeta = STAR_META[monthlyStar];
+    const annVitality = resolvePeriodStarVitality(annualStar, activePeriod);
+    const monVitality = resolvePeriodStarVitality(monthlyStar, activePeriod);
     const combo = detectDualStarCombo(annualStar, monthlyStar);
 
     const isTaiSui = p.branches.includes(liunian.branch);
@@ -252,8 +344,8 @@ export function computeXuanKongOverlay(
     const isSanSha = p.num === sanShaPalace;
     const isPersonalKuaMatch = p.num === 5 ? false : personalAffinitySet.has(p.num);
 
-    // Weighted personal score combining Period-9 star vitality + dual-star combo + BaZi balanceNeed + personal Kua
-    let rawScore = annMeta.period9Score * 0.6 + monMeta.period9Score * 0.4;
+    // Weighted personal score combining active-period star vitality + dual-star combo + BaZi balanceNeed + personal Kua
+    let rawScore = annVitality.score * 0.6 + monVitality.score * 0.4;
     if (combo) rawScore += combo.bonus;
 
     // Personal BaZi climate / balanceNeed modulation (prevents naive deficiency!)
@@ -298,10 +390,11 @@ export function computeXuanKongOverlay(
       .filter(Boolean)
       .join(' · ');
 
+    const palaceTitle = p.num === 5 ? '中宫（中土）' : `${p.dir}（${p.trigram}宫）`;
     const symbolicNote =
-      `${p.dir}（${p.trigram}宫）值流年${annMeta.name}叠加流月${monMeta.name}` +
+      `${palaceTitle}值流年${annMeta.name}叠加流月${monMeta.name}` +
       `${combo ? `，形成「${combo.label}」` : ''}。` +
-      `${annMeta.short}在九运属${annMeta.period9Phase}，主${annMeta.theme}` +
+      `${annMeta.short}在${PERIOD_META[activePeriod].cn}属${annVitality.phase}，主${annMeta.theme}` +
       `${flagsText ? `（${flagsText}）` : ''}。`;
 
     let actionNote: string;
@@ -371,7 +464,15 @@ export function computeXuanKongOverlay(
     .map((p) => ({
       directionCn: p.directionCn,
       trigramCn: p.trigramCn,
-      reason: p.comboLabel ?? (p.annualStar === 5 || p.monthlyStar === 5 ? '五黄宜静' : '岁破静守'),
+      reason:
+        p.comboLabel ??
+        (p.annualStar === 5 || p.monthlyStar === 5
+          ? '五黄宜静'
+          : p.isSuiPo
+            ? '岁破静守'
+            : p.isSanSha
+              ? '三煞静守'
+              : '失令宜静'),
     }));
 
   // Highlight notable dual-star patterns (check center first, then any palace with 双九/一四/一九)
@@ -394,8 +495,8 @@ export function computeXuanKongOverlay(
     : '传统洛书九宫（上南下北 · 左东右西）用于工位与日常空间节律参考；因未录入住宅建造元运与罗盘坐向，不涉及宅盘山向双星论断。';
 
   return {
-    periodNumber: 9,
-    periodLabel: '下元九运 · 离火当令（2024–2043）',
+    periodNumber: activePeriod,
+    periodLabel: periodInfo.periodLabel,
     baziYear,
     liunianGanZhi: liunian.ganZhi,
     liuyueGanZhi: liuyue.ganZhi,
@@ -412,7 +513,6 @@ export function computeXuanKongOverlay(
     specialComboBadge,
     hemisphereNote,
     palaces,
-    classicalRef:
-      '依《沈氏玄空学》《紫白诀》《八宅明镜》下元九运旺衰、立春/交节紫白飞星与个人命卦调候合参（零宅盘虚构）',
+    classicalRef: `依《沈氏玄空学》《紫白诀》《八宅明镜》${periodInfo.yuanCn}旺衰、立春/交节紫白飞星与个人命卦调候合参（零宅盘虚构）`,
   };
 }

@@ -658,26 +658,48 @@ export function computeBaZiPeriodDynamics(
     const inPeriod = grp.branches.filter((b) => periodBranchSet.has(b) && !natalBranchSet.has(b));
     const combined = new Set([...inNatal, ...inPeriod]);
     if (inNatal.length > 0 && inPeriod.length > 0) {
+      const isFav = balanceNeed.favorableElements.includes(grp.element);
+      const isUnfav = balanceNeed.unfavorableElements.includes(grp.element);
+      const tripleTone: BaZiInteractionHit['tone'] = isFav
+        ? 'flow'
+        : isUnfav
+          ? 'tension'
+          : 'catalyst';
+      const matchedSources = [
+        ...new Set(
+          periodBranches
+            .filter((pb) => inPeriod.includes(pb.branch))
+            .map((pb) => pb.label),
+        ),
+      ];
+      const exactSourceLabel = `${matchedSources.join(' / ') || period.liuyue.ganZhi} × 原局`;
+
       if (combined.size === 3) {
+        const plainMeaning = isUnfav
+          ? `岁运与原局三支齐聚合成${grp.label}，偏忌的${grp.elementCn}行势能骤增，切忌顺情绪冲动加码，先把节奏降速并留足冷却缓冲。`
+          : `岁运与原局三支齐聚合成${grp.label}，${grp.elementCn}行势能明显放大，适合顺势整合关键主线。`;
         pushUnique(`triple:full:${grp.label}`, {
           kind: 'branch_triple',
           label: `岁运合原局成${grp.label}`,
-          sourceLabel: `${period.activeDayun?.ganZhi ?? ''}/${period.liunian.ganZhi}/${period.liuyue.ganZhi}`,
+          sourceLabel: exactSourceLabel,
           affectedPillar: '多柱联动',
           affectedDomain: `${grp.elementCn}行气势汇聚`,
-          tone: balanceNeed.favorableElements.includes(grp.element) ? 'flow' : 'catalyst',
-          plainMeaning: `岁运与原局三支齐聚合成${grp.label}，${grp.elementCn}行势能明显放大，适合顺势整合关键主线。`,
+          tone: tripleTone,
+          plainMeaning,
         });
       } else if (combined.size === 2 && combined.has(grp.branches[1])) {
         const pairStr = [...combined].join('');
+        const plainMeaning = isUnfav
+          ? `${pairStr}半合引动偏忌的${grp.elementCn}行之气，容易放大焦躁与过载惯性，宜主动降温减噪、收住战线。`
+          : `${pairStr}半合引动${grp.elementCn}行之气，把原本分散的念头向同一方向收拢。`;
         pushUnique(`triple:half:${grp.label}`, {
           kind: 'branch_triple',
           label: `岁运与原局「${pairStr}」半合${grp.elementCn}局`,
-          sourceLabel: `${period.activeDayun?.ganZhi ?? period.liunian.ganZhi} × 原局`,
+          sourceLabel: exactSourceLabel,
           affectedPillar: '命局联结',
           affectedDomain: `${grp.elementCn}行动能抬头`,
-          tone: balanceNeed.favorableElements.includes(grp.element) ? 'flow' : 'catalyst',
-          plainMeaning: `${pairStr}半合引动${grp.elementCn}行之气，把原本分散的念头向同一方向收拢。`,
+          tone: tripleTone,
+          plainMeaning,
         });
       }
     }
@@ -704,6 +726,7 @@ export function computeBaZiPeriodDynamics(
   const lnSpec = TEN_GOD_ARCHETYPE[liunianStemGod];
   const lySpec = TEN_GOD_ARCHETYPE[liuyueStemGod];
   const favNames = balanceNeed.favorableElements.map((e) => ELEMENT_CN[e]).join('、');
+  const stagePhrase = formatLifeStageForProse(liuyueLifeStage);
 
   const hitLead = topHits[0]
     ? `此时尤为关键的是「${topHits[0].label}」——直接触动你的${topHits[0].affectedDomain}：${topHits[0].plainMeaning}`
@@ -715,7 +738,7 @@ export function computeBaZiPeriodDynamics(
 
   const flowNarrative = [
     `你的原局以${natalPatternLabel}立底，调候与平衡偏喜${favNames || '中和调润'}。`,
-    `${dyPart}叠入${period.liunian.year}「${period.liunian.ganZhi}流年」（${liunianStemGod}主事，主${lnSpec.keyword}）与「${period.liuyue.ganZhi}流月」（${liuyueStemGod}当令，日主行至十二长生「${liuyueLifeStage}」位，主${lySpec.keyword}）。`,
+    `${dyPart}叠入${period.liunian.year}「${period.liunian.ganZhi}流年」（${liunianStemGod}主事，主${lnSpec.keyword}）与「${period.liuyue.ganZhi}流月」（${liuyueStemGod}当令，日主行至十二长生·${stagePhrase}，主${lySpec.keyword}）。`,
     hitLead,
     secondHitClause,
   ]
@@ -741,8 +764,19 @@ export function computeBaZiPeriodDynamics(
     },
     interactions: topHits,
     flowNarrative,
-    classicalRef: '依《渊海子平》《子平真栓》《滴天髓》《三命通会》十神、十二长生与岁运刑冲合害推演',
+    classicalRef: '依《渊海子平》《子平真诠》《滴天髓》《三命通会》十神、十二长生与岁运刑冲合害推演',
   };
+}
+
+const LIFE_STAGE_FRIENDLY: Readonly<Record<string, string>> = {
+  死: '死（静潜蓄能位）',
+  病: '病（敏感休整位）',
+  绝: '绝（旧程清零位）',
+  墓: '墓（沉淀入库位）',
+};
+
+export function formatLifeStageForProse(stage: string): string {
+  return LIFE_STAGE_FRIENDLY[stage] ?? `${stage}位`;
 }
 
 export { STEMS, BRANCHES };

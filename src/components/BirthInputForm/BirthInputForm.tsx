@@ -14,6 +14,7 @@ import {
 import {
   HOUR_SHICHEN_OPTIONS,
   INITIAL_SUGGESTION_INDEX,
+  applyBirthDateFieldChange,
   applyCityToBirthInput,
   findCityById,
   formatCityDisplayName,
@@ -81,11 +82,35 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
   const [showPresets, setShowPresets] = useState<boolean>(false);
   const [submitPhase, setSubmitPhase] = useState<'idle' | 'calibrating' | 'done'>('idle');
+  const [coordDraftText, setCoordDraftText] = useState<{
+    latitude: string;
+    longitude: string;
+    second: string;
+  }>(() => ({
+    latitude: String(value.latitude),
+    longitude: String(value.longitude),
+    second: String(value.second ?? 0),
+  }));
   const [toastNonce, setToastNonce] = useState<number>(0);
   const [toastVisible, setToastVisible] = useState<boolean>(false);
   const [toastHeadline, setToastHeadline] = useState<string>('');
   const locationWrapRef = useRef<HTMLDivElement | null>(null);
   const feedbackTimersRef = useRef<number[]>([]);
+  const blurTimerRef = useRef<number | null>(null);
+  const draftRef = useRef<BirthInput>(draft);
+  const hasManualGeoOverrideRef = useRef<boolean>(hasManualGeoOverride);
+  const locationTextDirtyRef = useRef<boolean>(locationTextDirty);
+
+  draftRef.current = draft;
+  hasManualGeoOverrideRef.current = hasManualGeoOverride;
+  locationTextDirtyRef.current = locationTextDirty;
+
+  const clearBlurTimer = () => {
+    if (blurTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(blurTimerRef.current);
+      blurTimerRef.current = null;
+    }
+  };
 
   const clearFeedbackTimers = () => {
     for (const id of feedbackTimersRef.current) {
@@ -94,7 +119,21 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
     feedbackTimersRef.current = [];
   };
 
-  useEffect(() => clearFeedbackTimers, []);
+  useEffect(() => {
+    return () => {
+      clearFeedbackTimers();
+      clearBlurTimer();
+    };
+  }, []);
+
+  // Immediately clear any green confirmation feedback if submission produced a validation error (fixes C3)
+  useEffect(() => {
+    if (errorMessage) {
+      clearFeedbackTimers();
+      setSubmitPhase('idle');
+      setToastVisible(false);
+    }
+  }, [errorMessage]);
 
   const hasPendingChanges =
     draft.year !== value.year ||
@@ -102,7 +141,11 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
     draft.day !== value.day ||
     draft.hour !== value.hour ||
     draft.minute !== value.minute ||
+    (draft.second ?? 0) !== (value.second ?? 0) ||
     draft.gender !== value.gender ||
+    (draft.ziHourSect ?? 2) !== (value.ziHourSect ?? 2) ||
+    (draft.ambiguousTimePreference ?? 'earlier') !== (value.ambiguousTimePreference ?? 'earlier') ||
+    (draft.ianaTimezoneOverride ?? '').trim() !== (value.ianaTimezoneOverride ?? '').trim() ||
     (draft.locationName ?? '').trim() !== (value.locationName ?? '').trim() ||
     Math.abs(draft.latitude - value.latitude) > 1e-4 ||
     Math.abs(draft.longitude - value.longitude) > 1e-4;
@@ -134,6 +177,11 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
 
   useEffect(() => {
     setDraft(value);
+    setCoordDraftText({
+      latitude: String(value.latitude),
+      longitude: String(value.longitude),
+      second: String(value.second ?? 0),
+    });
     const initial = resolveBirthLocationInput(value, value.locationName ?? '');
     const manualOverride = coordsDifferFromCity(value, initial.matchedCity);
     setHasManualGeoOverride(manualOverride);
@@ -150,8 +198,10 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
 
   // Detect special boundary times so we can gently notify without forcing jargon on every user
   const isLateZiHour = draft.hour === 23;
-  const isDstFoldCase =
-    activePresetId === 'beijing-1991-dst-fold' || Boolean(draft.ambiguousTimePreference === 'later');
+  const isDstFoldCase = Boolean(
+    draft.ambiguousTimePreference === 'later' ||
+      (activePresetId === 'beijing-1991-dst-fold' && !hasPendingChanges),
+  );
   const needsCalendarAttention = isLateZiHour || isDstFoldCase;
 
   const trimmedLocation = draft.locationName?.trim() ?? '';
@@ -164,13 +214,15 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   const chinaRegions = useMemo(() => regionGroups.filter((g) => g.isChina), [regionGroups]);
   const overseasRegions = useMemo(() => regionGroups.filter((g) => !g.isChina), [regionGroups]);
 
+  const isCustomPickerState = hasManualGeoOverride || matchedCity === null;
   const activeRegionKey = useMemo(() => {
-    if (matchedCity) return regionKeyOfCity(matchedCity);
-    return regionGroups[0]?.regionKey ?? '北京市';
-  }, [matchedCity, regionGroups]);
+    if (matchedCity && !hasManualGeoOverride) return regionKeyOfCity(matchedCity);
+    return '';
+  }, [matchedCity, hasManualGeoOverride]);
 
   const activeRegionCities = useMemo(() => {
-    return regionGroups.find((g) => g.regionKey === activeRegionKey)?.cities ?? regionGroups[0]?.cities ?? [];
+    if (!activeRegionKey) return [];
+    return regionGroups.find((g) => g.regionKey === activeRegionKey)?.cities ?? [];
   }, [regionGroups, activeRegionKey]);
 
   const dayOptions = useMemo(() => {
@@ -184,17 +236,11 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   ) => {
     const num = Number(raw);
     if (!Number.isFinite(num)) return;
-    setDraft((prev) => {
-      const next = { ...prev, [key]: num };
-      if (key === 'year' || key === 'month') {
-        const maxDay = getDaysInMonth(next.year, next.month);
-        if (next.day > maxDay) next.day = maxDay;
-      }
-      return next;
-    });
+    setDraft((prev) => applyBirthDateFieldChange(prev, key, num));
   };
 
   const handleRegionSelectChange = (nextRegionKey: string) => {
+    if (!nextRegionKey) return;
     const group = regionGroups.find((g) => g.regionKey === nextRegionKey);
     const firstCity = group?.cities[0];
     if (firstCity) {
@@ -203,6 +249,7 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   };
 
   const handleCitySelectChange = (cityId: string) => {
+    if (!cityId) return;
     const found = findCityById(cityId);
     if (found) {
       commitCitySelection(found);
@@ -210,16 +257,28 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   };
 
   const updateNumberField = (
-    key: 'year' | 'month' | 'day' | 'hour' | 'minute' | 'second' | 'latitude' | 'longitude',
+    key: 'second' | 'latitude' | 'longitude',
     raw: string,
   ) => {
-    const num = Number(raw);
+    setCoordDraftText((prev) => ({ ...prev, [key]: raw }));
+    const trimmed = raw.trim();
+    if (trimmed === '' || trimmed === '-' || trimmed === '.' || trimmed === '-.') {
+      return;
+    }
+    const num = Number(trimmed);
     if (!Number.isFinite(num)) return;
     if (key === 'latitude' || key === 'longitude') {
       setMatchedCity(null);
       setHasManualGeoOverride(true);
     }
     setDraft((prev) => ({ ...prev, [key]: num }));
+  };
+
+  const syncCoordTextOnBlur = (key: 'second' | 'latitude' | 'longitude') => {
+    setCoordDraftText((prev) => ({
+      ...prev,
+      [key]: String(key === 'second' ? (draftRef.current.second ?? 0) : draftRef.current[key]),
+    }));
   };
 
   const handleTimezoneOverrideChange = (rawTz: string) => {
@@ -229,21 +288,50 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   };
 
   const commitCitySelection = (city: CityCatalogEntry, customLabel?: string) => {
-    const next = applyCityToBirthInput(draft, city, customLabel);
+    clearBlurTimer();
+    const next = applyCityToBirthInput(draftRef.current, city, customLabel);
     setDraft(next);
+    setCoordDraftText((prev) => ({
+      ...prev,
+      latitude: String(next.latitude),
+      longitude: String(next.longitude),
+    }));
     setMatchedCity(city);
     setHasManualGeoOverride(false);
     setLocationTextDirty(false);
     setShowSuggestions(false);
     setActiveSuggestionIdx(INITIAL_SUGGESTION_INDEX);
-    onApply(next, null);
+  };
+
+  const handleToggleCityInputMode = () => {
+    clearBlurTimer();
+    if (cityInputMode === 'search' && locationTextDirtyRef.current && !hasManualGeoOverrideRef.current) {
+      const resolution = resolveBirthLocationInput(
+        draftRef.current,
+        draftRef.current.locationName ?? '',
+      );
+      if (resolution.matchedCity) {
+        setDraft(resolution.nextInput);
+        setCoordDraftText((prev) => ({
+          ...prev,
+          latitude: String(resolution.nextInput.latitude),
+          longitude: String(resolution.nextInput.longitude),
+        }));
+        setMatchedCity(resolution.matchedCity);
+      } else {
+        setMatchedCity(null);
+      }
+      setLocationTextDirty(false);
+      setShowSuggestions(false);
+    }
+    setCityInputMode((m) => (m === 'picker' ? 'search' : 'picker'));
   };
 
   const handleLocationChange = (rawText: string) => {
     setDraft((prev) => ({ ...prev, locationName: rawText }));
     setLocationTextDirty(true);
     if (!hasManualGeoOverride) {
-      const probe = resolveBirthLocationInput(draft, rawText);
+      const probe = resolveBirthLocationInput(draftRef.current, rawText);
       setMatchedCity(probe.matchedCity);
     }
     setShowSuggestions(true);
@@ -251,15 +339,22 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   };
 
   const handleApplyForm = () => {
-    const prepared = prepareBirthInputForSubmit(draft, {
-      hasManualGeoOverride,
-      locationTextDirty,
+    clearBlurTimer();
+    const prepared = prepareBirthInputForSubmit(draftRef.current, {
+      hasManualGeoOverride: hasManualGeoOverrideRef.current,
+      locationTextDirty: locationTextDirtyRef.current,
     });
     setDraft(prepared.nextInput);
-    if (!hasManualGeoOverride) {
+    setCoordDraftText({
+      latitude: String(prepared.nextInput.latitude),
+      longitude: String(prepared.nextInput.longitude),
+      second: String(prepared.nextInput.second ?? 0),
+    });
+    if (!hasManualGeoOverrideRef.current) {
       setMatchedCity(prepared.matchedCity);
     }
     setLocationTextDirty(false);
+    setShowSuggestions(false);
     onApply(prepared.nextInput, null);
     onExplicitGenerate?.();
     triggerGenerationFeedback(prepared.nextInput);
@@ -277,18 +372,18 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
     } else if (e.key === 'Enter') {
       e.preventDefault();
       const action = resolveLocationEnterAction({
-        draft,
+        draft: draftRef.current,
         suggestions,
         highlightedIndex: activeSuggestionIdx,
         showSuggestions,
-        hasManualGeoOverride,
+        hasManualGeoOverride: hasManualGeoOverrideRef.current,
       });
       if (action.kind === 'select_suggestion') {
         commitCitySelection(action.city);
         return;
       }
       if (action.kind === 'resolve_exact') {
-        commitCitySelection(action.city, draft.locationName);
+        commitCitySelection(action.city, draftRef.current.locationName);
         return;
       }
       setShowSuggestions(false);
@@ -301,7 +396,10 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   };
 
   const handleLocationBlur = () => {
-    window.setTimeout(() => {
+    clearBlurTimer();
+    if (typeof window === 'undefined') return;
+    blurTimerRef.current = window.setTimeout(() => {
+      blurTimerRef.current = null;
       if (
         locationWrapRef.current &&
         locationWrapRef.current.contains(document.activeElement)
@@ -309,21 +407,20 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
         return;
       }
       setShowSuggestions(false);
-      if (hasManualGeoOverride || !locationTextDirty) {
+      if (hasManualGeoOverrideRef.current || !locationTextDirtyRef.current) {
         return;
       }
-      const resolution = resolveBirthLocationInput(draft, draft.locationName ?? '');
+      const latestDraft = draftRef.current;
+      const resolution = resolveBirthLocationInput(latestDraft, latestDraft.locationName ?? '');
       if (resolution.matchedCity) {
-        const coordsChanged =
-          Math.abs(resolution.nextInput.latitude - draft.latitude) > 1e-4 ||
-          Math.abs(resolution.nextInput.longitude - draft.longitude) > 1e-4 ||
-          resolution.nextInput.ianaTimezoneOverride !== draft.ianaTimezoneOverride;
         setMatchedCity(resolution.matchedCity);
         setDraft(resolution.nextInput);
+        setCoordDraftText((prev) => ({
+          ...prev,
+          latitude: String(resolution.nextInput.latitude),
+          longitude: String(resolution.nextInput.longitude),
+        }));
         setLocationTextDirty(false);
-        if (coordsChanged) {
-          onApply(resolution.nextInput, null);
-        }
       } else {
         setMatchedCity(null);
       }
@@ -336,8 +433,14 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   };
 
   const handleSelectPreset = (preset: BirthPreset) => {
+    clearBlurTimer();
     const next: BirthInput = { ...preset.input };
     setDraft(next);
+    setCoordDraftText({
+      latitude: String(next.latitude),
+      longitude: String(next.longitude),
+      second: String(next.second ?? 0),
+    });
     setHasManualGeoOverride(false);
     setLocationTextDirty(false);
     setMatchedCity(resolveBirthLocationInput(next, next.locationName ?? '').matchedCity);
@@ -349,21 +452,15 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   };
 
   const handleGenderChange = (gender: Gender) => {
-    const next = { ...draft, gender };
-    setDraft(next);
-    onApply(next, activePresetId);
+    setDraft((prev) => ({ ...prev, gender }));
   };
 
   const handleZiSectChange = (ziHourSect: ZiHourSect) => {
-    const next = { ...draft, ziHourSect };
-    setDraft(next);
-    onApply(next, activePresetId);
+    setDraft((prev) => ({ ...prev, ziHourSect }));
   };
 
   const handleAmbiguousChange = (ambiguousTimePreference: 'earlier' | 'later') => {
-    const next = { ...draft, ambiguousTimePreference };
-    setDraft(next);
-    onApply(next, activePresetId);
+    setDraft((prev) => ({ ...prev, ambiguousTimePreference }));
   };
 
   const time = layer1?.time;
@@ -513,8 +610,8 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
 
             {/* Birthplace Picker (Default Pure 2-Dropdown Region + City Selection, Optional Keyword Search) */}
             <div className="obs-field city-search-field" ref={locationWrapRef}>
-              <label htmlFor="birth-location">
-                <span>出生地点</span>
+              <div className="field-label-row">
+                <label htmlFor="birth-location">出生地点</label>
                 <span className="city-label-right">
                   <span className="coord-inline-badge mono">
                     {formatCoordPair(draft.latitude, draft.longitude)}
@@ -522,14 +619,12 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                   <button
                     type="button"
                     className="city-mode-switch-btn"
-                    onClick={() =>
-                      setCityInputMode((m) => (m === 'picker' ? 'search' : 'picker'))
-                    }
+                    onClick={handleToggleCityInputMode}
                   >
                     {cityInputMode === 'picker' ? '搜索' : '下拉选'}
                   </button>
                 </span>
-              </label>
+              </div>
 
               {cityInputMode === 'picker' ? (
                 <div className="city-picker-duo">
@@ -540,6 +635,9 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                     value={activeRegionKey}
                     onChange={(e) => handleRegionSelectChange(e.target.value)}
                   >
+                    {isCustomPickerState && (
+                      <option value="">自定义坐标 / 手动输入</option>
+                    )}
                     <optgroup label="中国省份与直辖市">
                       {chinaRegions.map((g) => (
                         <option key={g.regionKey} value={g.regionKey}>
@@ -560,9 +658,16 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                     id="birth-location"
                     aria-label="出生城市"
                     className="obs-select"
-                    value={matchedCity?.id ?? activeRegionCities[0]?.id ?? ''}
+                    value={
+                      isCustomPickerState
+                        ? ''
+                        : (matchedCity?.id ?? activeRegionCities[0]?.id ?? '')
+                    }
                     onChange={(e) => handleCitySelectChange(e.target.value)}
                   >
+                    {isCustomPickerState && (
+                      <option value="">自定义坐标 / 手动输入</option>
+                    )}
                     {activeRegionCities.map((city) => (
                       <option key={city.id} value={city.id}>
                         {city.nameCn}
@@ -578,7 +683,11 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                     role="combobox"
                     aria-expanded={showSuggestions && suggestions.length > 0}
                     aria-autocomplete="list"
-                    aria-controls="city-suggestions-list"
+                    aria-controls={
+                      showSuggestions && suggestions.length > 0
+                        ? 'city-suggestions-list'
+                        : undefined
+                    }
                     autoComplete="off"
                     className="obs-input text-mode"
                     value={draft.locationName ?? ''}
@@ -666,6 +775,8 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                 <div className="seg-group" role="radiogroup" aria-label="性别">
                   <button
                     type="button"
+                    role="radio"
+                    aria-checked={draft.gender === 'male'}
                     className={`seg-btn ${draft.gender === 'male' ? 'active' : ''}`}
                     onClick={() => handleGenderChange('male')}
                   >
@@ -673,6 +784,8 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                   </button>
                   <button
                     type="button"
+                    role="radio"
+                    aria-checked={draft.gender === 'female'}
                     className={`seg-btn ${draft.gender === 'female' ? 'active' : ''}`}
                     onClick={() => handleGenderChange('female')}
                   >
@@ -683,15 +796,15 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
 
               <button
                 type="submit"
-                className={`obs-btn birth-apply-btn ${submitPhase === 'calibrating' ? 'is-calibrating' : ''} ${submitPhase === 'done' ? 'is-done' : ''} ${hasPendingChanges && submitPhase === 'idle' ? 'has-pending' : ''}`}
-                aria-busy={submitPhase === 'calibrating'}
+                className={`obs-btn birth-apply-btn ${submitPhase === 'calibrating' && !errorMessage ? 'is-calibrating' : ''} ${submitPhase === 'done' && !errorMessage ? 'is-done' : ''} ${hasPendingChanges && submitPhase === 'idle' ? 'has-pending' : ''}`}
+                aria-busy={submitPhase === 'calibrating' && !errorMessage}
               >
-                {submitPhase === 'calibrating' ? (
+                {submitPhase === 'calibrating' && !errorMessage ? (
                   <>
                     <span className="birth-btn-spinner" aria-hidden="true">✦</span>
                     <span>正在校准星穹…</span>
                   </>
-                ) : submitPhase === 'done' ? (
+                ) : submitPhase === 'done' && !errorMessage ? (
                   <>
                     <span aria-hidden="true">✓</span>
                     <span>星穹图谱已更新</span>
@@ -774,13 +887,12 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                     </label>
                     <input
                       id="birth-lat"
-                      type="number"
-                      step="0.0001"
-                      min={-90}
-                      max={90}
+                      type="text"
+                      inputMode="decimal"
                       className="obs-input"
-                      value={draft.latitude}
+                      value={coordDraftText.latitude}
                       onChange={(e) => updateNumberField('latitude', e.target.value)}
+                      onBlur={() => syncCoordTextOnBlur('latitude')}
                     />
                   </div>
 
@@ -791,13 +903,12 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                     </label>
                     <input
                       id="birth-lon"
-                      type="number"
-                      step="0.0001"
-                      min={-180}
-                      max={180}
+                      type="text"
+                      inputMode="decimal"
                       className="obs-input"
-                      value={draft.longitude}
+                      value={coordDraftText.longitude}
                       onChange={(e) => updateNumberField('longitude', e.target.value)}
+                      onBlur={() => syncCoordTextOnBlur('longitude')}
                     />
                   </div>
 
@@ -808,12 +919,12 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                     </label>
                     <input
                       id="birth-second"
-                      type="number"
+                      type="text"
+                      inputMode="numeric"
                       className="obs-input"
-                      min={0}
-                      max={59}
-                      value={draft.second ?? 0}
+                      value={coordDraftText.second}
                       onChange={(e) => updateNumberField('second', e.target.value)}
+                      onBlur={() => syncCoordTextOnBlur('second')}
                     />
                   </div>
 
@@ -839,6 +950,8 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                     <div className="seg-group" role="radiogroup" aria-label="早晚子时流派">
                       <button
                         type="button"
+                        role="radio"
+                        aria-checked={(draft.ziHourSect ?? 2) === 2}
                         className={`seg-btn ${(draft.ziHourSect ?? 2) === 2 ? 'active' : ''}`}
                         onClick={() => handleZiSectChange(2)}
                       >
@@ -846,6 +959,8 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                       </button>
                       <button
                         type="button"
+                        role="radio"
+                        aria-checked={draft.ziHourSect === 1}
                         className={`seg-btn ${draft.ziHourSect === 1 ? 'active' : ''}`}
                         onClick={() => handleZiSectChange(1)}
                       >
@@ -864,6 +979,8 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                     <div className="seg-group" role="radiogroup" aria-label="夏令时折返偏好">
                       <button
                         type="button"
+                        role="radio"
+                        aria-checked={(draft.ambiguousTimePreference ?? 'earlier') === 'earlier'}
                         className={`seg-btn ${(draft.ambiguousTimePreference ?? 'earlier') === 'earlier' ? 'active' : ''}`}
                         onClick={() => handleAmbiguousChange('earlier')}
                       >
@@ -871,6 +988,8 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                       </button>
                       <button
                         type="button"
+                        role="radio"
+                        aria-checked={draft.ambiguousTimePreference === 'later'}
                         className={`seg-btn ${draft.ambiguousTimePreference === 'later' ? 'active' : ''}`}
                         onClick={() => handleAmbiguousChange('later')}
                       >
@@ -902,9 +1021,7 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
               <div className="evidence-strip-title">
                 <span className="layer-badge layer-badge-1">[物理观测]</span>
                 <span>
-                  {draft.locationName?.trim() ||
-                    (matchedCity ? formatCityDisplayName(matchedCity) : '出生观测点')}{' '}
-                  · 时间与地平校准
+                  {layer1?.input.locationName?.trim() || '出生观测点'} · 时间与地平校准
                 </span>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>

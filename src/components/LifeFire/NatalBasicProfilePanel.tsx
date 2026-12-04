@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { NatalDimensionId, PersonalNatalProfileV4 } from '../../../types/cosmos.schema';
 
 interface NatalBasicProfilePanelProps {
@@ -8,7 +8,17 @@ interface NatalBasicProfilePanelProps {
 export const NatalBasicProfilePanel: React.FC<NatalBasicProfilePanelProps> = ({ profile }) => {
   const [expandedIds, setExpandedIds] = useState<Set<NatalDimensionId>>(() => new Set());
   const topSet = new Set<NatalDimensionId>(profile.topStrengthIds);
-  const allExpanded = expandedIds.size === profile.dimensions.length;
+  const allExpanded =
+    profile.dimensions.length > 0 && expandedIds.size === profile.dimensions.length;
+
+  useEffect(() => {
+    setExpandedIds(new Set());
+  }, [
+    profile.identity.dayMasterLabel,
+    profile.identity.ziweiCoreLabel,
+    profile.identity.westernBigThreeLabel,
+    profile.identity.personalKuaLabel,
+  ]);
 
   const toggleCard = (id: NatalDimensionId) => {
     setExpandedIds((prev) => {
@@ -40,7 +50,12 @@ export const NatalBasicProfilePanel: React.FC<NatalBasicProfilePanelProps> = ({ 
             <span className="source-tag-pill source-tag-action">[行动参考]</span>
           </div>
         </div>
-        <button type="button" className="natal-expand-all-btn" onClick={toggleAll}>
+        <button
+          type="button"
+          className="natal-expand-all-btn"
+          aria-expanded={allExpanded}
+          onClick={toggleAll}
+        >
           {allExpanded ? '▾ 收起全部发挥建议' : '▸ 展开全部发挥与盲区建议'}
         </button>
       </div>

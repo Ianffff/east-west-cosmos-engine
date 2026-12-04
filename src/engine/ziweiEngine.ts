@@ -333,8 +333,9 @@ export function computeZiWeiChart(
   }
 
   const shenPalace = palaceByBranch[shenIdx]!;
-  const leapPrefix = isLeap ? '闰' : '';
-  const lunarDateLabel = `农历${lunar.getYearGan()}${lunar.getYearZhi()}年${leapPrefix}${lunar.getMonthInChinese()}月${lunar.getDayInChinese()} ${BRANCHES[hourBranchIdx]}时`;
+  const monthCn = lunar.getMonthInChinese();
+  const monthLabel = isLeap && !monthCn.startsWith('闰') ? `闰${monthCn}` : monthCn;
+  const lunarDateLabel = `农历${lunar.getYearGan()}${lunar.getYearZhi()}年${monthLabel}月${lunar.getDayInChinese()} ${BRANCHES[hourBranchIdx]}时`;
 
   // Order palaces logically from 命宫 CCW for readable display
   const orderedPalaces = Array.from(

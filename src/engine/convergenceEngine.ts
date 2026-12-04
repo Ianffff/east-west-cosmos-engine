@@ -191,7 +191,27 @@ export interface DisciplineVoteExtractionInput {
   xuankongOverlay: XuanKongOverlayV4;
   baguaPrimary: LaterHeavenBaguaId;
   easternStance: 'favorable' | 'neutral' | 'strained';
-  balanceNeed: BalanceNeedProfile;
+  balanceNeed?: BalanceNeedProfile;
+}
+
+function formatCompactBaZiHitBadge(label: string): string {
+  // Prefer compact pillar/interaction phrase without ever splitting inside parentheses or brackets
+  const parenIdx = label.indexOf('（');
+  const core = (parenIdx > 0 ? label.slice(0, parenIdx) : label)
+    .replace(/^(?:流月|流年|大运)[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]引动/, '')
+    .replace(/^岁运与原局/, '')
+    .replace(/^岁运合原局成/, '')
+    .trim();
+  const base = core || label.replace(/[（(][^）)]*[）)]/g, '').trim();
+  if (base.length <= 12) return `八字·${base}`;
+  // Trim cleanly without leaving unmatched opening brackets
+  let clipped = base.slice(0, 12).replace(/[（(「『【]$/, '');
+  const openCorner = (clipped.match(/「/g) ?? []).length;
+  const closeCorner = (clipped.match(/」/g) ?? []).length;
+  if (openCorner > closeCorner) {
+    clipped = clipped.replace(/「[^」]*$/, '');
+  }
+  return `八字·${clipped || base.slice(0, 8)}`;
 }
 
 /**
@@ -268,7 +288,7 @@ export function extractDisciplineVotesV4(
       polarity: pol,
       strength: hit.kind === 'branch_clash' || hit.kind === 'ten_god_combo' ? 0.86 : 0.74,
       weight: CHANNEL_WEIGHT.bazi,
-      badgeText: `八字·${hit.label.slice(0, 12)}`,
+      badgeText: formatCompactBaZiHitBadge(hit.label),
       evidenceBrief: hit.plainMeaning,
     });
   }
@@ -372,19 +392,24 @@ export function extractDisciplineVotesV4(
     evidenceBrief: `${westernOverlay.transitPlanetCn}落${westernOverlay.natalHouseTitle}，${westernOverlay.aspectSummary}`,
   });
 
-  // 4. Period-9 XuanKong Flying Star Space-Time Layer (xuankong — public × personal Kua & balanceNeed)
+  // 4. XuanKong Flying Star Space-Time Layer (xuankong — public × personal Kua & balanceNeed)
   const topPref = xuankongOverlay.preferredPalaces[0];
   const topQuiet = xuankongOverlay.quietPalaces[0];
+  const isSpaceTension = Boolean(topQuiet && xuankongOverlay.quietPalaces.length >= 2);
   // Primary home domain: space_mobility (weight 1.00)
   votes.push({
     channel: 'xuankong',
     channelCn: '玄空飞星',
     traditionAxis: 'east_spacetime',
     domain: 'space_mobility',
-    polarity: topQuiet && xuankongOverlay.quietPalaces.length >= 2 ? 'tension_calibration' : 'catalytic_flow',
+    polarity: isSpaceTension ? 'tension_calibration' : 'catalytic_flow',
     strength: xuankongOverlay.specialComboBadge ? 0.82 : 0.7,
     weight: 1.0,
-    badgeText: topPref ? `玄空·${topPref.directionCn}宜专注` : '玄空·九宫方位场',
+    badgeText: isSpaceTension
+      ? `玄空·${topQuiet!.directionCn}宜守静`
+      : topPref
+        ? `玄空·${topPref.directionCn}宜专注`
+        : '玄空·九宫方位场',
     evidenceBrief: xuankongOverlay.quickGlanceLine,
   });
 
@@ -398,10 +423,20 @@ export function extractDisciplineVotesV4(
     (p) => p.comboLabel?.includes('双五') || p.comboLabel?.includes('二五'),
   );
   const kuaNineHit = xuankongOverlay.palaces.find(
-    (p) => p.isPersonalKuaMatch && (p.annualStar === 9 || p.monthlyStar === 9),
+    (p) =>
+      p.isPersonalKuaMatch &&
+      p.state !== 'quiet_buffer' &&
+      p.annualStar !== 5 &&
+      p.monthlyStar !== 5 &&
+      (p.annualStar === 9 || p.monthlyStar === 9),
   );
   const kuaOneHit = xuankongOverlay.palaces.find(
-    (p) => p.isPersonalKuaMatch && (p.annualStar === 1 || p.monthlyStar === 1),
+    (p) =>
+      p.isPersonalKuaMatch &&
+      p.state !== 'quiet_buffer' &&
+      p.annualStar !== 5 &&
+      p.monthlyStar !== 5 &&
+      (p.annualStar === 1 || p.monthlyStar === 1),
   );
   const kuaFiveHit = xuankongOverlay.palaces.find(
     (p) => p.isPersonalKuaMatch && (p.annualStar === 5 || p.monthlyStar === 5),
@@ -432,7 +467,10 @@ export function extractDisciplineVotesV4(
       badgeText: hasDoubleNine
         ? '玄空·双九离火叠旺'
         : `玄空·九紫照命卦(${kuaNineHit!.directionCn})`,
-      evidenceBrief: '九运当旺九紫点亮格局与可见度，利公开亮相与推进主线',
+      evidenceBrief:
+        xuankongOverlay.periodNumber === 9
+          ? '九运当旺九紫点亮格局与可见度，利公开亮相与推进主线'
+          : '九紫右弼喜庆明火点亮格局与可见度，利公开亮相与推进主线',
     });
   }
   if (hasOneNine || hasSixEight) {
@@ -521,12 +559,20 @@ export function computeMultiDisciplineConvergence(
   const rawClusters: Omit<ConvergenceOverlapClusterV4, 'rank'>[] = [];
 
   for (const domain of FOCUS_DOMAINS) {
-    // 1. Deduplicate: keep strictly the single strongest vote per channel (s >= 0.55)
+    // 1. Deduplicate: keep strictly the single strongest finite vote per channel (s >= 0.55)
     const bestByChannel = new Map<DisciplineChannelId, ConvergenceVoteV4>();
     for (const v of rawVotes) {
-      if (v.domain !== domain || v.strength < 0.55) continue;
+      if (
+        v.domain !== domain ||
+        !Number.isFinite(v.strength) ||
+        !Number.isFinite(v.weight) ||
+        v.strength < 0.55 ||
+        v.weight <= 0
+      ) {
+        continue;
+      }
       const existing = bestByChannel.get(v.channel);
-      if (!existing || v.strength > existing.strength) {
+      if (!existing || v.weight * v.strength > existing.weight * existing.strength) {
         bestByChannel.set(v.channel, v);
       }
     }
@@ -593,7 +639,7 @@ export function computeMultiDisciplineConvergence(
       } else if (state === 'tension_calibration') {
         oneLineTakeaway = `${channelCount} 门独立体系共同对「${meta.cn}」亮起校准灯：${meta.tensionAction}`;
       } else {
-        oneLineTakeaway = `${flowNames || '顺势脉'}递来推力、${tensionNames || '风控脉'}同时提醒留白——${meta.dialecticAction}`;
+        oneLineTakeaway = `${flowNames || '顺势脉'}递来推力、${tensionNames || '风控脉'}同时提醒留白：${meta.dialecticAction}`;
       }
 
       qualified.push({
@@ -652,9 +698,12 @@ export function computeMultiDisciplineConvergence(
       ? qualified[1]
       : null;
 
-  // Sort overlap clusters: core_consensus first, then channelCount desc, then score desc (top 3 clearest overlaps)
+  // Sort overlap clusters: core_consensus first, then natalChannelCount desc (so 2-natal East-West outranks 1-natal+2-public), then channelCount desc, then score desc
   rawClusters.sort((a, b) => {
     if (a.tier !== b.tier) return a.tier === 'core_consensus' ? -1 : 1;
+    if (b.natalChannelCount !== a.natalChannelCount) {
+      return b.natalChannelCount - a.natalChannelCount;
+    }
     if (b.channelCount !== a.channelCount) return b.channelCount - a.channelCount;
     return b.score - a.score;
   });

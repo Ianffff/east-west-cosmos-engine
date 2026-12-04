@@ -1,17 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DateTime } from 'luxon';
 import type {
-  ConvergenceStateV4,
   CosmosSnapshot,
-  DisciplineChannelId,
   ExactAspectDeg,
   FivePlanetId,
-  MultiDisciplineSynthesisV35,
   PersonalRhythmV3,
   WindowArchetype,
-  XuanKongOverlayV4,
-  XuanKongStarNumber,
-  ZiWeiChartV35,
 } from '../../../types/cosmos.schema';
 import {
   BODY_DISPLAY_META,
@@ -22,6 +16,12 @@ import {
   lookupClassicalDignity,
   type TransitWindowMode,
 } from '../../ui/cosmosClient';
+import {
+  CONVERGENCE_STATE_CLASS,
+  DisciplineProofStrip,
+  UnifiedFocusStrip,
+  type DisciplineTab,
+} from './DisciplineProofPanels';
 import './RhythmTimeline.css';
 
 interface RhythmTimelineSectionProps {
@@ -35,631 +35,6 @@ interface RhythmTimelineSectionProps {
 }
 
 type WesternSubTab = 'retrogrades' | 'ingresses' | 'aspects';
-type DisciplineTab = 'consensus' | DisciplineChannelId;
-
-const SIHUA_BADGE_CLASS: Record<string, string> = {
-  化禄: 'sihua-lu',
-  化权: 'sihua-quan',
-  化科: 'sihua-ke',
-  化忌: 'sihua-ji',
-};
-
-const CONVERGENCE_STATE_CLASS: Record<ConvergenceStateV4, string> = {
-  catalytic_flow: 'conv-flow',
-  tension_calibration: 'conv-tension',
-  dialectic_turning: 'conv-dialectic',
-};
-
-const XuanKongNinePalacePanel: React.FC<{ xuankong: XuanKongOverlayV4 }> = ({ xuankong }) => {
-  const [viewLayer, setViewLayer] = useState<'transit' | 'period'>('transit');
-  const [selectedPalaceNum, setSelectedPalaceNum] = useState<XuanKongStarNumber>(() => {
-    const firstPref = xuankong.palaces.find((p) => p.state === 'favorable_active' && p.palaceNumber !== 5);
-    return firstPref?.palaceNumber ?? 5;
-  });
-
-  useEffect(() => {
-    const firstPref = xuankong.palaces.find((p) => p.state === 'favorable_active' && p.palaceNumber !== 5);
-    setSelectedPalaceNum(firstPref?.palaceNumber ?? 5);
-  }, [xuankong.liunianGanZhi, xuankong.liuyueGanZhi, xuankong.personalKuaNumber]);
-
-  const activeCell =
-    xuankong.palaces.find((p) => p.palaceNumber === selectedPalaceNum) ?? xuankong.palaces[4]!;
-
-  return (
-    <div className="rhythm-disc-panel rhythm-xk-panel" role="tabpanel">
-      <div className="rhythm-disc-panel-head">
-        <strong>
-          玄空飞星 · {xuankong.periodLabel}
-          {xuankong.specialComboBadge ? ` · ${xuankong.specialComboBadge}` : ''}
-        </strong>
-        <span className="mono">
-          流年 {xuankong.annualCenterStarName}入中 · 流月 {xuankong.monthlyCenterStarName}入中 ·{' '}
-          {xuankong.personalKuaLabel}
-        </span>
-      </div>
-
-      <div className="rhythm-xk-toolbar">
-        <span className="rhythm-xk-orient">传统洛书方位：上南下北 · 左东右西（点选任意宫位查看解读）</span>
-        <div className="seg-group" role="group" aria-label="洛书九宫图层切换">
-          <button
-            type="button"
-            className={`seg-btn ${viewLayer === 'transit' ? 'active' : ''}`}
-            onClick={() => setViewLayer('transit')}
-          >
-            年 × 月飞星
-          </button>
-          <button
-            type="button"
-            className={`seg-btn ${viewLayer === 'period' ? 'active' : ''}`}
-            onClick={() => setViewLayer('period')}
-          >
-            九运底盘
-          </button>
-        </div>
-      </div>
-
-      {/* Pure HTML + CSS Grid 3x3 Interactive LuoShu Nine-Palace Mini-Map (Zero SVG text overlap) */}
-      <div className="rhythm-luoshu-grid" role="grid" aria-label="玄空洛书九宫飞星微图">
-        {xuankong.palaces.map((cell) => {
-          const isSelected = cell.palaceNumber === activeCell.palaceNumber;
-          return (
-            <button
-              key={cell.palaceNumber}
-              type="button"
-              role="gridcell"
-              aria-selected={isSelected}
-              className={`rhythm-luoshu-cell state-${cell.state} ${isSelected ? 'selected' : ''}`}
-              onClick={() => setSelectedPalaceNum(cell.palaceNumber)}
-            >
-              <div className="rhythm-ls-top">
-                <span className="rhythm-ls-dir">
-                  {cell.directionCn}·{cell.trigramCn}
-                </span>
-                <span className={`rhythm-ls-state state-${cell.state}`}>{cell.stateTag}</span>
-              </div>
-              <div className="rhythm-ls-stars mono">
-                {viewLayer === 'transit' ? (
-                  <>
-                    <span>年{cell.annualStar}</span>
-                    <span className="rhythm-ls-sep">·</span>
-                    <span>月{cell.monthlyStar}</span>
-                  </>
-                ) : (
-                  <span>九运 {cell.periodStar}星</span>
-                )}
-              </div>
-              <div className="rhythm-ls-flags">
-                {cell.isTaiSui && <span className="rhythm-ls-flag">太岁</span>}
-                {cell.isSuiPo && <span className="rhythm-ls-flag">岁破</span>}
-                {cell.isPersonalKuaMatch && <span className="rhythm-ls-flag flag-kua">命卦</span>}
-                {!cell.isTaiSui && !cell.isSuiPo && !cell.isPersonalKuaMatch && cell.comboLabel && (
-                  <span className="rhythm-ls-flag flag-combo">{cell.comboLabel.split(' · ')[0]}</span>
-                )}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Selected Palace Reading Card */}
-      <div className="rhythm-xk-detail-card">
-        <div className="rhythm-xk-detail-head">
-          <strong>
-            {activeCell.directionCn}（{activeCell.trigramCn}宫）· {activeCell.annualStarName} ×{' '}
-            {activeCell.monthlyStarName}
-          </strong>
-          <span className={`rhythm-ls-state state-${activeCell.state}`}>{activeCell.stateTag}</span>
-        </div>
-        <div className="rhythm-ev-row">
-          <span className="source-tag-pill source-tag-symbolic">[符号隐喻]</span>
-          <span>{activeCell.symbolicNote}</span>
-        </div>
-        <div className="rhythm-ev-row">
-          <span className="source-tag-pill source-tag-action">[行动参考]</span>
-          <span>{activeCell.actionNote}</span>
-        </div>
-      </div>
-
-      <div className="rhythm-disc-ref">
-        {xuankong.hemisphereNote} ｜ {xuankong.classicalRef}
-      </div>
-    </div>
-  );
-};
-
-const PanoramaConvergenceBlock: React.FC<{
-  synthesis: MultiDisciplineSynthesisV35;
-  isQuietDay?: boolean;
-  onJumpToDiscipline: (tab: DisciplineTab) => void;
-}> = ({ synthesis, isQuietDay = false, onJumpToDiscipline }) => {
-  const { convergence, xuankongOverlay } = synthesis;
-  const primary = convergence?.primaryFocus ?? null;
-  const secondary = convergence?.secondaryFocus ?? null;
-
-  return (
-    <div className="rhythm-panorama-card">
-      {/* V4.0 Multi-Discipline Convergence Focus Spotlight */}
-      {primary ? (
-        <div className={`rhythm-conv-spotlight ${CONVERGENCE_STATE_CLASS[primary.state]}`}>
-          <div className="rhythm-conv-top">
-            <div className="rhythm-conv-badges">
-              <span className="rhythm-conv-eyebrow">重点关注 · 多脉同频焦点</span>
-              <span className={`rhythm-conv-state-pill ${CONVERGENCE_STATE_CLASS[primary.state]}`}>
-                {primary.stateLabel}
-              </span>
-            </div>
-            <span className="rhythm-conv-score mono">收敛 {primary.score}/99</span>
-          </div>
-          <div className="rhythm-conv-headline">★ {primary.headline}</div>
-          <p className="rhythm-conv-takeaway">{primary.oneLineTakeaway}</p>
-          <div className="rhythm-conv-votes-mobile-summary">
-            同频脉络：{primary.votes.map((v) => v.channelCn).join(' · ')}
-          </div>
-          <div className="rhythm-conv-votes" aria-label="同频印证学科列表">
-            {primary.votes.map((v) => (
-              <button
-                key={`${v.channel}-${v.domain}`}
-                type="button"
-                className={`rhythm-conv-vote-chip pol-${v.polarity}`}
-                onClick={() => onJumpToDiscipline(v.channel)}
-                title={`${v.evidenceBrief}（点击展开原始依据）`}
-              >
-                <span>{v.badgeText}</span>
-                <span aria-hidden="true">↗</span>
-              </button>
-            ))}
-          </div>
-          {secondary && (
-            <div className="rhythm-conv-secondary">
-              ▸ 次级同频 · {secondary.channelCount}/5 脉「{secondary.domainCn}」（{secondary.stateLabel} ·{' '}
-              {secondary.score}/99）
-            </div>
-          )}
-        </div>
-      ) : (
-        convergence && (
-          <div className="rhythm-conv-dispersed">
-            <span>○ {convergence.dispersedNote}</span>
-          </div>
-        )
-      )}
-
-      {/* Refined Running Panorama + Day Master Energy Baseline */}
-      <div className="rhythm-panorama-top">
-        <span className="rhythm-panorama-title">
-          {isQuietDay ? '这一天你的八字与星象如何运转' : '此时空你的八字与星象如何运转'}
-        </span>
-        {convergence && (
-          <span className="rhythm-panorama-tagline">底盘：{convergence.dayMasterBaselineLabel}</span>
-        )}
-      </div>
-      <p className="rhythm-panorama-body">{synthesis.runningPanorama}</p>
-
-      {/* 1-Line XuanKong Space-Time Quick Glance (Full 9-Palace Grid Stays Cleanly Inside 玄空飞星 Capsule) */}
-      {xuankongOverlay && (
-        <div className="rhythm-xk-glance-bar">
-          <div className="rhythm-xk-glance-copy">
-            <span className="rhythm-xk-glance-badge">🧭 玄空方位</span>
-            <span>{xuankongOverlay.quickGlanceLine}</span>
-          </div>
-          <button
-            type="button"
-            className="rhythm-xk-glance-btn"
-            onClick={() => onJumpToDiscipline('xuankong')}
-          >
-            九宫微图 ▸
-          </button>
-        </div>
-      )}
-    </div>
-  );
-};
-
-const DisciplineProofStrip: React.FC<{
-  synthesis: MultiDisciplineSynthesisV35;
-  ziweiChart?: ZiWeiChartV35;
-  activeTab: DisciplineTab;
-  onSelectTab: (tab: DisciplineTab) => void;
-}> = ({ synthesis, ziweiChart, activeTab, onSelectTab }) => {
-  const [showExtraClusters, setShowExtraClusters] = useState<boolean>(false);
-  const { baziDynamics, ziweiOverlay, westernOverlay, baguaSummary, xuankongOverlay, convergence } =
-    synthesis;
-  const annLu = ziweiOverlay.annualSiHua[0];
-  const resonantChannels = new Set<DisciplineChannelId>(
-    convergence?.primaryFocus?.activeChannels ?? [],
-  );
-  const topPref = xuankongOverlay?.preferredPalaces[0];
-  const hex = baguaSummary.sovereignHexagram;
-  const clusters = convergence?.overlapClusters ?? [];
-  const coreClusterCount = clusters.length;
-  const visibleClusters = showExtraClusters ? clusters : clusters.slice(0, 1);
-  const extraClusters = clusters.slice(1);
-
-  useEffect(() => {
-    setShowExtraClusters(false);
-  }, [baziDynamics.periodTenGods.liuyueLabel, westernOverlay.natalHouseNumber, coreClusterCount]);
-
-  const pills: Array<{ id: DisciplineTab; title: string; sub: string; isConsensus?: boolean }> = [
-    {
-      id: 'consensus',
-      title: '✦ 核心共识',
-      sub: coreClusterCount > 0 ? `汇总 ${coreClusterCount} 处跨派重叠` : '五脉总览 · 节奏平和',
-      isConsensus: true,
-    },
-    {
-      id: 'bazi',
-      title: '八字十神',
-      sub: `${baziDynamics.periodTenGods.liuyueStemGod}当令 · ${baziDynamics.periodTenGods.liuyueLifeStage}`,
-    },
-    {
-      id: 'ziwei',
-      title: '紫微四化',
-      sub: annLu ? `${annLu.star}禄入${annLu.natalPalace}` : ziweiOverlay.liunianMingNatalPalace,
-    },
-    {
-      id: 'astro',
-      title: '星盘落宫',
-      sub: `第 ${westernOverlay.natalHouseNumber} 宫 · ${westernOverlay.transitPlanetCn}`,
-    },
-    {
-      id: 'xuankong',
-      title: '玄空飞星',
-      sub: topPref ? `九运 · ${topPref.directionCn}宜专注` : '下元九运 · 洛书九宫',
-    },
-    {
-      id: 'bagua',
-      title: '五行八卦',
-      sub: hex ? `${baguaSummary.trigram}卦 · ${hex.nameCn}` : `${baguaSummary.trigram}卦`,
-    },
-  ];
-
-  return (
-    <div className="rhythm-discipline-wrap" aria-label="五脉典籍合参印证">
-      <div className="rhythm-discipline-head">
-        <span className="rhythm-discipline-caption">
-          五脉典籍合参 · 核心相同之处总览（默认汇总各派共识；点右侧单科可核验原盘与洛书九宫）：
-        </span>
-        <span className="source-tag-pill source-tag-symbolic">[符号隐喻]</span>
-      </div>
-      <div className="rhythm-discipline-pills" role="tablist" aria-label="五门学科共识与原盘印证标签">
-        {pills.map((p) => {
-          const isOpen = activeTab === p.id;
-          const isResonant = !p.isConsensus && resonantChannels.has(p.id as DisciplineChannelId);
-          return (
-            <button
-              key={p.id}
-              type="button"
-              role="tab"
-              aria-selected={isOpen}
-              className={`rhythm-disc-pill ${p.isConsensus ? 'is-consensus-tab' : ''} ${isOpen ? 'active' : ''} ${isResonant ? 'is-resonant' : ''}`}
-              onClick={() => onSelectTab(p.id)}
-            >
-              <div className="rhythm-disc-title-row">
-                <span className="rhythm-disc-title">{p.title}</span>
-                {p.isConsensus && <span className="rhythm-disc-summary-badge">总览</span>}
-                {isResonant && <span className="rhythm-disc-sync-dot">● 同频</span>}
-              </div>
-              <span className="rhythm-disc-sub">{p.sub}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* DEFAULT-OPEN UNIFIED CONSENSUS PANEL: Synthesizes all core overlaps across the 5 disciplines at a glance */}
-      {activeTab === 'consensus' && (
-        <div className="rhythm-disc-panel rhythm-consensus-panel" role="tabpanel">
-          <div className="rhythm-consensus-verdict">
-            <div className="rhythm-consensus-verdict-head">
-              <strong>✦ 五脉合参核心结论</strong>
-              <span className="rhythm-consensus-count-pill">
-                {coreClusterCount > 0 ? `提炼出 ${coreClusterCount} 处核心交集` : '五脉分散平稳运行'}
-              </span>
-            </div>
-            <p className="rhythm-consensus-verdict-text">
-              {convergence?.unifiedConsensusSummary ??
-                '此时空五门典籍各自独立运行，未形成高压叠加焦点，按你的日常节律稳步推进即可。'}
-            </p>
-          </div>
-
-          {clusters.length > 0 ? (
-            <div className="rhythm-overlap-clusters">
-              {visibleClusters.map((cluster) => (
-                <div
-                  key={cluster.domain}
-                  className={`rhythm-overlap-card tier-${cluster.tier} ${CONVERGENCE_STATE_CLASS[cluster.state]}`}
-                >
-                  <div className="rhythm-overlap-head">
-                    <div className="rhythm-overlap-title-group">
-                      <span className="rhythm-overlap-rank">重叠点 {cluster.rank}</span>
-                      <strong className="rhythm-overlap-domain">{cluster.domainCn}</strong>
-                    </div>
-                    <div className="rhythm-overlap-badges">
-                      <span className={`rhythm-overlap-tier tier-${cluster.tier}`}>
-                        {cluster.tierLabel}
-                      </span>
-                      <span
-                        className={`rhythm-conv-state-pill ${CONVERGENCE_STATE_CLASS[cluster.state]}`}
-                      >
-                        {cluster.stateLabel}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="rhythm-overlap-common">
-                    <span className="rhythm-overlap-common-label">核心相同之处</span>
-                    <p>{cluster.sharedCoreSummary}</p>
-                  </div>
-
-                  <div className="rhythm-overlap-proofs" aria-label={`${cluster.domainCn}各派互证对照`}>
-                    {cluster.proofLines.map((line) => (
-                      <div key={`${cluster.domain}-${line.channel}`} className="rhythm-proof-row">
-                        <span
-                          className={`rhythm-proof-dot pol-${line.polarity}`}
-                          aria-hidden="true"
-                        />
-                        <span className="rhythm-proof-channel">{line.channelCn}</span>
-                        <span className="rhythm-proof-badge">{line.badgeText}</span>
-                        <span className="rhythm-proof-desc">{line.plainTakeaway}</span>
-                        <button
-                          type="button"
-                          className="rhythm-proof-drill"
-                          onClick={() => onSelectTab(line.channel)}
-                        >
-                          原盘 ▸
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-
-              {extraClusters.length > 0 && (
-                <button
-                  type="button"
-                  className="rhythm-extra-clusters-btn"
-                  aria-expanded={showExtraClusters}
-                  onClick={() => setShowExtraClusters((v) => !v)}
-                >
-                  {showExtraClusters
-                    ? '▾ 收起其余跨派呼应'
-                    : `▸ 查看另外 ${extraClusters.length} 处跨派重叠（${extraClusters.map((c) => c.domainCn).join(' · ')}）`}
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="rhythm-dispersed-grid">
-              <div className="rhythm-dispersed-item">
-                <strong>八字十神</strong>
-                <span>
-                  {baziDynamics.periodTenGods.liuyueLabel}（{baziDynamics.periodTenGods.liuyueStemGod} ·{' '}
-                  {baziDynamics.periodTenGods.liuyueLifeStage}）
-                </span>
-              </div>
-              <div className="rhythm-dispersed-item">
-                <strong>紫微四化</strong>
-                <span>
-                  流年入{ziweiOverlay.liunianMingNatalPalace}宫
-                  {annLu ? ` · ${annLu.star}禄入${annLu.natalPalace}` : ''}
-                </span>
-              </div>
-              <div className="rhythm-dispersed-item">
-                <strong>星盘落宫</strong>
-                <span>
-                  {westernOverlay.transitPlanetCn}入第 {westernOverlay.natalHouseNumber} 宫（
-                  {westernOverlay.natalHouseArena}）
-                </span>
-              </div>
-              <div className="rhythm-dispersed-item">
-                <strong>玄空飞星</strong>
-                <span>{topPref ? `九运 · ${topPref.directionCn}宜专注` : '下元九运平和'}</span>
-              </div>
-              <div className="rhythm-dispersed-item">
-                <strong>易学八卦</strong>
-                <span>
-                  {baguaSummary.postureLabel}
-                  {hex ? ` · ${hex.nameCn}` : ''}
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* Shared Space-Time & Day-Master Baseline Strip */}
-          <div className="rhythm-consensus-footer">
-            <div className="rhythm-consensus-baseline">
-              <span>
-                <strong>共通底盘：</strong>
-                {convergence?.dayMasterBaselineLabel ?? baziDynamics.natalPatternLabel}
-                {hex ? ` ｜ 消息卦：${hex.nameCn}（${hex.phaseLabel}）` : ''}
-                {topPref ? ` ｜ 空间抓手：${topPref.directionCn}宜专注` : ''}
-              </span>
-            </div>
-            {xuankongOverlay && (
-              <button
-                type="button"
-                className="rhythm-consensus-xk-link"
-                onClick={() => onSelectTab('xuankong')}
-              >
-                打开洛书九宫 ▸
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {activeTab !== 'consensus' && (
-        <div className="rhythm-back-consensus-bar">
-          <button
-            type="button"
-            className="rhythm-back-consensus-btn"
-            onClick={() => onSelectTab('consensus')}
-          >
-            ← 返回五脉核心共识总览
-          </button>
-        </div>
-      )}
-
-      {activeTab === 'bazi' && (
-        <div className="rhythm-disc-panel" role="tabpanel">
-          <div className="rhythm-disc-panel-head">
-            <strong>{baziDynamics.natalPatternLabel}</strong>
-            <span className="mono">
-              {baziDynamics.periodTenGods.dayunLabel} · {baziDynamics.periodTenGods.liunianLabel}（
-              {baziDynamics.periodTenGods.liunianStemGod}） · {baziDynamics.periodTenGods.liuyueLabel}（
-              {baziDynamics.periodTenGods.liuyueStemGod}／{baziDynamics.periodTenGods.liuyueLifeStage}）
-            </span>
-          </div>
-          <div className="rhythm-bazi-pillars-row">
-            {baziDynamics.natalPillars.map((p) => (
-              <div key={p.pillarKey} className="rhythm-bazi-pillar-chip">
-                <span className="rhythm-bp-top">
-                  {p.pillarCn} · <strong className="mono">{p.ganZhi}</strong>
-                </span>
-                <span className="rhythm-bp-god">
-                  天干{p.stemTenGod} / 地支{p.branchMainTenGod}（{p.lifeStage}）
-                </span>
-                <span className="rhythm-bp-dom">{p.domainLabel}</span>
-              </div>
-            ))}
-          </div>
-          {baziDynamics.interactions.length > 0 && (
-            <div className="rhythm-interactions-list">
-              {baziDynamics.interactions.map((hit, idx) => (
-                <div key={`${hit.label}-${idx}`} className={`rhythm-hit-row tone-${hit.tone}`}>
-                  <span className="rhythm-hit-badge">{hit.label}</span>
-                  <span>
-                    <strong>{hit.affectedDomain}：</strong>
-                    {hit.plainMeaning}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-          <p className="rhythm-disc-prose">{baziDynamics.flowNarrative}</p>
-          <div className="rhythm-disc-ref">{baziDynamics.classicalRef}</div>
-        </div>
-      )}
-
-      {activeTab === 'ziwei' && (
-        <div className="rhythm-disc-panel" role="tabpanel">
-          <div className="rhythm-disc-panel-head">
-            <strong>
-              {ziweiChart
-                ? `紫微命盘 · ${ziweiChart.bureauName} · ${ziweiChart.mingMajorStars.join('·')}守命（${ziweiChart.mingGanZhi}）`
-                : '紫微斗数流年四化'}
-            </strong>
-            <span className="mono">
-              {ziweiChart ? `${ziweiChart.lunarDateLabel} · 身宫在${ziweiChart.shenPalaceName}` : ''}
-            </span>
-          </div>
-          <div className="rhythm-ziwei-annual-bar">
-            <span>
-              流年命宫走入本命 <strong>「{ziweiOverlay.liunianMingNatalPalace}宫」</strong>（
-              {ziweiOverlay.liunianMingBranch}宫 · 主星 {ziweiOverlay.liunianMingStars.join('·')}）
-            </span>
-          </div>
-          <div className="rhythm-sihua-section">
-            <div className="rhythm-sihua-label">流年四化（{ziweiOverlay.liunianGanZhi}）</div>
-            <div className="rhythm-sihua-grid">
-              {ziweiOverlay.annualSiHua.map((h) => (
-                <div key={`ann-${h.type}`} className="rhythm-sihua-card">
-                  <div className="rhythm-sihua-top">
-                    <span className={`rhythm-sihua-tag ${SIHUA_BADGE_CLASS[h.type] ?? ''}`}>
-                      {h.star}
-                      {h.type}
-                    </span>
-                    <span className="rhythm-sihua-palace">
-                      入本命{h.natalPalace}宫
-                      {h.annualPalace && h.annualPalace !== h.natalPalace
-                        ? ` / 流年${h.annualPalace}`
-                        : ''}
-                    </span>
-                  </div>
-                  <p className="rhythm-sihua-desc">{h.plainMeaning}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="rhythm-sihua-section">
-            <div className="rhythm-sihua-label">流月四化催化（{ziweiOverlay.liuyueGanZhi}）</div>
-            <div className="rhythm-sihua-mini-row">
-              {ziweiOverlay.monthlySiHua.map((h) => (
-                <span key={`mon-${h.type}`} className="rhythm-sihua-mini">
-                  <em className={`rhythm-sihua-tag ${SIHUA_BADGE_CLASS[h.type] ?? ''}`}>
-                    {h.star}
-                    {h.type}
-                  </em>
-                  <span>入{h.natalPalace}宫</span>
-                </span>
-              ))}
-            </div>
-          </div>
-          {ziweiOverlay.oppositeJiClashes && ziweiOverlay.oppositeJiClashes.length > 0 && (
-            <div className="rhythm-interactions-list">
-              {ziweiOverlay.oppositeJiClashes.map((opp, idx) => (
-                <div key={`opp-${idx}`} className="rhythm-hit-row tone-tension">
-                  <span className="rhythm-hit-badge">
-                    {opp.sourceLabel}·{opp.star}忌冲{opp.impactedPalace}
-                  </span>
-                  <span>{opp.plainMeaning}</span>
-                </div>
-              ))}
-            </div>
-          )}
-          <p className="rhythm-disc-prose">{ziweiOverlay.summaryNarrative}</p>
-          <div className="rhythm-disc-ref">{ziweiOverlay.classicalRef}</div>
-        </div>
-      )}
-
-      {activeTab === 'astro' && (
-        <div className="rhythm-disc-panel" role="tabpanel">
-          <div className="rhythm-disc-panel-head">
-            <strong>
-              流运{westernOverlay.transitPlanetCn} · {westernOverlay.transitZodiacCn} → 本命
-              {westernOverlay.natalHouseTitle}
-            </strong>
-            <span className="mono">古典尊贵度：{westernOverlay.dignityCn}</span>
-          </div>
-          <div className="rhythm-astro-meta">
-            <span>激活领域：{westernOverlay.natalHouseArena}</span>
-            <span>核心相位：{westernOverlay.aspectSummary}</span>
-          </div>
-          <p className="rhythm-disc-prose">{westernOverlay.narrative}</p>
-          <div className="rhythm-disc-ref">{westernOverlay.classicalRef}</div>
-        </div>
-      )}
-
-      {activeTab === 'xuankong' && xuankongOverlay && (
-        <XuanKongNinePalacePanel xuankong={xuankongOverlay} />
-      )}
-
-      {activeTab === 'bagua' && (
-        <div className="rhythm-disc-panel" role="tabpanel">
-          <div className="rhythm-disc-panel-head">
-            <strong>{baguaSummary.postureLabel}</strong>
-            <span>{baguaSummary.seasonalNote}</span>
-          </div>
-          {hex && (
-            <div className="rhythm-hexagram-bar">
-              <span className="rhythm-hex-glyph" aria-hidden="true">
-                {hex.unicode}
-              </span>
-              <div>
-                <strong>
-                  十二消息卦 · {hex.nameCn}（{hex.phaseLabel} · {hex.yangLines} 阳爻）
-                </strong>
-                <p style={{ margin: '2px 0 0', fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                  {hex.turningNote}
-                </p>
-              </div>
-            </div>
-          )}
-          <p className="rhythm-disc-prose">{baguaSummary.classicalImage}</p>
-          <div className="rhythm-disc-ref">依《周易·说卦传》《京氏易传》后天八卦与十二消息卦合参</div>
-        </div>
-      )}
-    </div>
-  );
-};
 
 const DAY_MS = 86_400_000;
 
@@ -731,39 +106,54 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
 }) => {
   const [activeDayIndex, setActiveDayIndex] = useState<number>(rhythm.defaultFocusDayIndex);
   const [evidenceOpen, setEvidenceOpen] = useState<boolean>(false);
-  const [activeDisciplineTab, setActiveDisciplineTab] = useState<DisciplineTab>('consensus');
+  const [activeDisciplineTab, setActiveDisciplineTab] = useState<DisciplineTab | null>(null);
   const [showFullDetails, setShowFullDetails] = useState<boolean>(defaultShowFullDetails);
   const [westernTab, setWesternTab] = useState<WesternSubTab>('retrogrades');
   const [planetFilter, setPlanetFilter] = useState<FivePlanetId | 'ALL'>('ALL');
   const waveSvgRef = useRef<SVGSVGElement | null>(null);
   const peakButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const peaksRailRef = useRef<HTMLDivElement | null>(null);
+  const stickyPillsRef = useRef<HTMLDivElement | null>(null);
   const stickyPillRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const heroCardRef = useRef<HTMLElement | null>(null);
   const disciplineWrapRef = useRef<HTMLDivElement | null>(null);
 
-  const selectDisciplineTab = (tab: DisciplineTab) => {
-    setActiveDisciplineTab((prev) => {
-      if (tab === 'consensus') return 'consensus';
-      return prev === tab ? 'consensus' : tab;
-    });
+  const scrollChildHorizontallyCenter = (
+    container: HTMLElement | null,
+    child: HTMLElement | undefined,
+  ) => {
+    if (!container || !child || typeof container.scrollTo !== 'function') return;
+    const targetLeft = Math.max(
+      0,
+      child.offsetLeft - (container.clientWidth - child.clientWidth) / 2,
+    );
+    container.scrollTo({ left: targetLeft, behavior: 'smooth' });
+  };
+
+  const toggleDisciplineTab = (tab: DisciplineTab) => {
+    setActiveDisciplineTab((prev) => (prev === tab ? null : tab));
   };
 
   const jumpToDiscipline = (tab: DisciplineTab) => {
     setActiveDisciplineTab(tab);
     if (typeof window !== 'undefined') {
       window.requestAnimationFrame(() => {
-        disciplineWrapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        disciplineWrapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     }
   };
 
-  // Re-focus annual peak whenever birth input, range, or transit mode changes
+  // Re-focus annual peak whenever birth input (including gender/coords/ziHourSect), range, or transit mode changes
   useEffect(() => {
     setActiveDayIndex(rhythm.defaultFocusDayIndex);
     setEvidenceOpen(false);
-    setActiveDisciplineTab('consensus');
+    setActiveDisciplineTab(null);
   }, [
     snapshot.layer1.time.utcIso,
+    snapshot.layer1.input.gender,
+    snapshot.layer1.input.latitude,
+    snapshot.layer1.input.longitude,
+    snapshot.layer1.input.ziHourSect,
     rhythm.rangeStartUtc,
     rhythm.rangeEndUtc,
     rhythm.defaultFocusDayIndex,
@@ -786,6 +176,18 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
   );
 
   const activeWin = dayProbe.matchedWindow;
+  const activeSynthesis = dayProbe.synthesisV35 ?? activeWin?.synthesisV35;
+  const probeMs = Date.parse(probeUtcIso);
+  const quietPrevWin = useMemo(() => {
+    if (rhythm.windows.length === 0) return null;
+    const before = rhythm.windows.filter((w) => Date.parse(w.endUtcIso) < probeMs);
+    return before[before.length - 1] ?? rhythm.windows[rhythm.windows.length - 1] ?? null;
+  }, [rhythm.windows, probeMs]);
+  const quietNextWin = useMemo(() => {
+    if (rhythm.windows.length === 0) return null;
+    const after = rhythm.windows.find((w) => Date.parse(w.startUtcIso) > probeMs);
+    return after ?? rhythm.windows[0] ?? null;
+  }, [rhythm.windows, probeMs]);
   const activeTheme = activeWin
     ? ARCHETYPE_THEME[activeWin.archetype]
     : {
@@ -823,15 +225,10 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
     );
     setActiveDayIndex(peakIdx);
     setEvidenceOpen(false);
-    setActiveDisciplineTab('consensus');
-    const btn = peakButtonRefs.current.get(winId);
-    if (btn && typeof btn.scrollIntoView === 'function') {
-      btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    }
-    const stickyBtn = stickyPillRefs.current.get(winId);
-    if (stickyBtn && typeof stickyBtn.scrollIntoView === 'function') {
-      stickyBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    }
+    setActiveDisciplineTab(null);
+    // Horizontal-only container scroll avoids competing smooth scrollIntoView jumps on mobile (fixes R2)
+    scrollChildHorizontallyCenter(peaksRailRef.current, peakButtonRefs.current.get(winId));
+    scrollChildHorizontallyCenter(stickyPillsRef.current, stickyPillRefs.current.get(winId));
     if (scrollToHero && typeof window !== 'undefined') {
       window.requestAnimationFrame(() => {
         heroCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -942,9 +339,10 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
         </div>
 
         <div className="rhythm-controls-bar">
-          <div className="seg-group" aria-label="推演窗口模式">
+          <div className="seg-group" role="group" aria-label="推演窗口模式">
             <button
               type="button"
+              aria-pressed={transitMode === 'reference_year'}
               className={`seg-btn ${transitMode === 'reference_year' ? 'active' : ''}`}
               onClick={() => onChangeTransitMode('reference_year')}
             >
@@ -952,6 +350,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
             </button>
             <button
               type="button"
+              aria-pressed={transitMode === 'birth_year'}
               className={`seg-btn ${transitMode === 'birth_year' ? 'active' : ''}`}
               onClick={() => onChangeTransitMode('birth_year')}
             >
@@ -1002,13 +401,14 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
           {/* Curiosity Peak Chips (Horizontal Snap-Scroll on Mobile, 3-5 Cols on Desktop) */}
           {rhythm.windows.length > 0 && (
             <div
+              ref={peaksRailRef}
               className="rhythm-peaks-rail"
               style={
                 {
                   '--peak-cols': String(Math.min(5, Math.max(3, rhythm.windows.length))),
                 } as React.CSSProperties
               }
-              role="tablist"
+              role="group"
               aria-label="年度高光共振窗口"
             >
               {rhythm.windows.map((win) => {
@@ -1022,8 +422,8 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                       else peakButtonRefs.current.delete(win.id);
                     }}
                     type="button"
-                    role="tab"
-                    aria-selected={isAct}
+                    aria-pressed={isAct}
+                    aria-controls="rhythm-action-hero-card"
                     className={`rhythm-peak-chip ${isAct ? 'active' : ''}`}
                     style={{ '--chip-accent': theme.accent } as React.CSSProperties}
                     onClick={() => selectWindow(win.id)}
@@ -1271,7 +671,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
             aria-label="快捷切换核心共振窗口"
           >
             <span className="rhythm-sticky-label">快切窗口</span>
-            <div className="rhythm-sticky-pills">
+            <div ref={stickyPillsRef} className="rhythm-sticky-pills">
               {rhythm.windows.map((win) => {
                 const isAct = activeWin?.id === win.id;
                 const theme = ARCHETYPE_THEME[win.archetype];
@@ -1300,6 +700,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
 
         {/* 2. RESULT-FIRST STYLE A ACTION HERO CARD (80% Visual Weight on Results & Actions) */}
         <article
+          id="rhythm-action-hero-card"
           ref={heroCardRef}
           className="rhythm-action-hero"
           style={
@@ -1331,17 +732,17 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                 </div>
               </div>
 
-              {/* V4.0 Multi-Discipline Convergence Focus Spotlight + Running Panorama + 1-Line XuanKong Glance */}
-              {activeWin.synthesisV35 ? (
-                <PanoramaConvergenceBlock
-                  synthesis={activeWin.synthesisV35}
+              {/* Option A Unified Fortune Focus Strip + 1-Line XuanKong Glance */}
+              {activeSynthesis ? (
+                <UnifiedFocusStrip
+                  synthesis={activeSynthesis}
                   onJumpToDiscipline={jumpToDiscipline}
                 />
               ) : (
                 <div className="rhythm-verdict-banner">{activeWin.oneLineVerdict}</div>
               )}
 
-              {/* Style A: Dominant 3 Concrete Action Columns (适宜 / 注意 / 总结) */}
+              {/* Style A: Dominant 3 Concrete Action Columns (适宜 / 注意 / 总结含运转定调) */}
               <div className="rhythm-action-grid">
                 <div className="rhythm-act-block do-block">
                   <div className="rhythm-act-head">
@@ -1372,6 +773,19 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                     <strong className="rhythm-act-title">✦ 总结</strong>
                     <span className="source-tag-pill source-tag-action">[行动参考]</span>
                   </div>
+                  {activeSynthesis && (
+                    <div className="rhythm-summary-panorama">
+                      <div className="rhythm-summary-panorama-head">
+                        <span>此时空你的八字与星象如何运转</span>
+                        {activeSynthesis.convergence && (
+                          <span className="rhythm-summary-baseline">
+                            底盘：{activeSynthesis.convergence.dayMasterBaselineLabel}
+                          </span>
+                        )}
+                      </div>
+                      <p>{activeSynthesis.runningPanorama}</p>
+                    </div>
+                  )}
                   <ul className="rhythm-act-list">
                     {activeWin.energyList.map((item, idx) => (
                       <li key={`en-${idx}`}>{item}</li>
@@ -1380,14 +794,14 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                 </div>
               </div>
 
-              {/* 5 Classical Discipline Proof Pills (八字十神 / 紫微四化 / 星盘落宫 / 玄空飞星 / 五行八卦) */}
-              {activeWin.synthesisV35 && (
-                <div ref={disciplineWrapRef}>
+              {/* 5 Collapsed-by-Default Original Classical Proof Pills (八字十神 / 紫微四化 / 星盘落宫 / 玄空飞星 / 五行八卦) */}
+              {activeSynthesis && (
+                <div ref={disciplineWrapRef} className="rhythm-discipline-anchor">
                   <DisciplineProofStrip
-                    synthesis={activeWin.synthesisV35}
+                    synthesis={activeSynthesis}
                     ziweiChart={rhythm.ziweiChart}
                     activeTab={activeDisciplineTab}
-                    onSelectTab={selectDisciplineTab}
+                    onToggleTab={toggleDisciplineTab}
                   />
                 </div>
               )}
@@ -1474,16 +888,15 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
 
               {dayProbe.synthesisV35 ? (
                 <>
-                  <PanoramaConvergenceBlock
+                  <UnifiedFocusStrip
                     synthesis={dayProbe.synthesisV35}
-                    isQuietDay
                     onJumpToDiscipline={jumpToDiscipline}
                   />
                   {dayProbe.nextWindow && (
                     <button
                       type="button"
                       className="rhythm-jump-next-btn"
-                      onClick={() => selectWindow(dayProbe.nextWindow!.id)}
+                      onClick={() => selectWindow(dayProbe.nextWindow!.id, true)}
                     >
                       距离下一个重要窗口「{dayProbe.nextWindow.hookTitle}」还有{' '}
                       {dayProbe.nextWindow.daysUntil} 天 → 点击直达
@@ -1497,7 +910,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                     <button
                       type="button"
                       className="rhythm-jump-next-btn"
-                      onClick={() => selectWindow(dayProbe.nextWindow!.id)}
+                      onClick={() => selectWindow(dayProbe.nextWindow!.id, true)}
                     >
                       距离下一个重要窗口「{dayProbe.nextWindow.hookTitle}」还有{' '}
                       {dayProbe.nextWindow.daysUntil} 天 → 点击直达
@@ -1536,6 +949,19 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                     <strong className="rhythm-act-title">✦ 总结</strong>
                     <span className="source-tag-pill source-tag-action">[行动参考]</span>
                   </div>
+                  {dayProbe.synthesisV35 && (
+                    <div className="rhythm-summary-panorama">
+                      <div className="rhythm-summary-panorama-head">
+                        <span>这一天你的八字与星象如何运转</span>
+                        {dayProbe.synthesisV35.convergence && (
+                          <span className="rhythm-summary-baseline">
+                            底盘：{dayProbe.synthesisV35.convergence.dayMasterBaselineLabel}
+                          </span>
+                        )}
+                      </div>
+                      <p>{dayProbe.synthesisV35.runningPanorama}</p>
+                    </div>
+                  )}
                   <ul className="rhythm-act-list">
                     {dayProbe.quietEnergyList.map((item, idx) => (
                       <li key={`qen-${idx}`}>{item}</li>
@@ -1545,12 +971,12 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
               </div>
 
               {dayProbe.synthesisV35 && (
-                <div ref={disciplineWrapRef}>
+                <div ref={disciplineWrapRef} className="rhythm-discipline-anchor">
                   <DisciplineProofStrip
                     synthesis={dayProbe.synthesisV35}
                     ziweiChart={rhythm.ziweiChart}
                     activeTab={activeDisciplineTab}
-                    onSelectTab={selectDisciplineTab}
+                    onToggleTab={toggleDisciplineTab}
                   />
                 </div>
               )}
@@ -1588,6 +1014,29 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                   </div>
                 )}
               </div>
+
+              {/* Bottom Window Pager on Quiet Days too so users never dead-end after the final window (fixes R10) */}
+              {rhythm.windows.length > 0 && quietPrevWin && quietNextWin && (
+                <div className="rhythm-window-pager" aria-label="平稳日直达核心窗口">
+                  <button
+                    type="button"
+                    className="rhythm-pager-btn"
+                    onClick={() => selectWindow(quietPrevWin.id, true)}
+                  >
+                    <span className="rhythm-pager-dir">← 附近窗口</span>
+                    <span className="rhythm-pager-span mono">{quietPrevWin.shortSpanLabel}</span>
+                  </button>
+                  <span className="rhythm-pager-pos mono">平稳蓄能日</span>
+                  <button
+                    type="button"
+                    className="rhythm-pager-btn align-right"
+                    onClick={() => selectWindow(quietNextWin.id, true)}
+                  >
+                    <span className="rhythm-pager-dir">前往窗口 →</span>
+                    <span className="rhythm-pager-span mono">{quietNextWin.shortSpanLabel}</span>
+                  </button>
+                </div>
+              )}
             </>
           )}
         </article>

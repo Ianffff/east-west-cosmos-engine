@@ -618,7 +618,7 @@ export function computeCosmosClientBundle(
   // Compute current temporal WuXing field strictly from exact UTC via resolveUtcInstant (G2-04 & G2-R01)
   let currentFieldPercentages: Record<WuXing, number> | null = null;
   try {
-    const zone = input.ianaTimezoneOverride || layer1.time.ianaTimezone || 'Etc/UTC';
+    const zone = input.ianaTimezoneOverride?.trim() || layer1.time.ianaTimezone || 'Etc/UTC';
     const refTime = resolveUtcInstant(validRefIso, input.latitude, input.longitude, zone);
     const refWall = extractCivilWallClockFields(refTime);
     if (refWall) {

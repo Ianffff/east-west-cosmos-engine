@@ -591,11 +591,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .natal-expand-all-btn {
-    min-height: 40px;
+    min-height: 44px;
     width: 100%;
   }
   .natal-dim-toggle {
-    min-height: 40px;
+    min-height: 44px;
     display: inline-flex;
     align-items: center;
   }

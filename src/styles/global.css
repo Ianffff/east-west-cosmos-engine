@@ -740,8 +740,25 @@ body {
     font-size: 12px;
     gap: 4px;
     backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     background: rgba(15, 19, 26, 0.94);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  }
+
+  .obs-range {
+    height: 8px;
+    padding: 14px 0;
+    background-clip: content-box;
+  }
+
+  .obs-range::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+  }
+
+  .obs-range::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
   }
 
   .details-drawer-toggle,

@@ -1,7 +1,11 @@
 import { DateTime } from 'luxon';
 import knowledgeDict from '../data/knowledgeDict.json';
 import { computeBaZiAndQuantification } from './bazi';
-import { computeBaZiPeriodDynamics, resolveSovereignHexagram } from './baziDynamicsEngine';
+import {
+  computeBaZiPeriodDynamics,
+  formatLifeStageForProse,
+  resolveSovereignHexagram,
+} from './baziDynamicsEngine';
 import {
   computeMultiDisciplineConvergence,
   extractDisciplineVotesV4,
@@ -199,6 +203,7 @@ interface CandidateTrigger {
   startMs: number;
   endMs: number;
   lonDeg: number;
+  targetSectorIndex?: number;
   dignity: DignityStatus;
   aspectDeg?: ExactAspectDeg;
   natalTarget?: NatalAspectTarget;
@@ -377,8 +382,13 @@ function resolveBaguaFromBranch(branch: string): LaterHeavenBaguaId {
 }
 
 function resolveBaguaFromLongitude(lonDeg: number): LaterHeavenBaguaId {
-  const idx = Math.floor(normalizeAngleDeg(lonDeg) / 30) % 12;
-  const raw = knowledgeDict.zodiacSectors[idx]?.laterHeavenBagua;
+  const norm = normalizeAngleDeg(lonDeg);
+  const idx = Math.floor(norm / 30) % 12;
+  const sector = knowledgeDict.zodiacSectors[idx];
+  const raw =
+    norm % 30 < 15
+      ? (sector?.firstHalfJieMonth?.laterHeavenBagua ?? sector?.laterHeavenBagua)
+      : (sector?.secondHalfJieMonth?.laterHeavenBagua ?? sector?.laterHeavenBagua);
   if (raw && raw in BAGUA_POSTURES) {
     return raw as LaterHeavenBaguaId;
   }
@@ -392,6 +402,10 @@ function formatCnDate(ms: number): string {
 
 function formatShortMMDD(ms: number): string {
   return DateTime.fromMillis(ms, { zone: 'utc' }).toFormat('MM.dd');
+}
+
+function formatIsoDayKey(ms: number): string {
+  return DateTime.fromMillis(ms, { zone: 'utc' }).toFormat('yyyy.MM.dd');
 }
 
 function formatShortSpan(startMs: number, endMs: number): string {
@@ -557,7 +571,7 @@ function collectCandidateTriggers(
         st.kind === 'station-retrograde' ? 'consolidation_review' : 'calibration_recharge';
 
       candidates.push({
-        id: `${rx.planet}-${st.kind}-${formatShortMMDD(peakMs)}`,
+        id: `${rx.planet}-${st.kind}-${formatIsoDayKey(peakMs)}`,
         kind: st.kind,
         planet: rx.planet,
         peakMs: Math.max(startMs, Math.min(endMs, peakMs)),
@@ -616,7 +630,7 @@ function collectCandidateTriggers(
             : '冲相（180°）';
 
     candidates.push({
-      id: `${asp.transitPlanet}-aspect-${asp.natalTarget}-${asp.aspectDeg}-${formatShortMMDD(peakMs)}`,
+      id: `${asp.transitPlanet}-aspect-${asp.natalTarget}-${asp.aspectDeg}-${formatIsoDayKey(peakMs)}`,
       kind: 'aspect',
       planet: asp.transitPlanet,
       peakMs,
@@ -659,13 +673,14 @@ function collectCandidateTriggers(
           : 'calibration_recharge';
 
     candidates.push({
-      id: `${ing.planet}-ingress-${ing.toSectorIndex}-${formatShortMMDD(peakMs)}`,
+      id: `${ing.planet}-ingress-${ing.toSectorIndex}-${formatIsoDayKey(peakMs)}`,
       kind: 'ingress',
       planet: ing.planet,
       peakMs,
       startMs,
       endMs,
       lonDeg: ing.boundaryLonDeg,
+      targetSectorIndex: ing.toSectorIndex,
       dignity,
       toZodiacCn,
       isReentry: ing.isReentry,
@@ -833,13 +848,17 @@ function resolveWesternHouseOverlay(
   dignity: DignityStatus,
   aspectSummary: string,
   layer2: MetaphysicsFusionPayload,
+  sectorIndexOverride?: number,
 ): WesternHouseTransitV35 {
   const norm = normalizeAngleDeg(lonDeg);
-  const signIdx = Math.floor(norm / 30) % 12;
+  const signIdx =
+    sectorIndexOverride !== undefined
+      ? ((sectorIndexOverride % 12) + 12) % 12
+      : Math.floor(norm / 30) % 12;
   const sector = knowledgeDict.zodiacSectors[signIdx]!;
   const matchedHouse =
     layer2.wheelAlignment.wholeSignHouses.find(
-      (h) => h.zodiacId === sector.zodiacId || (norm >= h.startLonDeg && norm < h.endLonDeg),
+      (h) => h.zodiacId === sector.zodiacId,
     ) ?? layer2.wheelAlignment.wholeSignHouses[0]!;
   const houseNum = matchedHouse.houseNumber;
   const houseMeta = NATAL_HOUSE_META[houseNum] ?? NATAL_HOUSE_META[1]!;
@@ -861,17 +880,6 @@ function resolveWesternHouseOverlay(
   };
 }
 
-const LIFE_STAGE_FRIENDLY: Readonly<Record<string, string>> = {
-  死: '死（静潜蓄能位）',
-  病: '病（敏感休整位）',
-  绝: '绝（旧程清零位）',
-  墓: '墓（沉淀入库位）',
-};
-
-function formatLifeStageForProse(stage: string): string {
-  return LIFE_STAGE_FRIENDLY[stage] ?? `${stage}位`;
-}
-
 function buildMultiDisciplineSynthesisV35(params: {
   eventBaZi: BaZiChart;
   balanceNeed: BalanceNeedProfile;
@@ -882,7 +890,6 @@ function buildMultiDisciplineSynthesisV35(params: {
   durationDays: number | null;
   stance: ClimateStance;
   layer1: PhysicalAstroPayload;
-  layer2: MetaphysicsFusionPayload;
 }): MultiDisciplineSynthesisV35 {
   const {
     eventBaZi,
@@ -1003,7 +1010,9 @@ function synthesizeWindow(
   const eastern = evaluateEasternAlignment(eventBaZi, layer2.balanceNeed);
   const baguaPrimary = resolveBaguaFromBranch(eventBaZi.currentTimeline.liuyue.branch);
   const baguaSpec = BAGUA_POSTURES[baguaPrimary];
-  const triggerBagua = resolveBaguaFromLongitude(cand.lonDeg);
+  const triggerBagua = resolveBaguaFromLongitude(
+    cand.targetSectorIndex !== undefined ? cand.targetSectorIndex * 30 + 15 : cand.lonDeg,
+  );
   const secondaryBaguaClause =
     triggerBagua !== baguaPrimary
       ? `触发星体所落扇区另带${triggerBagua}卦意象作为辅助层次。`
@@ -1029,6 +1038,7 @@ function synthesizeWindow(
     cand.dignity,
     cand.westernBrief,
     layer2,
+    cand.targetSectorIndex,
   );
 
   const synthesisV35 = buildMultiDisciplineSynthesisV35({
@@ -1041,7 +1051,6 @@ function synthesizeWindow(
     durationDays,
     stance: eastern.stance,
     layer1,
-    layer2,
   });
 
   // Personalize 适宜 / 注意 / 总结 organically from Multi-Discipline Convergence Focus + XuanKong space cue!
@@ -1111,13 +1120,7 @@ function synthesizeWindow(
     triggerPlanet: cand.planet,
     baguaPrimary,
     baguaPostureLabel: baguaSpec.label,
-    oneLineVerdict: buildWindowVerdict(
-      cand,
-      durationDays,
-      eastern.stance,
-      baguaPrimary,
-      layer2.balanceNeed,
-    ),
+    oneLineVerdict: summaryVerdict,
     doList,
     avoidList,
     energyList,
@@ -1375,8 +1378,45 @@ export function evaluateDayV3(
 
   const ziweiChart = rhythm.ziweiChart ?? computeZiWeiChart(layer1.time, layer1.input.ziHourSect ?? 2);
   let synthesisV35: MultiDisciplineSynthesisV35;
-  if (matchedWindow?.synthesisV35) {
-    synthesisV35 = matchedWindow.synthesisV35;
+  const probedCt = probedBaZi.currentTimeline;
+  const probedDayunGanZhi =
+    probedCt.currentDayunIndex === null
+      ? null
+      : (probedBaZi.dayun.cycles.find((c) => c.index === probedCt.currentDayunIndex)?.ganZhi ?? null);
+  const windowSyn = matchedWindow?.synthesisV35;
+  const canReuseWindowSynthesis = Boolean(
+    windowSyn &&
+      windowSyn.baziDynamics.periodTenGods.liunianLabel.startsWith(probedCt.liunian.ganZhi) &&
+      windowSyn.baziDynamics.periodTenGods.liuyueLabel.startsWith(probedCt.liuyue.ganZhi) &&
+      (probedDayunGanZhi === null
+        ? windowSyn.baziDynamics.periodTenGods.dayunLabel === '起运前阶段'
+        : windowSyn.baziDynamics.periodTenGods.dayunLabel.startsWith(probedDayunGanZhi)),
+  );
+
+  if (matchedWindow && windowSyn && canReuseWindowSynthesis) {
+    synthesisV35 = windowSyn;
+  } else if (matchedWindow && windowSyn) {
+    // Window crosses a Jie solar-term / Lichun / DaYun boundary: preserve the window's Western overlay
+    // while resyncing BaZi, ZiWei, XuanKong, and Convergence 1:1 to the probed date's exact pillars!
+    const inferredDynamics: DynamicsMode =
+      matchedWindow.archetype === 'expansion'
+        ? 'flow'
+        : matchedWindow.archetype === 'breakthrough'
+          ? 'friction'
+          : matchedWindow.archetype === 'consolidation_review'
+            ? 'review'
+            : 'reset';
+    synthesisV35 = buildMultiDisciplineSynthesisV35({
+      eventBaZi: probedBaZi,
+      balanceNeed: layer2.balanceNeed,
+      ziweiChart,
+      baguaPrimary,
+      westernOverlay: windowSyn.westernOverlay,
+      westernDynamics: inferredDynamics,
+      durationDays: matchedWindow.durationDays,
+      stance: easternEval.stance,
+      layer1,
+    });
   } else {
     const fallbackAspect = sameDayAspects[0];
     const fallbackIngress = sameDayIngresses[0];
@@ -1385,15 +1425,16 @@ export function evaluateDayV3(
       fallbackIngress?.planet ??
       activeSlowRetrogrades[0]?.planet ??
       'Jupiter';
-    // Bugfix: ALWAYS compute real probe-date transit longitude via Gate-1 ephemeris helper (never birth longitude!)
+    // Bugfix: ALWAYS compute real probe-date transit longitude via Gate-1 ephemeris helper (never birth longitude!),
+    // and for retrograde/direct zodiac ingresses resolve the true target sign (toSectorIndex) rather than boundary floor.
     const fallbackLon =
       fallbackAspect?.transitLonDeg ??
-      fallbackIngress?.boundaryLonDeg ??
       getApparentGeocentricLongitudeDeg(fallbackPlanet, probeMs);
-    const fallbackDignity = resolveDignity(
-      fallbackPlanet,
-      Math.floor(normalizeAngleDeg(fallbackLon) / 30),
-    );
+    const fallbackSectorOverride =
+      !fallbackAspect && fallbackIngress ? fallbackIngress.toSectorIndex : undefined;
+    const fallbackSectorIdx =
+      fallbackSectorOverride ?? Math.floor(normalizeAngleDeg(fallbackLon) / 30);
+    const fallbackDignity = resolveDignity(fallbackPlanet, fallbackSectorIdx);
     const fallbackDynamics: DynamicsMode =
       fallbackAspect && (fallbackAspect.aspectDeg === 90 || fallbackAspect.aspectDeg === 180)
         ? 'friction'
@@ -1403,7 +1444,7 @@ export function evaluateDayV3(
     const fallbackBrief = fallbackAspect
       ? `${PLANET_CN[fallbackAspect.transitPlanet]}与本命${TARGET_CN[fallbackAspect.natalTarget]}成 ${fallbackAspect.aspectDeg}° 相位`
       : fallbackIngress
-        ? `${PLANET_CN[fallbackIngress.planet]}临近换座边界`
+        ? `${PLANET_CN[fallbackIngress.planet]}${fallbackIngress.isReentry ? '重入' : '进入'}${knowledgeDict.zodiacSectors[fallbackIngress.toSectorIndex]?.zodiacCn ?? '新扇区'}`
         : activeSlowRetrogrades[0]
           ? `${PLANET_CN[activeSlowRetrogrades[0].planet]}处于平缓逆行反思期`
           : '当日无剧烈外象相位，节奏完全由内在主导';
@@ -1413,6 +1454,7 @@ export function evaluateDayV3(
       fallbackDignity,
       fallbackBrief,
       layer2,
+      fallbackSectorOverride,
     );
     synthesisV35 = buildMultiDisciplineSynthesisV35({
       eventBaZi: probedBaZi,
@@ -1424,7 +1466,6 @@ export function evaluateDayV3(
       durationDays: null,
       stance: easternEval.stance,
       layer1,
-      layer2,
     });
   }
 

@@ -22,8 +22,13 @@ import type {
   ZiWeiPalaceName,
   ZiWeiPalaceV35,
 } from '../../types/cosmos.schema';
-import { deriveBranchMainTenGod, deriveLifeStage, deriveTenGod } from './baziDynamicsEngine';
-import { computePersonalKua } from './xuankongEngine';
+import {
+  deriveBranchMainTenGod,
+  deriveLifeStage,
+  deriveTenGod,
+  formatLifeStageForProse,
+} from './baziDynamicsEngine';
+import { computePersonalKua, resolveBirthBaziYear } from './xuankongEngine';
 import { computeZiWeiChart } from './ziweiEngine';
 
 const WUXING_CN: Record<WuXing, string> = {
@@ -297,7 +302,7 @@ const ZIWEI_STAR_PROFILES: Record<
     talentWatch: '忌在旧成果尚未收尾变现前就急于全部推翻，先落袋再迭代更稳赢',
     wealthTone: '先投入破局、后借模式升级实现跨越式回报，务必守住应急底仓',
     careerTone: '适合创新孵化、转型操盘、先锋设计与跨界破冰',
-    loveTone: '追求刻骨铭心与真实鲜活，忌一潭死水式的敷衍敷衍',
+    loveTone: '追求刻骨铭心与真实鲜活，忌一潭死水式的敷衍应付',
     innerTone: '内心总有想突破现状的火苗，通过旅行换境、创意手作或体能释放把躁动化为灵感',
   },
   '空宫（借对宫）': {
@@ -448,6 +453,7 @@ const STRONG_LIFE_STAGES = new Set<BaZiLifeStage>(['长生', '冠带', '临官',
 const REST_LIFE_STAGES = new Set<BaZiLifeStage>(['衰', '病', '死', '墓', '绝']);
 
 function clampScore(v: number): number {
+  if (!Number.isFinite(v)) return 64;
   return Math.max(44, Math.min(96, Math.round(v)));
 }
 
@@ -556,7 +562,8 @@ export function computePersonalNatalProfileV4(
 ): PersonalNatalProfileV4 {
   const { bazi, quantification, resonanceProfiles, balanceNeed, wheelAlignment } = layer2;
   const ziwei = existingZiWei ?? computeZiWeiChart(layer1.time, layer1.input.ziHourSect ?? 2);
-  const kua = computePersonalKua(layer1.input.year, layer1.input.gender);
+  const birthYearBazi = resolveBirthBaziYear(layer1.input.year, bazi.pillars.year);
+  const kua = computePersonalKua(birthYearBazi, layer1.input.gender);
 
   const dmStem = bazi.dayMaster.stem;
   const dmEl = bazi.dayMaster.element;
@@ -634,9 +641,18 @@ export function computePersonalNatalProfileV4(
   const careerLead = ZIWEI_STAR_PROFILES[getLeadStar(zwCareer)]!;
   const fortuneLead = ZIWEI_STAR_PROFILES[getLeadStar(zwFortune)]!;
 
-  const topResonance = (Object.values(resonanceProfiles) as PlanetResonanceProfile[]).sort(
-    (a, b) => b.resonanceWeight - a.resonanceWeight,
-  )[0]!;
+  const resonanceList = Object.values(resonanceProfiles) as PlanetResonanceProfile[];
+  const topResonance: PlanetResonanceProfile =
+    [...resonanceList].sort((a, b) => b.resonanceWeight - a.resonanceWeight)[0] ?? {
+      planet: 'Jupiter',
+      easternName: '岁星',
+      element: 'wood',
+      elementPercentage: 20,
+      baseMultiplier: 1,
+      motionModifier: 1,
+      horizonModifier: 1,
+      resonanceWeight: 1,
+    };
   const planetCnMap: Record<FivePlanetId, string> = {
     Jupiter: '木星',
     Mars: '火星',
@@ -652,8 +668,8 @@ export function computePersonalNatalProfileV4(
   // ============================================================================
   // 1. 财富能量 (wealth)
   // ============================================================================
-  const wealthPct = pct[wealthEl];
-  const outputPct = pct[outputEl];
+  const wealthPct = Number.isFinite(pct[wealthEl]) ? pct[wealthEl] : 20;
+  const outputPct = Number.isFinite(pct[outputEl]) ? pct[outputEl] : 20;
   const wealthSum = tenGods.正财 + tenGods.偏财;
   const outputSum = tenGods.食神 + tenGods.伤官;
   const peerSum = tenGods.比肩 + tenGods.劫财;
@@ -706,7 +722,7 @@ export function computePersonalNatalProfileV4(
   } else if (tenGods.正财 >= 1.2) {
     wealthArchetype = '正财得根 · 复利滚雪球';
     wealthReadout = `正财稳立原局、紫微财帛「${starsLabel(zwWealth)}」${wealthLead.wealthTone}，金星在${venusQ?.zodiacCn ?? '金牛座'}第${venusQ?.houseNumber ?? 2}宫——属于越专注核心主业与长期信誉、资产曲线越陡峭的复利型基本盘。`;
-    wealthLever = `建立年度可量化涨薪/提价路径与强制储蓄定投纪律，围绕核心主业深挖 3 年以上专业护城河，收益会呈现稳健台阶式跃升。`;
+    wealthLever = `建立年度可量化涨薪/提价路径与强制储蓄和现金流分层纪律，围绕核心主业深挖 3 年以上专业护城河，收益会呈现稳健台阶式跃升。`;
     wealthWatch = `防因过于保守错过合理调价与优质跳槽/升级窗口，也忌因不好意思谈钱而长期低估自己专业交付的市场价值。`;
   } else if (peerSum >= 3.0) {
     wealthArchetype = '合作生财 · 分润定界';
@@ -784,6 +800,7 @@ export function computePersonalNatalProfileV4(
               ? '底盘稳健 · 续航充沛'
               : '灵敏节律 · 重稳作息';
 
+  const dayLifeStageFriendly = formatLifeStageForProse(dayLifeStage);
   const vitalityDim: NatalEnergyDimensionV4 = {
     id: 'vitality',
     titleCn: '身体能量',
@@ -792,9 +809,9 @@ export function computePersonalNatalProfileV4(
     tierLabel: tierOf(vitalityScore),
     accentHex: '#64bfa8',
     styleArchetype: vitalityArchetype,
-    oneLineReadout: `${dmInfo.vitalityNote}；生于「${climateLabel}」之令、日坐十二长生「${dayLifeStage}」位，紫微疾厄宫见「${starsLabel(zwHealth)}」，太阳落${sunQ?.zodiacCn ?? '巨蟹座'}（${layer1.geocentric.Sun.isAboveHorizon ? '日生盘·精力偏外放' : '夜生盘·精力重内在蓄养'}）。`,
+    oneLineReadout: `${dmInfo.vitalityNote}；生于「${climateLabel}」之令、日坐十二长生·${dayLifeStageFriendly}，紫微疾厄宫见「${starsLabel(zwHealth)}」，太阳落${sunQ?.zodiacCn ?? '巨蟹座'}（${layer1.geocentric.Sun.isAboveHorizon ? '日生盘·精力偏外放' : '夜生盘·精力重内在蓄养'}）。`,
     classicalAnchors: [
-      `八字·${dmStem}${dmElCn}/${climateLabel}/${dayLifeStage}`,
+      `八字·${dmStem}${dmElCn}/${climateLabel}/${dayLifeStageFriendly}`,
       `紫微·疾厄${starsLabel(zwHealth)}`,
       `星盘·太阳${sunInfo.short}/火星${marsQ?.houseNumber ?? 1}宫`,
     ],
@@ -950,7 +967,7 @@ export function computePersonalNatalProfileV4(
   const talentScore = clampScore(
     61 +
       Math.min(16, (topResonance.resonanceWeight - 0.8) * 28) +
-      (ziwei.mingMajorStars.filter((s) => s !== '空宫（借对宫）').length >= 2 ? 7 : 3) +
+      (ziwei.mingMajorStars.filter((s) => !s.includes('借对宫') && !s.includes('空宫')).length >= 2 ? 7 : 3) +
       (mingHasSiHua ? 8 : 2) +
       (pct[peakEl] >= 30 ? 6 : 2),
   );

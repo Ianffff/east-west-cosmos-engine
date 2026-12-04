@@ -1144,7 +1144,7 @@ export interface XuanKongPalaceCellV4 {
 }
 
 export interface XuanKongOverlayV4 {
-  periodNumber: 9;
+  periodNumber: XuanKongStarNumber;
   periodLabel: string;
   baziYear: number;
   liunianGanZhi: string;
@@ -1292,7 +1292,7 @@ export interface NatalEnergyDimensionV4 {
   id: NatalDimensionId;
   titleCn: string;
   icon: string;
-  /** Deterministic calibrated score [42, 96] reflecting native emphasis (never 0 or 100) */
+  /** Deterministic calibrated score [44, 96] reflecting native emphasis (never 0 or 100) */
   score: number;
   tierLabel: '原生高能长板' | '稳健均衡底盘' | '敏锐蓄能区';
   accentHex: string;

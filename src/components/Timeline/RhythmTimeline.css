@@ -400,11 +400,15 @@
   background: rgba(210, 174, 112, 0.28);
 }
 
-/* Dominant 3 Concrete Action Columns (Style A) */
+/* Dominant Concrete Action Cards (Option A: ✓ 适宜 + ⚠ 注意 side-by-side, ✦ 总结 full-width below) */
 .rhythm-action-grid {
   display: grid;
-  grid-template-columns: 1.25fr 1fr 0.9fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+.rhythm-act-block.energy-block {
+  grid-column: 1 / -1;
 }
 
 .rhythm-act-block {
@@ -648,47 +652,54 @@
   }
 }
 
-/* V3.5 Multi-Discipline Running Panorama & Classical Proof Pills */
-.rhythm-panorama-card {
-  background: linear-gradient(135deg, rgba(210, 174, 112, 0.09) 0%, rgba(20, 26, 36, 0.85) 100%);
-  border: 1px solid rgba(210, 174, 112, 0.28);
-  border-left: 3px solid var(--card-accent, #d2ae70);
-  border-radius: 10px;
-  padding: 14px 16px;
+/* Option A Unified Focus Strip + Integrated Summary Panorama + 5 Collapsed Proof Pills */
+.rhythm-focus-strip {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
 }
 
-.rhythm-panorama-top {
+.rhythm-conv-same-tag {
+  color: #f3dca5;
+  font-weight: 700;
+}
+
+.rhythm-summary-panorama {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(10, 14, 21, 0.56);
+  border: 1px solid rgba(111, 167, 214, 0.2);
+}
+
+.rhythm-summary-panorama-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px 12px;
-}
-
-.rhythm-panorama-title {
-  font-size: 13px;
+  gap: 5px 10px;
+  font-size: 12px;
   font-weight: 700;
   color: #f0d59c;
-  letter-spacing: 0.04em;
 }
 
-.rhythm-panorama-tagline {
-  font-size: 11.5px;
+.rhythm-summary-baseline {
+  font-size: 11px;
+  font-weight: 500;
   color: #b7c6d4;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(236, 229, 213, 0.12);
-  padding: 2px 9px;
+  padding: 2px 8px;
   border-radius: 999px;
 }
 
-.rhythm-panorama-body {
+.rhythm-summary-panorama p {
   margin: 0;
-  font-size: 15px;
-  line-height: 1.82;
-  color: #f3ecdc;
+  font-size: 14px;
+  line-height: 1.76;
+  color: #f2ebdc;
 }
 
 .rhythm-discipline-wrap {
@@ -714,7 +725,7 @@
 
 .rhythm-discipline-pills {
   display: grid;
-  grid-template-columns: 1.25fr repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -724,7 +735,7 @@
   align-items: flex-start;
   gap: 4px;
   padding: 9px 11px;
-  min-height: 58px;
+  min-height: 56px;
   border-radius: 9px;
   background: rgba(255, 255, 255, 0.035);
   border: 1px solid rgba(236, 229, 213, 0.14);
@@ -733,28 +744,6 @@
   text-align: left;
   min-width: 0;
   transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.14s ease;
-}
-
-.rhythm-disc-pill.is-consensus-tab {
-  border-color: rgba(210, 174, 112, 0.45);
-  background: linear-gradient(135deg, rgba(210, 174, 112, 0.15) 0%, rgba(255, 255, 255, 0.04) 100%);
-}
-
-.rhythm-disc-pill.is-consensus-tab.active {
-  border-color: #e6c687;
-  background: linear-gradient(135deg, rgba(210, 174, 112, 0.28) 0%, rgba(100, 191, 168, 0.12) 100%);
-  box-shadow: 0 0 0 1px rgba(230, 198, 135, 0.45);
-}
-
-.rhythm-disc-summary-badge {
-  font-size: 10px;
-  font-weight: 700;
-  color: #11151d;
-  background: #e2c080;
-  border-radius: 999px;
-  padding: 1px 6px;
-  white-space: nowrap;
-  flex-shrink: 0;
 }
 
 .rhythm-disc-pill.is-resonant {
@@ -1425,343 +1414,6 @@
   font-size: 13px;
 }
 
-/* ==========================================================================
-   V4.1 Default-Open Unified Cross-Discipline Consensus Summary Panel
-   ========================================================================== */
-
-.rhythm-consensus-panel {
-  border-color: rgba(210, 174, 112, 0.34);
-  background: linear-gradient(180deg, rgba(16, 21, 30, 0.9) 0%, rgba(10, 13, 19, 0.92) 100%);
-  gap: 13px;
-}
-
-.rhythm-consensus-verdict {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 11px 13px;
-  border-radius: 9px;
-  background: linear-gradient(135deg, rgba(210, 174, 112, 0.13) 0%, rgba(100, 191, 168, 0.06) 100%);
-  border: 1px solid rgba(210, 174, 112, 0.28);
-}
-
-.rhythm-consensus-verdict-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 10px;
-  font-size: 13.5px;
-  color: #f6e0b0;
-}
-
-.rhythm-consensus-count-pill {
-  font-size: 11px;
-  font-weight: 600;
-  color: #8ee2cb;
-  background: rgba(100, 191, 168, 0.15);
-  border: 1px solid rgba(100, 191, 168, 0.35);
-  border-radius: 999px;
-  padding: 2px 9px;
-}
-
-.rhythm-consensus-verdict-text {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.72;
-  color: #f5efe1;
-}
-
-.rhythm-overlap-clusters {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-}
-
-.rhythm-overlap-card {
-  border-radius: 10px;
-  padding: 12px 13px;
-  border: 1px solid rgba(236, 229, 213, 0.14);
-  background: rgba(255, 255, 255, 0.025);
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-
-.rhythm-overlap-card.tier-core_consensus {
-  border-color: rgba(210, 174, 112, 0.34);
-  background: linear-gradient(160deg, rgba(210, 174, 112, 0.075) 0%, rgba(12, 16, 23, 0.85) 100%);
-}
-
-.rhythm-overlap-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 10px;
-}
-
-.rhythm-overlap-title-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.rhythm-overlap-rank {
-  font-size: 11px;
-  font-weight: 700;
-  color: #11151d;
-  background: #dec084;
-  border-radius: 5px;
-  padding: 2px 7px;
-  white-space: nowrap;
-}
-
-.rhythm-overlap-card.tier-echo_overlap .rhythm-overlap-rank {
-  background: rgba(132, 164, 196, 0.28);
-  color: #d6e7f7;
-}
-
-.rhythm-overlap-domain {
-  font-size: 15px;
-  font-weight: 700;
-  color: #faf3e4;
-}
-
-.rhythm-overlap-badges {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.rhythm-overlap-tier {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
-.rhythm-overlap-tier.tier-core_consensus {
-  color: #f6dfac;
-  background: rgba(210, 174, 112, 0.18);
-  border: 1px solid rgba(210, 174, 112, 0.38);
-}
-
-.rhythm-overlap-tier.tier-echo_overlap {
-  color: #b7d2ea;
-  background: rgba(111, 167, 214, 0.14);
-  border: 1px solid rgba(111, 167, 214, 0.32);
-}
-
-.rhythm-overlap-common {
-  background: rgba(8, 11, 16, 0.7);
-  border-left: 3px solid #d2ae70;
-  border-radius: 0 8px 8px 0;
-  padding: 9px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.rhythm-overlap-card.conv-flow .rhythm-overlap-common {
-  border-left-color: #64bfa8;
-}
-
-.rhythm-overlap-card.conv-tension .rhythm-overlap-common {
-  border-left-color: #e29d4e;
-}
-
-.rhythm-overlap-common-label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: #e9cc92;
-}
-
-.rhythm-overlap-common p {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.68;
-  color: #f2ebdc;
-}
-
-.rhythm-overlap-proofs {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.rhythm-proof-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  padding: 7px 10px;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(236, 229, 213, 0.08);
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-
-.rhythm-proof-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  background: #d2ae70;
-}
-
-.rhythm-proof-dot.pol-catalytic_flow {
-  background: #64bfa8;
-}
-
-.rhythm-proof-dot.pol-tension_calibration {
-  background: #e29d4e;
-}
-
-.rhythm-proof-channel {
-  font-weight: 700;
-  color: #f3e6ca;
-  white-space: nowrap;
-}
-
-.rhythm-proof-badge {
-  font-size: 11.5px;
-  color: #dce6f0;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(236, 229, 213, 0.12);
-  border-radius: 999px;
-  padding: 1px 8px;
-  white-space: nowrap;
-}
-
-.rhythm-proof-desc {
-  color: var(--text-secondary);
-  flex: 1;
-  min-width: 140px;
-}
-
-.rhythm-proof-drill {
-  appearance: none;
-  margin-left: auto;
-  padding: 2px 8px;
-  min-height: 26px;
-  border-radius: 999px;
-  border: 1px solid rgba(210, 174, 112, 0.32);
-  background: rgba(210, 174, 112, 0.09);
-  color: #ebd096;
-  font-size: 11px;
-  font-family: var(--font-sans);
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.rhythm-proof-drill:hover {
-  background: rgba(210, 174, 112, 0.22);
-  border-color: rgba(210, 174, 112, 0.6);
-}
-
-.rhythm-dispersed-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.rhythm-dispersed-item {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(236, 229, 213, 0.1);
-  font-size: 12.5px;
-  color: var(--text-secondary);
-}
-
-.rhythm-dispersed-item strong {
-  color: #f0d7a2;
-  font-size: 12px;
-}
-
-.rhythm-consensus-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding-top: 9px;
-  border-top: 1px dashed rgba(236, 229, 213, 0.12);
-  font-size: 12px;
-  color: var(--text-secondary);
-  line-height: 1.55;
-}
-
-.rhythm-consensus-baseline strong {
-  color: #f0d7a2;
-}
-
-.rhythm-consensus-xk-link,
-.rhythm-back-consensus-btn {
-  appearance: none;
-  padding: 4px 11px;
-  min-height: 30px;
-  border-radius: 999px;
-  border: 1px solid rgba(210, 174, 112, 0.38);
-  background: rgba(210, 174, 112, 0.12);
-  color: #f2daa4;
-  font-size: 12px;
-  font-weight: 600;
-  font-family: var(--font-sans);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 0.15s ease;
-}
-
-.rhythm-consensus-xk-link:hover,
-.rhythm-back-consensus-btn:hover {
-  background: rgba(210, 174, 112, 0.24);
-}
-
-.rhythm-back-consensus-bar {
-  display: flex;
-  justify-content: flex-start;
-}
-
-.rhythm-conv-votes-mobile-summary {
-  display: none;
-  font-size: 12px;
-  color: #d6cbb5;
-  padding-top: 2px;
-}
-
-.rhythm-extra-clusters-btn {
-  appearance: none;
-  width: 100%;
-  padding: 9px 12px;
-  min-height: 38px;
-  border-radius: 8px;
-  border: 1px dashed rgba(210, 174, 112, 0.34);
-  background: rgba(210, 174, 112, 0.06);
-  color: #edd29a;
-  font-size: 12.5px;
-  font-weight: 600;
-  font-family: var(--font-sans);
-  cursor: pointer;
-  text-align: center;
-  transition: background-color 0.16s ease, border-color 0.16s ease;
-}
-
-.rhythm-extra-clusters-btn:hover {
-  background: rgba(210, 174, 112, 0.15);
-  border-color: rgba(210, 174, 112, 0.56);
-}
-
 /* Sticky Compact Window Switcher (Zero Back-Scrolling on Mobile & Desktop!) */
 .rhythm-sticky-window-bar {
   display: flex;
@@ -1772,6 +1424,7 @@
   border: 1px solid rgba(210, 174, 112, 0.28);
   background: rgba(13, 17, 25, 0.92);
   backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
   position: sticky;
   top: 10px;
@@ -1899,7 +1552,8 @@
   white-space: nowrap;
 }
 
-.rhythm-action-hero {
+.rhythm-action-hero,
+.rhythm-discipline-anchor {
   scroll-margin-top: 72px;
 }
 
@@ -1922,45 +1576,43 @@
   }
   .rhythm-sticky-window-bar {
     top: 56px;
-    padding: 6px 8px;
+    padding: 5px 8px;
     border-radius: 9px;
   }
   .rhythm-sticky-label {
     display: none;
   }
   .rhythm-sticky-pill {
-    min-height: 36px;
-    padding: 5px 11px;
+    min-height: 44px;
+    padding: 6px 12px;
     font-size: 12px;
   }
   .rhythm-action-hero {
-    scroll-margin-top: 112px;
+    scroll-margin-top: 124px;
     padding: 14px 12px;
-    gap: 12px;
+    gap: 11px;
   }
-  /* Flatten box-in-box nesting on mobile for a calm, airy reading flow */
-  .rhythm-panorama-card {
-    background: transparent;
-    border: none;
-    border-left: none;
-    border-radius: 0;
-    padding: 0;
-    gap: 10px;
+  .rhythm-discipline-anchor {
+    scroll-margin-top: 124px;
   }
   .rhythm-conv-spotlight {
     padding: 11px 12px;
+    gap: 7px;
+  }
+  .rhythm-conv-votes {
     gap: 6px;
   }
-  .rhythm-conv-votes,
-  .rhythm-conv-secondary {
-    display: none;
+  .rhythm-conv-vote-chip {
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 12px;
   }
-  .rhythm-conv-votes-mobile-summary {
-    display: block;
+  .rhythm-summary-panorama {
+    padding: 9px 10px;
   }
-  .rhythm-panorama-tagline {
-    font-size: 11px;
-    line-height: 1.45;
+  .rhythm-summary-panorama p {
+    font-size: 14px;
+    line-height: 1.72;
   }
   .rhythm-act-block {
     padding: 12px 12px;
@@ -1988,42 +1640,13 @@
   }
   .rhythm-disc-pill {
     flex: 0 0 auto;
-    min-width: 132px;
+    min-width: 130px;
     min-height: 54px;
     padding: 8px 10px;
     scroll-snap-align: start;
   }
-  .rhythm-disc-pill.is-consensus-tab {
-    min-width: 146px;
-  }
   .rhythm-disc-panel {
     padding: 11px 11px;
-  }
-  .rhythm-overlap-card {
-    padding: 10px 10px;
-  }
-  .rhythm-extra-clusters-btn {
-    min-height: 44px;
-  }
-  .rhythm-dispersed-grid {
-    grid-template-columns: 1fr;
-  }
-  .rhythm-proof-row {
-    align-items: flex-start;
-    padding: 7px 8px;
-  }
-  .rhythm-proof-desc {
-    flex-basis: 100%;
-    padding-left: 15px;
-  }
-  .rhythm-proof-drill {
-    min-height: 30px;
-    padding: 3px 10px;
-  }
-  .rhythm-consensus-xk-link,
-  .rhythm-back-consensus-btn {
-    min-height: 38px;
-    padding: 6px 13px;
   }
   .rhythm-xk-glance-bar {
     flex-direction: column;
@@ -2031,15 +1654,20 @@
   }
   .rhythm-xk-glance-btn {
     align-self: flex-start;
-    min-height: 38px;
+    min-height: 44px;
     padding: 6px 13px;
   }
   .rhythm-luoshu-grid {
     gap: 6px;
   }
   .rhythm-luoshu-cell {
-    padding: 7px 6px;
-    min-height: 78px;
+    padding: 7px 5px;
+    min-height: 82px;
+    overflow: hidden;
+  }
+  .rhythm-ls-top {
+    flex-wrap: wrap;
+    gap: 2px 4px;
   }
   .rhythm-ls-dir {
     font-size: 10.5px;
@@ -2056,10 +1684,6 @@
   }
   .rhythm-sihua-grid {
     grid-template-columns: 1fr;
-  }
-  .rhythm-panorama-body {
-    font-size: 14.5px;
-    line-height: 1.72;
   }
   .rhythm-controls-bar {
     width: 100%;
@@ -2083,7 +1707,7 @@
     scroll-snap-type: x mandatory;
     -webkit-overflow-scrolling: touch;
     gap: 9px;
-    padding: 8px 2px 4px;
+    padding: 12px 2px 4px;
   }
   .rhythm-peak-chip {
     flex: 0 0 74%;

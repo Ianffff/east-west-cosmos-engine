@@ -81,7 +81,9 @@ export const LifeFireSection: React.FC<LifeFireSectionProps> = ({
         </div>
 
         {/* V4.2 Personal Natal Basic Profile (Identity Card + 8-Dimension Energy Grid) */}
-        {natalProfile && <NatalBasicProfilePanel profile={natalProfile} />}
+        {natalProfile && (
+          <NatalBasicProfilePanel key={lifeFire.fingerprintCode} profile={natalProfile} />
+        )}
 
         {/* Collapsible Expert Details Drawer (BaZi Pillars, 4-Layer Quantification, Resonance & Balance) */}
         <div className="lifefire-details-drawer">
