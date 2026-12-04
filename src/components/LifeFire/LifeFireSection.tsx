@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import type {
   CosmosSnapshot,
   LifeFireSignatureV3,
+  PersonalNatalProfileV4,
   WuXing,
 } from '../../../types/cosmos.schema';
 import { WUXING_META, WUXING_ORDER } from '../../ui/cosmosClient';
@@ -10,17 +11,20 @@ import { BalanceNeedPanel } from '../ResonanceRadar/BalanceNeedPanel';
 import { PlanetResonanceBars } from '../ResonanceRadar/PlanetResonanceBars';
 import '../ResonanceRadar/ResonanceRadar.css';
 import { LifeFire4DCanvas } from './LifeFire4DCanvas';
+import { NatalBasicProfilePanel } from './NatalBasicProfilePanel';
 import './LifeFire.css';
 
 interface LifeFireSectionProps {
   snapshot: CosmosSnapshot;
   lifeFire: LifeFireSignatureV3;
+  natalProfile?: PersonalNatalProfileV4;
   currentFieldPercentages: Record<WuXing, number> | null;
 }
 
 export const LifeFireSection: React.FC<LifeFireSectionProps> = ({
   snapshot,
   lifeFire,
+  natalProfile,
   currentFieldPercentages,
 }) => {
   const [showDetails, setShowDetails] = useState<boolean>(false);
@@ -75,6 +79,9 @@ export const LifeFireSection: React.FC<LifeFireSectionProps> = ({
             })}
           </div>
         </div>
+
+        {/* V4.2 Personal Natal Basic Profile (Identity Card + 8-Dimension Energy Grid) */}
+        {natalProfile && <NatalBasicProfilePanel profile={natalProfile} />}
 
         {/* Collapsible Expert Details Drawer (BaZi Pillars, 4-Layer Quantification, Resonance & Balance) */}
         <div className="lifefire-details-drawer">

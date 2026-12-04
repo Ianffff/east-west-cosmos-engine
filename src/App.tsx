@@ -164,6 +164,7 @@ export const App: React.FC = () => {
           <LifeFireSection
             snapshot={activeBundle.snapshot}
             lifeFire={activeBundle.lifeFireV3}
+            natalProfile={activeBundle.natalProfileV4}
             currentFieldPercentages={activeBundle.currentFieldPercentages}
           />
         </section>

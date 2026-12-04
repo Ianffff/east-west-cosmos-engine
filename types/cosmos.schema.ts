@@ -1263,3 +1263,56 @@ export interface MultiDisciplineSynthesisV35 {
   /** V4.0 Multi-Discipline Convergence Focus (High-Convergence Spotlight) */
   convergence?: MultiDisciplineConvergenceV4;
 }
+
+/* ============================================================================
+ * V4.2 ACT 2 NATAL BASIC PROFILE (8-DIMENSION PERSONAL ENERGY PORTRAIT)
+ * ============================================================================ */
+
+export type NatalDimensionId =
+  | 'wealth'
+  | 'vitality'
+  | 'emotion'
+  | 'logic'
+  | 'talent'
+  | 'career'
+  | 'social'
+  | 'resilience';
+
+export interface NatalIdentityCardV4 {
+  dayMasterLabel: string;
+  strengthAndClimateLabel: string;
+  ziweiCoreLabel: string;
+  westernBigThreeLabel: string;
+  personalKuaLabel: string;
+  birthTrigramLabel: string;
+  oneLineEssence: string;
+}
+
+export interface NatalEnergyDimensionV4 {
+  id: NatalDimensionId;
+  titleCn: string;
+  icon: string;
+  /** Deterministic calibrated score [42, 96] reflecting native emphasis (never 0 or 100) */
+  score: number;
+  tierLabel: '原生高能长板' | '稳健均衡底盘' | '敏锐蓄能区';
+  accentHex: string;
+  /** Short vivid personality/capability archetype (e.g. 专业深耕 · 稳健聚财) */
+  styleArchetype: string;
+  /** Immediate 1-2 sentence core readout shown directly on the card */
+  oneLineReadout: string;
+  /** Compact East-West classical proof tags */
+  classicalAnchors: string[];
+  /** Actionable leverage guidance shown on card expand ([行动参考]) */
+  leverageAdvice: string;
+  /** Non-fatalistic blindspot / calibration reminder shown on card expand ([行动参考]) */
+  blindspotWatch: string;
+}
+
+export interface PersonalNatalProfileV4 {
+  identity: NatalIdentityCardV4;
+  dimensions: NatalEnergyDimensionV4[];
+  topStrengthIds: NatalDimensionId[];
+  growthFocusId: NatalDimensionId;
+  tag: '[符号隐喻]';
+  classicalRef: string;
+}

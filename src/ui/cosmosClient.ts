@@ -16,6 +16,7 @@ import { computeBaZiAndQuantification } from '../engine/bazi';
 import { computeBirthEphemeris } from '../engine/ephemeris';
 import { computeMetaphysicsFusionPayload } from '../engine/fusionRules';
 import { computeLifeFireSignature } from '../engine/lifeFireEngine';
+import { computePersonalNatalProfileV4 } from '../engine/natalProfileEngine';
 import { computeRhythmTimelineV3, evaluateDayV3 } from '../engine/rhythmV3Engine';
 import { buildCosmosSnapshot } from '../engine/snapshot';
 import { resolveUtcInstant } from '../engine/time';
@@ -33,6 +34,7 @@ import {
   type GeocentricBodyId,
   type LifeFireSignatureV3,
   type PersonalCosmologyPayload,
+  type PersonalNatalProfileV4,
   type PersonalRhythmV3,
   type PhysicalAstroPayload,
   type SolarSystemBodyId,
@@ -524,6 +526,8 @@ export interface CosmosClientBundle {
   transitMode: TransitWindowMode;
   /** V3 deterministic per-person 4D LifeFire aurora signature */
   lifeFireV3: LifeFireSignatureV3;
+  /** V4.2 deterministic 8-dimension personal natal basic profile (Act 2 基本盘) */
+  natalProfileV4: PersonalNatalProfileV4;
   /** V3 multi-day highlight windows, 365-day waveform, and Astrology×WuXing×Bagua guidance */
   rhythmV3: PersonalRhythmV3;
 }
@@ -651,6 +655,11 @@ export function computeCosmosClientBundle(
 
   const lifeFireV3 = computeLifeFireSignature(snapshot.layer1, snapshot.layer2);
   const rhythmV3 = computeRhythmTimelineV3(snapshot.layer1, snapshot.layer2, validRefIso);
+  const natalProfileV4 = computePersonalNatalProfileV4(
+    snapshot.layer1,
+    snapshot.layer2,
+    rhythmV3.ziweiChart,
+  );
 
   return {
     snapshot,
@@ -658,6 +667,7 @@ export function computeCosmosClientBundle(
     referenceUtcIso: validRefIso,
     transitMode,
     lifeFireV3,
+    natalProfileV4,
     rhythmV3,
   };
 }

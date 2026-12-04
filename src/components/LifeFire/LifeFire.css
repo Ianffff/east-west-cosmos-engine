@@ -190,6 +190,332 @@
   color: var(--text-secondary);
 }
 
+/* ==========================================================================
+   V4.2 Personal Natal Basic Profile (Identity Strip + 8-Dim Energy Grid)
+   ========================================================================== */
+
+.natal-profile-root {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(210, 174, 112, 0.28);
+  background: linear-gradient(175deg, rgba(17, 22, 32, 0.94) 0%, rgba(10, 13, 19, 0.97) 100%);
+}
+
+.natal-profile-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.natal-profile-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.natal-profile-title {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+  color: #faf3e4;
+}
+
+.natal-profile-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.natal-expand-all-btn {
+  appearance: none;
+  padding: 5px 12px;
+  min-height: 32px;
+  border-radius: 999px;
+  border: 1px solid rgba(210, 174, 112, 0.34);
+  background: rgba(210, 174, 112, 0.1);
+  color: #f0d7a2;
+  font-size: 12px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.natal-expand-all-btn:hover {
+  background: rgba(210, 174, 112, 0.2);
+  border-color: rgba(210, 174, 112, 0.56);
+}
+
+/* Identity Strip */
+.natal-identity-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(210, 174, 112, 0.1) 0%, rgba(14, 19, 28, 0.86) 100%);
+  border: 1px solid rgba(210, 174, 112, 0.24);
+}
+
+.natal-identity-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.natal-id-chip {
+  flex: 1 1 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(8, 11, 16, 0.62);
+  border: 1px solid rgba(236, 229, 213, 0.1);
+  min-width: 0;
+}
+
+.natal-id-k {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.natal-id-v {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f4ebd8;
+  line-height: 1.4;
+}
+
+.natal-identity-essence {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(236, 229, 213, 0.12);
+  font-size: 13.5px;
+  line-height: 1.68;
+  color: #eee6d5;
+}
+
+/* 8-Dimension Panoramic Card Grid */
+.natal-dim-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 11px;
+}
+
+.natal-dim-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(236, 229, 213, 0.13);
+  background: rgba(12, 16, 24, 0.82);
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.natal-dim-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--dim-accent, #d2ae70), transparent 85%);
+  opacity: 0.72;
+}
+
+.natal-dim-card.is-top-strength {
+  border-color: rgba(216, 178, 106, 0.36);
+  background: linear-gradient(155deg, rgba(216, 178, 106, 0.085) 0%, rgba(12, 16, 24, 0.88) 100%);
+}
+
+.natal-dim-card.is-top-strength::before {
+  opacity: 1;
+}
+
+.natal-dim-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.natal-dim-name-col {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.natal-dim-icon {
+  font-size: 15px;
+  color: var(--dim-accent, #d2ae70);
+  line-height: 1;
+}
+
+.natal-dim-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #faf3e4;
+}
+
+.natal-top-badge {
+  font-size: 10px;
+  font-weight: 700;
+  color: #11151d;
+  background: #e2c080;
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+.natal-dim-score-col {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.natal-dim-score {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--dim-accent, #d2ae70);
+}
+
+.natal-dim-score small {
+  font-size: 11px;
+  opacity: 0.65;
+  margin-left: 1px;
+}
+
+.natal-dim-tier {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.natal-dim-bar-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.natal-dim-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--dim-accent, #d2ae70), rgba(255, 255, 255, 0.85));
+  transition: width 0.35s ease;
+}
+
+.natal-dim-archetype {
+  display: inline-flex;
+  align-self: flex-start;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--dim-accent, #e6c687);
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(236, 229, 213, 0.14);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+
+.natal-dim-readout {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.66;
+  color: #e7e0d0;
+}
+
+.natal-dim-anchors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.natal-anchor-pill {
+  font-size: 11px;
+  color: #bdc9d6;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(236, 229, 213, 0.1);
+  border-radius: 6px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+
+.natal-dim-toggle {
+  appearance: none;
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 4px 0;
+  background: transparent;
+  border: none;
+  color: #d9be8a;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  cursor: pointer;
+}
+
+.natal-dim-toggle:hover {
+  color: #f5dfb0;
+}
+
+.natal-dim-advice-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 8px;
+  background: rgba(8, 11, 16, 0.78);
+  border: 1px solid rgba(236, 229, 213, 0.1);
+}
+
+.natal-advice-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.natal-advice-label {
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.natal-advice-row.advice-leverage .natal-advice-label {
+  color: #7cd6bf;
+}
+
+.natal-advice-row.advice-watch .natal-advice-label {
+  color: #f0b56a;
+}
+
+.natal-advice-row p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.62;
+  color: #dfd8c7;
+}
+
+.natal-profile-ref {
+  font-size: 11px;
+  color: var(--text-muted);
+  border-top: 1px dashed rgba(236, 229, 213, 0.1);
+  padding-top: 8px;
+}
+
 /* Collapsible Details Drawer */
 .lifefire-details-drawer {
   display: flex;
@@ -245,5 +571,38 @@
   }
   .lifefire-desc {
     font-size: 14.5px;
+  }
+  .natal-profile-root {
+    padding: 14px 13px;
+  }
+  .natal-identity-chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: dense;
+    gap: 6px;
+  }
+  .natal-id-chip:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+  .natal-id-v {
+    font-size: 12px;
+  }
+  .natal-dim-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .natal-expand-all-btn {
+    min-height: 40px;
+    width: 100%;
+  }
+  .natal-dim-toggle {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .natal-dim-readout {
+    font-size: 14.5px;
+  }
+  .natal-anchor-pill {
+    white-space: normal;
   }
 }
