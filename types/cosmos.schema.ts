@@ -1204,6 +1204,31 @@ export interface ConvergenceFocusV4 {
   oneLineTakeaway: string;
 }
 
+export interface ConvergenceProofLineV4 {
+  channel: DisciplineChannelId;
+  channelCn: string;
+  polarity: VotePolarityV4;
+  badgeText: string;
+  plainTakeaway: string;
+}
+
+export interface ConvergenceOverlapClusterV4 {
+  rank: number;
+  tier: 'core_consensus' | 'echo_overlap';
+  tierLabel: string;
+  domain: FocusDomainId;
+  domainCn: string;
+  state: ConvergenceStateV4;
+  stateLabel: string;
+  channelCount: number;
+  natalChannelCount: number;
+  score: number;
+  /** Plain-language synthesis of the core common point shared by all participating disciplines */
+  sharedCoreSummary: string;
+  /** Compact 1-line side-by-side proof per discipline */
+  proofLines: ConvergenceProofLineV4[];
+}
+
 export interface MultiDisciplineConvergenceV4 {
   hasHighConvergence: boolean;
   primaryFocus: ConvergenceFocusV4 | null;
@@ -1211,6 +1236,10 @@ export interface MultiDisciplineConvergenceV4 {
   dispersedNote: string;
   dayMasterBaselineLabel: string;
   domainScores: Record<FocusDomainId, number>;
+  /** V4.1: All cross-discipline overlap clusters (core 3+ consensus & 2-discipline natal-backed echoes), ranked */
+  overlapClusters?: ConvergenceOverlapClusterV4[];
+  /** V4.1: Single-paragraph executive consensus synthesizing all overlapping core points across the 5 disciplines */
+  unifiedConsensusSummary?: string;
 }
 
 export interface MultiDisciplineSynthesisV35 {

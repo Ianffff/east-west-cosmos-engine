@@ -3,6 +3,7 @@ import type {
   BaZiPeriodDynamicsV35,
   BaZiTenGod,
   ConvergenceFocusV4,
+  ConvergenceOverlapClusterV4,
   ConvergenceStateV4,
   ConvergenceVoteV4,
   DisciplineChannelId,
@@ -27,43 +28,87 @@ const FOCUS_DOMAINS: readonly FocusDomainId[] = [
 
 export const FOCUS_DOMAIN_META: Record<
   FocusDomainId,
-  { cn: string; flowAction: string; tensionAction: string; dialecticAction: string }
+  {
+    cn: string;
+    flowAction: string;
+    tensionAction: string;
+    dialecticAction: string;
+    flowCommon: string;
+    tensionCommon: string;
+    dialecticCommon: string;
+  }
 > = {
   career: {
     cn: '事业格局',
     flowAction: '趁多维顺风把核心主业成果和专业判断亮上台面，主动推进关键节点。',
     tensionAction: '围绕职责边界与阶段目标做减法校准，先把最硬的一块交付打牢再谈扩权。',
     dialecticAction: '外部舞台与考核压力并存——大胆承接主线担当，同时把权责和交付标准写清留痕。',
+    flowCommon:
+      '共同指向「主业显露与格局跃升」——不约而同把聚光灯打在事业推进与角色升级上，适合主动亮出核心成果、推进关键节点。',
+    tensionCommon:
+      '共同指向「职责瘦身与交付校准」——一致提示主业与责任链存在结构压力，先理清边界、打牢最硬交付比盲目扩权更稳。',
+    dialecticCommon:
+      '共同聚焦「机会开窗 × 高压考核并存」——一侧递来展示舞台与新担子，另一侧同步拉高标准与风控，共识策略是只接最核心 1 件事并写清权责留痕。',
   },
   wealth: {
     cn: '财富资源',
     flowAction: '把已有积累和人脉势能转化为可量化的变现交付，务实落袋。',
     tensionAction: '放慢大额投入与新增承诺节奏，逐条核查账目、预算与隐性成本。',
     dialecticAction: '资源流动机会与风控警示同步亮灯——可以谈合作拓收入，但合同条款与现金流务必双人复核。',
+    flowCommon:
+      '共同指向「价值转化与务实落袋」——一致照亮资源流转与变现窗口，适合把已有成果和专业口碑转化为明确收益。',
+    tensionCommon:
+      '共同指向「现金流护盘与预算风控」——不约而同提醒大额支出或隐性承诺存在摩擦，慢半拍逐条复核账目与条款就是最好的守财策略。',
+    dialecticCommon:
+      '共同聚焦「创收机会 × 风控把关并重」——既有资源进账的动向，又有细节踩坑的警示，共识策略是务实谈合作，但资金与合同绝不冲动拍板。',
   },
   relationships: {
     cn: '关系协作',
     flowAction: '主动约见核心搭档、伴侣或关键伙伴深聊一次，把默契敲定为具体共识。',
     tensionAction: '重要沟通先降温后表态，避免情绪化硬顶，用书面纪要消解期待落差。',
     dialecticAction: '人际热度与磨合张力交织——积极敞开对话链接盟友，同时守住彼此清晰的边界与底线。',
+    flowCommon:
+      '共同指向「贵人链接与共识落地」——一致点亮人脉、伴侣与协作成交，适合主动深聊一次、把合作意向定成可执行方案。',
+    tensionCommon:
+      '共同指向「沟通降温与边界对齐」——不约而同提示人际互动容易出现期待温差，先稳住情绪、用书面纪要确认分工远胜当场争辩。',
+    dialecticCommon:
+      '共同聚焦「人脉升温 × 磨合张力同场」——外缘活跃、互动变密的同时边界考验同步出现，共识策略是敞开链接盟友，但权责底线提前讲透。',
   },
   wellbeing: {
     cn: '身心作息',
     flowAction: '顺应舒展节律优化日常工作流与作息秩序，为下一轮冲刺蓄满电量。',
     tensionAction: '果断削减 20% 边缘杂务与熬夜透支，用高质量睡眠与留白给系统彻底复位。',
     dialecticAction: '外务推进与内在续航同时提醒——保持主线运转，但每天固定留出一段完全脱网的恢复时间。',
+    flowCommon:
+      '共同指向「状态复位与节律理顺」——一致指向身心舒展与流程顺滑，很适合趁势优化作息、建立省力可持续的日常节奏。',
+    tensionCommon:
+      '共同指向「精力止漏与作息减负」——不约而同提示身体负荷或内心静潜蓄能，先砍掉 20% 低效内耗与熬夜硬扛，把睡眠与留白排在第一位。',
+    dialecticCommon:
+      '共同聚焦「外务推进 × 内在续航的拉扯」——一侧催着把事做完，另一侧明确亮起休整提示，共识策略是保主线、删枝节，每天留出固定脱网恢复段。',
   },
   space_mobility: {
     cn: '居家空间与出行',
     flowAction: '利于借出行、换场调研或优化居家办公环境打开新视野与新灵感。',
     tensionAction: '行程排期多留缓冲余量、核实票务与动线，居家保持清静整洁、暂缓大动干戈。',
     dialecticAction: '变动外拓与后方稳盘并重——外部行程可有序推进，同时先安顿好大本营与备选预案。',
+    flowCommon:
+      '共同指向「换场借势与环境提效」——一致激活出行视野与居家办公气场，适合借外出调研、整理工位或微调环境打开新思路。',
+    tensionCommon:
+      '共同指向「行程留余与居所守静」——不约而同提示移动动线或空间扰动偏多，排期提前留缓冲、居所保持整洁安静最稳妥。',
+    dialecticCommon:
+      '共同聚焦「外部移动 × 后方安顿并行」——外拓出行的机会与后方稳盘的需求同时浮现，共识策略是有序外拓、提前做好备选预案。',
   },
   mindset_breakthrough: {
     cn: '思维跃迁与破局',
     flowAction: '趁思路通达把沉淀已久的创意、写作或新解法做成可验证的最小作品发布出来。',
     tensionAction: '停止在脑海里反复内耗推演，把大难题拆成 1 个 15 分钟可落笔的微动作破冰。',
     dialecticAction: '灵感爆发与细节挑剔同场——先放手产出初稿打开缺口，再抽离出来冷静做二次打磨。',
+    flowCommon:
+      '共同指向「灵感破壳与表达输出」——一致照亮创意、学习与写作输出，适合趁思路通透把酝酿已久的想法做成可见成品发布出来。',
+    tensionCommon:
+      '共同指向「跳出空转与微步破冰」——不约而同提醒思虑偏密、容易在完美主义里卡顿，把大难题拆成一个 15 分钟能落笔的小动作即可解开。',
+    dialecticCommon:
+      '共同聚焦「创意涌现 × 自我挑剔拉锯」——灵感与审慎同时高涨，共识策略是先放手完成粗糙初稿打开缺口，隔天再冷静做二次精修。',
   },
 };
 
@@ -473,6 +518,7 @@ export function computeMultiDisciplineConvergence(
   };
 
   const qualified: ConvergenceFocusV4[] = [];
+  const rawClusters: Omit<ConvergenceOverlapClusterV4, 'rank'>[] = [];
 
   for (const domain of FOCUS_DOMAINS) {
     // 1. Deduplicate: keep strictly the single strongest vote per channel (s >= 0.55)
@@ -526,14 +572,17 @@ export function computeMultiDisciplineConvergence(
     const score = Math.min(99, Math.round(sMass + sPol + sOrtho));
     domainScores[domain] = score;
 
+    const sortedVotes = [...domainVotes].sort((a, b) => b.weight * b.strength - a.weight * a.strength);
+    const meta = FOCUS_DOMAIN_META[domain];
+    const isCoreConsensus = channelCount >= 3 && natalChannelCount >= 2 && score >= 60;
+
     // 4. Hard High-Convergence Gate (Anti-Collinearity: N >= 3 AND natal >= 2 AND score >= 60)
-    if (channelCount >= 3 && natalChannelCount >= 2 && score >= 60) {
-      const meta = FOCUS_DOMAIN_META[domain];
-      const flowNames = domainVotes
+    if (isCoreConsensus) {
+      const flowNames = sortedVotes
         .filter((v) => v.polarity === 'catalytic_flow')
         .map((v) => v.channelCn)
         .join('、');
-      const tensionNames = domainVotes
+      const tensionNames = sortedVotes
         .filter((v) => v.polarity === 'tension_calibration')
         .map((v) => v.channelCn)
         .join('、');
@@ -555,10 +604,43 @@ export function computeMultiDisciplineConvergence(
         score,
         channelCount,
         natalChannelCount,
-        activeChannels: domainVotes.map((v) => v.channel),
-        votes: domainVotes.sort((a, b) => b.weight * b.strength - a.weight * a.strength),
+        activeChannels: sortedVotes.map((v) => v.channel),
+        votes: sortedVotes,
         headline: `${channelCount}/5 脉同频聚焦 · ${meta.cn}`,
         oneLineTakeaway,
+      });
+    }
+
+    // 5. V4.1 Unified Cross-Discipline Overlap Clusters:
+    // Include ALL core 3+ consensuses AND 2-discipline natal-backed echoes (strictly blocking public-only xuankong+bagua pairs)
+    if (isCoreConsensus || (channelCount >= 2 && natalChannelCount >= 1)) {
+      const channelNames = sortedVotes.map((v) => v.channelCn).join('、');
+      const commonDesc =
+        state === 'catalytic_flow'
+          ? meta.flowCommon
+          : state === 'tension_calibration'
+            ? meta.tensionCommon
+            : meta.dialecticCommon;
+      const sharedCoreSummary = `「${channelNames}」这 ${channelCount} 门独立体系虽历法与排盘规则完全不同，却在此时空${commonDesc}`;
+
+      rawClusters.push({
+        tier: isCoreConsensus ? 'core_consensus' : 'echo_overlap',
+        tierLabel: isCoreConsensus ? `${channelCount} 脉核心同频共识` : `${channelCount} 脉跨派呼应交集`,
+        domain,
+        domainCn: meta.cn,
+        state,
+        stateLabel,
+        channelCount,
+        natalChannelCount,
+        score,
+        sharedCoreSummary,
+        proofLines: sortedVotes.map((v) => ({
+          channel: v.channel,
+          channelCn: v.channelCn,
+          polarity: v.polarity,
+          badgeText: v.badgeText,
+          plainTakeaway: v.evidenceBrief,
+        })),
       });
     }
   }
@@ -570,6 +652,33 @@ export function computeMultiDisciplineConvergence(
       ? qualified[1]
       : null;
 
+  // Sort overlap clusters: core_consensus first, then channelCount desc, then score desc (top 3 clearest overlaps)
+  rawClusters.sort((a, b) => {
+    if (a.tier !== b.tier) return a.tier === 'core_consensus' ? -1 : 1;
+    if (b.channelCount !== a.channelCount) return b.channelCount - a.channelCount;
+    return b.score - a.score;
+  });
+  const overlapClusters: ConvergenceOverlapClusterV4[] = rawClusters
+    .slice(0, 3)
+    .map((item, idx) => ({ ...item, rank: idx + 1 }));
+
+  let unifiedConsensusSummary: string;
+  if (overlapClusters.length === 0) {
+    unifiedConsensusSummary =
+      `此时空五门典籍（八字、紫微、占星、玄空、易学）各自落在不同生活议题上，没有形成强制叠加的高压交叉点；结合「${dayMasterBaselineLabel}」底盘，按你自己的节奏平稳推进即可。`;
+  } else if (overlapClusters.length === 1) {
+    const c1 = overlapClusters[0]!;
+    unifiedConsensusSummary = `跨派汇总后，本时段最明确的重叠焦点集中在「${c1.domainCn}」（${c1.tierLabel} · ${c1.stateLabel}）——无需逐个翻盘，直接抓住这一核心共识即可定调全局。`;
+  } else {
+    const c1 = overlapClusters[0]!;
+    const c2 = overlapClusters[1]!;
+    const tail =
+      overlapClusters.length >= 3
+        ? `，并在「${overlapClusters[2]!.domainCn}」形成第 3 处辅助呼应`
+        : '';
+    unifiedConsensusSummary = `跨派汇总后，五门典籍在此时空共有 ${overlapClusters.length} 处真实重叠：最核心的一致共识落在「${c1.domainCn}」（${c1.channelCount} 脉 · ${c1.stateLabel}），其次在「${c2.domainCn}」（${c2.channelCount} 脉 · ${c2.stateLabel}）形成呼应${tail}。`;
+  }
+
   return {
     hasHighConvergence: primaryFocus !== null,
     primaryFocus,
@@ -578,5 +687,7 @@ export function computeMultiDisciplineConvergence(
       '多脉分散运行期 · 当前各门体系能量分布平和，无强制单一高压焦点，可按你自己的节奏从容推进主线。',
     dayMasterBaselineLabel,
     domainScores,
+    overlapClusters,
+    unifiedConsensusSummary,
   };
 }

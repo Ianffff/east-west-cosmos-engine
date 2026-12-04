@@ -35,7 +35,7 @@ interface RhythmTimelineSectionProps {
 }
 
 type WesternSubTab = 'retrogrades' | 'ingresses' | 'aspects';
-type DisciplineTab = DisciplineChannelId;
+type DisciplineTab = 'consensus' | DisciplineChannelId;
 
 const SIHUA_BADGE_CLASS: Record<string, string> = {
   化禄: 'sihua-lu',
@@ -255,9 +255,9 @@ const PanoramaConvergenceBlock: React.FC<{
 const DisciplineProofStrip: React.FC<{
   synthesis: MultiDisciplineSynthesisV35;
   ziweiChart?: ZiWeiChartV35;
-  activeTab: DisciplineTab | null;
-  onToggleTab: (tab: DisciplineTab) => void;
-}> = ({ synthesis, ziweiChart, activeTab, onToggleTab }) => {
+  activeTab: DisciplineTab;
+  onSelectTab: (tab: DisciplineTab) => void;
+}> = ({ synthesis, ziweiChart, activeTab, onSelectTab }) => {
   const { baziDynamics, ziweiOverlay, westernOverlay, baguaSummary, xuankongOverlay, convergence } =
     synthesis;
   const annLu = ziweiOverlay.annualSiHua[0];
@@ -266,8 +266,16 @@ const DisciplineProofStrip: React.FC<{
   );
   const topPref = xuankongOverlay?.preferredPalaces[0];
   const hex = baguaSummary.sovereignHexagram;
+  const clusters = convergence?.overlapClusters ?? [];
+  const coreClusterCount = clusters.length;
 
-  const pills: Array<{ id: DisciplineTab; title: string; sub: string }> = [
+  const pills: Array<{ id: DisciplineTab; title: string; sub: string; isConsensus?: boolean }> = [
+    {
+      id: 'consensus',
+      title: '✦ 核心共识',
+      sub: coreClusterCount > 0 ? `汇总 ${coreClusterCount} 处跨派重叠` : '五脉总览 · 节奏平和',
+      isConsensus: true,
+    },
     {
       id: 'bazi',
       title: '八字十神',
@@ -299,25 +307,26 @@ const DisciplineProofStrip: React.FC<{
     <div className="rhythm-discipline-wrap" aria-label="五脉典籍合参印证">
       <div className="rhythm-discipline-head">
         <span className="rhythm-discipline-caption">
-          五脉典籍合参印证（点选展开原始排盘与洛书九宫微图）：
+          五脉典籍合参 · 核心相同之处总览（默认汇总各派共识；点右侧单科可核验原盘与洛书九宫）：
         </span>
         <span className="source-tag-pill source-tag-symbolic">[符号隐喻]</span>
       </div>
-      <div className="rhythm-discipline-pills" role="tablist" aria-label="五门学科典籍印证标签">
+      <div className="rhythm-discipline-pills" role="tablist" aria-label="五门学科共识与原盘印证标签">
         {pills.map((p) => {
           const isOpen = activeTab === p.id;
-          const isResonant = resonantChannels.has(p.id);
+          const isResonant = !p.isConsensus && resonantChannels.has(p.id as DisciplineChannelId);
           return (
             <button
               key={p.id}
               type="button"
               role="tab"
               aria-selected={isOpen}
-              className={`rhythm-disc-pill ${isOpen ? 'active' : ''} ${isResonant ? 'is-resonant' : ''}`}
-              onClick={() => onToggleTab(p.id)}
+              className={`rhythm-disc-pill ${p.isConsensus ? 'is-consensus-tab' : ''} ${isOpen ? 'active' : ''} ${isResonant ? 'is-resonant' : ''}`}
+              onClick={() => onSelectTab(p.id)}
             >
               <div className="rhythm-disc-title-row">
                 <span className="rhythm-disc-title">{p.title}</span>
+                {p.isConsensus && <span className="rhythm-disc-summary-badge">总览</span>}
                 {isResonant && <span className="rhythm-disc-sync-dot">● 同频</span>}
               </div>
               <span className="rhythm-disc-sub">{p.sub}</span>
@@ -325,6 +334,146 @@ const DisciplineProofStrip: React.FC<{
           );
         })}
       </div>
+
+      {/* DEFAULT-OPEN UNIFIED CONSENSUS PANEL: Synthesizes all core overlaps across the 5 disciplines at a glance */}
+      {activeTab === 'consensus' && (
+        <div className="rhythm-disc-panel rhythm-consensus-panel" role="tabpanel">
+          <div className="rhythm-consensus-verdict">
+            <div className="rhythm-consensus-verdict-head">
+              <strong>✦ 五脉合参核心结论</strong>
+              <span className="rhythm-consensus-count-pill">
+                {coreClusterCount > 0 ? `提炼出 ${coreClusterCount} 处核心交集` : '五脉分散平稳运行'}
+              </span>
+            </div>
+            <p className="rhythm-consensus-verdict-text">
+              {convergence?.unifiedConsensusSummary ??
+                '此时空五门典籍各自独立运行，未形成高压叠加焦点，按你的日常节律稳步推进即可。'}
+            </p>
+          </div>
+
+          {clusters.length > 0 ? (
+            <div className="rhythm-overlap-clusters">
+              {clusters.map((cluster) => (
+                <div
+                  key={cluster.domain}
+                  className={`rhythm-overlap-card tier-${cluster.tier} ${CONVERGENCE_STATE_CLASS[cluster.state]}`}
+                >
+                  <div className="rhythm-overlap-head">
+                    <div className="rhythm-overlap-title-group">
+                      <span className="rhythm-overlap-rank">重叠点 {cluster.rank}</span>
+                      <strong className="rhythm-overlap-domain">{cluster.domainCn}</strong>
+                    </div>
+                    <div className="rhythm-overlap-badges">
+                      <span className={`rhythm-overlap-tier tier-${cluster.tier}`}>
+                        {cluster.tierLabel}
+                      </span>
+                      <span
+                        className={`rhythm-conv-state-pill ${CONVERGENCE_STATE_CLASS[cluster.state]}`}
+                      >
+                        {cluster.stateLabel}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rhythm-overlap-common">
+                    <span className="rhythm-overlap-common-label">核心相同之处</span>
+                    <p>{cluster.sharedCoreSummary}</p>
+                  </div>
+
+                  <div className="rhythm-overlap-proofs" aria-label={`${cluster.domainCn}各派互证对照`}>
+                    {cluster.proofLines.map((line) => (
+                      <div key={`${cluster.domain}-${line.channel}`} className="rhythm-proof-row">
+                        <span
+                          className={`rhythm-proof-dot pol-${line.polarity}`}
+                          aria-hidden="true"
+                        />
+                        <span className="rhythm-proof-channel">{line.channelCn}</span>
+                        <span className="rhythm-proof-badge">{line.badgeText}</span>
+                        <span className="rhythm-proof-desc">{line.plainTakeaway}</span>
+                        <button
+                          type="button"
+                          className="rhythm-proof-drill"
+                          onClick={() => onSelectTab(line.channel)}
+                        >
+                          原盘 ▸
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="rhythm-dispersed-grid">
+              <div className="rhythm-dispersed-item">
+                <strong>八字十神</strong>
+                <span>
+                  {baziDynamics.periodTenGods.liuyueLabel}（{baziDynamics.periodTenGods.liuyueStemGod} ·{' '}
+                  {baziDynamics.periodTenGods.liuyueLifeStage}）
+                </span>
+              </div>
+              <div className="rhythm-dispersed-item">
+                <strong>紫微四化</strong>
+                <span>
+                  流年入{ziweiOverlay.liunianMingNatalPalace}宫
+                  {annLu ? ` · ${annLu.star}禄入${annLu.natalPalace}` : ''}
+                </span>
+              </div>
+              <div className="rhythm-dispersed-item">
+                <strong>星盘落宫</strong>
+                <span>
+                  {westernOverlay.transitPlanetCn}入第 {westernOverlay.natalHouseNumber} 宫（
+                  {westernOverlay.natalHouseArena}）
+                </span>
+              </div>
+              <div className="rhythm-dispersed-item">
+                <strong>玄空飞星</strong>
+                <span>{topPref ? `九运 · ${topPref.directionCn}宜专注` : '下元九运平和'}</span>
+              </div>
+              <div className="rhythm-dispersed-item">
+                <strong>易学八卦</strong>
+                <span>
+                  {baguaSummary.postureLabel}
+                  {hex ? ` · ${hex.nameCn}` : ''}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Shared Space-Time & Day-Master Baseline Strip */}
+          <div className="rhythm-consensus-footer">
+            <div className="rhythm-consensus-baseline">
+              <span>
+                <strong>共通底盘：</strong>
+                {convergence?.dayMasterBaselineLabel ?? baziDynamics.natalPatternLabel}
+                {hex ? ` ｜ 消息卦：${hex.nameCn}（${hex.phaseLabel}）` : ''}
+                {topPref ? ` ｜ 空间抓手：${topPref.directionCn}宜专注` : ''}
+              </span>
+            </div>
+            {xuankongOverlay && (
+              <button
+                type="button"
+                className="rhythm-consensus-xk-link"
+                onClick={() => onSelectTab('xuankong')}
+              >
+                打开洛书九宫 ▸
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {activeTab !== 'consensus' && (
+        <div className="rhythm-back-consensus-bar">
+          <button
+            type="button"
+            className="rhythm-back-consensus-btn"
+            onClick={() => onSelectTab('consensus')}
+          >
+            ← 返回五脉核心共识总览
+          </button>
+        </div>
+      )}
 
       {activeTab === 'bazi' && (
         <div className="rhythm-disc-panel" role="tabpanel">
@@ -559,7 +708,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
 }) => {
   const [activeDayIndex, setActiveDayIndex] = useState<number>(rhythm.defaultFocusDayIndex);
   const [evidenceOpen, setEvidenceOpen] = useState<boolean>(false);
-  const [activeDisciplineTab, setActiveDisciplineTab] = useState<DisciplineTab | null>(null);
+  const [activeDisciplineTab, setActiveDisciplineTab] = useState<DisciplineTab>('consensus');
   const [showFullDetails, setShowFullDetails] = useState<boolean>(defaultShowFullDetails);
   const [westernTab, setWesternTab] = useState<WesternSubTab>('retrogrades');
   const [planetFilter, setPlanetFilter] = useState<FivePlanetId | 'ALL'>('ALL');
@@ -567,8 +716,11 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
   const peakButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const disciplineWrapRef = useRef<HTMLDivElement | null>(null);
 
-  const toggleDisciplineTab = (tab: DisciplineTab) => {
-    setActiveDisciplineTab((prev) => (prev === tab ? null : tab));
+  const selectDisciplineTab = (tab: DisciplineTab) => {
+    setActiveDisciplineTab((prev) => {
+      if (tab === 'consensus') return 'consensus';
+      return prev === tab ? 'consensus' : tab;
+    });
   };
 
   const jumpToDiscipline = (tab: DisciplineTab) => {
@@ -584,7 +736,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
   useEffect(() => {
     setActiveDayIndex(rhythm.defaultFocusDayIndex);
     setEvidenceOpen(false);
-    setActiveDisciplineTab(null);
+    setActiveDisciplineTab('consensus');
   }, [
     snapshot.layer1.time.utcIso,
     rhythm.rangeStartUtc,
@@ -1147,7 +1299,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                     synthesis={activeWin.synthesisV35}
                     ziweiChart={rhythm.ziweiChart}
                     activeTab={activeDisciplineTab}
-                    onToggleTab={toggleDisciplineTab}
+                    onSelectTab={selectDisciplineTab}
                   />
                 </div>
               )}
@@ -1285,7 +1437,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                     synthesis={dayProbe.synthesisV35}
                     ziweiChart={rhythm.ziweiChart}
                     activeTab={activeDisciplineTab}
-                    onToggleTab={toggleDisciplineTab}
+                    onSelectTab={selectDisciplineTab}
                   />
                 </div>
               )}

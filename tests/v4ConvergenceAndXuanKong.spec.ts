@@ -1,4 +1,7 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { RhythmTimelineSection } from '../src/components/Timeline/RhythmTimelineSection';
 import {
   computeBaZiPeriodDynamics,
   resolveSovereignHexagram,
@@ -16,7 +19,7 @@ import {
   flyStarToPalace,
 } from '../src/engine/xuankongEngine';
 import { computeZiWeiChart, computeZiWeiTransitOverlay } from '../src/engine/ziweiEngine';
-import { BIRTH_PRESETS } from '../src/ui/cosmosClient';
+import { BIRTH_PRESETS, computeCosmosClientBundle } from '../src/ui/cosmosClient';
 import type { ConvergenceVoteV4 } from '../types/cosmos.schema';
 
 const FORBIDDEN_V4_RE =
@@ -303,5 +306,130 @@ describe('V4.0 Step 5: RhythmV3 Live Bugfixes (Quiet-Day Transit Lon & Dignity A
         expect(JSON.stringify(win.synthesisV35)).not.toMatch(FORBIDDEN_V4_RE);
       }
     }
+  });
+});
+
+describe('V4.1 Unified Cross-Discipline Consensus Summary (Zero-Click Common-Ground View)', () => {
+  it('computes ranked overlapClusters (3+ core consensus & 2-discipline natal-backed echoes) and blocks public-only pairs', () => {
+    const votes: ConvergenceVoteV4[] = [
+      // 3-discipline core consensus on wellbeing
+      {
+        channel: 'astro',
+        channelCn: '西方占星',
+        traditionAxis: 'west_astro',
+        domain: 'wellbeing',
+        polarity: 'tension_calibration',
+        strength: 0.9,
+        weight: 1.0,
+        badgeText: '星盘·土星入第6宫',
+        evidenceBrief: '土星落第6宫，提示作息承压',
+      },
+      {
+        channel: 'ziwei',
+        channelCn: '紫微斗数',
+        traditionAxis: 'east_destiny',
+        domain: 'wellbeing',
+        polarity: 'tension_calibration',
+        strength: 0.82,
+        weight: 1.0,
+        badgeText: '紫微·太阴忌冲疾厄',
+        evidenceBrief: '太阴化忌冲照疾厄宫',
+      },
+      {
+        channel: 'bazi',
+        channelCn: '八字十神',
+        traditionAxis: 'east_destiny',
+        domain: 'wellbeing',
+        polarity: 'tension_calibration',
+        strength: 0.76,
+        weight: 1.0,
+        badgeText: '八字·长生死位',
+        evidenceBrief: '日主行至静潜蓄能位',
+      },
+      // 2-discipline natal-backed echo on career
+      {
+        channel: 'bazi',
+        channelCn: '八字十神',
+        traditionAxis: 'east_destiny',
+        domain: 'career',
+        polarity: 'catalytic_flow',
+        strength: 0.84,
+        weight: 1.0,
+        badgeText: '八字·财滋七杀',
+        evidenceBrief: '资源与责任兑现同步拉升',
+      },
+      {
+        channel: 'ziwei',
+        channelCn: '紫微斗数',
+        traditionAxis: 'east_destiny',
+        domain: 'career',
+        polarity: 'catalytic_flow',
+        strength: 0.8,
+        weight: 1.0,
+        badgeText: '紫微·太阴禄入父母',
+        evidenceBrief: '长辈与平台资源助力',
+      },
+      // Pure public-only pair on space_mobility (MUST NOT become a personal overlap cluster)
+      {
+        channel: 'xuankong',
+        channelCn: '玄空飞星',
+        traditionAxis: 'east_spacetime',
+        domain: 'space_mobility',
+        polarity: 'catalytic_flow',
+        strength: 0.75,
+        weight: 1.0,
+        badgeText: '玄空·东南宜专注',
+        evidenceBrief: '东南方位宜专注',
+      },
+      {
+        channel: 'bagua',
+        channelCn: '易学八卦',
+        traditionAxis: 'east_spacetime',
+        domain: 'space_mobility',
+        polarity: 'catalytic_flow',
+        strength: 0.72,
+        weight: 0.7,
+        badgeText: '巽卦·顺风对齐',
+        evidenceBrief: '巽卦节律',
+      },
+    ];
+
+    const res = computeMultiDisciplineConvergence(votes, '辛金日主 · 身偏旺');
+    expect(res.unifiedConsensusSummary).toBeTruthy();
+    expect(res.overlapClusters).toBeDefined();
+    expect(res.overlapClusters!.length).toBe(2);
+    expect(res.overlapClusters![0]!.domain).toBe('wellbeing');
+    expect(res.overlapClusters![0]!.tier).toBe('core_consensus');
+    expect(res.overlapClusters![0]!.proofLines).toHaveLength(3);
+    expect(res.overlapClusters![0]!.sharedCoreSummary).toContain('西方占星');
+    expect(res.overlapClusters![1]!.domain).toBe('career');
+    expect(res.overlapClusters![1]!.tier).toBe('echo_overlap');
+    expect(res.overlapClusters![1]!.proofLines).toHaveLength(2);
+    // Public-only space_mobility pair must be excluded
+    expect(res.overlapClusters!.some((c) => c.domain === 'space_mobility')).toBe(false);
+  });
+
+  it('renders the unified Consensus Summary panel OPEN BY DEFAULT in RhythmTimelineSection without clicking 5 separate tabs', () => {
+    const bj = BIRTH_PRESETS[0]!;
+    const bundle = computeCosmosClientBundle(bj.input, {
+      referenceUtcIso: '2026-12-03T00:00:00.000Z',
+      transitMode: 'reference_year',
+    });
+
+    const markup = renderToStaticMarkup(
+      createElement(RhythmTimelineSection, {
+        snapshot: bundle.snapshot,
+        rhythm: bundle.rhythmV3,
+        referenceUtcIso: bundle.referenceUtcIso,
+        transitMode: bundle.transitMode,
+        onChangeReferenceDate: () => {},
+        onChangeTransitMode: () => {},
+      }),
+    );
+
+    expect(markup).toContain('核心共识');
+    expect(markup).toContain('五脉合参核心结论');
+    expect(markup).toContain('核心相同之处');
+    expect(markup).not.toMatch(FORBIDDEN_V4_RE);
   });
 });
