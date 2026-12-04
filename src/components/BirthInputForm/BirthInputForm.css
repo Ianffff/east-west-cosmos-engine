@@ -478,6 +478,234 @@
   white-space: normal;
 }
 
+/* Generate Button Visual Feedback States & Observatory Toast */
+.birth-apply-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 142px;
+  transition:
+    transform 0.14s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.22s ease,
+    color 0.2s ease;
+}
+
+.birth-apply-btn:active {
+  transform: scale(0.97);
+}
+
+.birth-apply-btn.has-pending {
+  border-color: rgba(232, 194, 120, 0.85);
+  background: linear-gradient(135deg, rgba(214, 174, 102, 0.28), rgba(164, 126, 62, 0.2));
+  color: #fff6e2;
+  box-shadow: 0 0 0 2px rgba(214, 174, 102, 0.18), 0 6px 20px rgba(214, 174, 102, 0.18);
+}
+
+.birth-apply-btn.is-calibrating {
+  border-color: rgba(242, 206, 134, 0.92);
+  background: linear-gradient(135deg, rgba(226, 186, 112, 0.34), rgba(176, 134, 68, 0.24));
+  color: #fffaf0;
+  box-shadow: 0 0 22px rgba(232, 194, 120, 0.32);
+}
+
+.birth-apply-btn.is-done {
+  border-color: rgba(100, 191, 168, 0.85);
+  background: linear-gradient(135deg, rgba(100, 191, 168, 0.26), rgba(62, 136, 122, 0.2));
+  color: #d8fff4;
+  box-shadow: 0 0 18px rgba(100, 191, 168, 0.26);
+}
+
+.birth-btn-spinner {
+  display: inline-block;
+  animation: cosmos-star-spin 0.85s linear infinite;
+}
+
+@keyframes cosmos-star-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.birth-generated-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(100, 191, 168, 0.48);
+  background: linear-gradient(135deg, rgba(100, 191, 168, 0.14), rgba(20, 28, 36, 0.9));
+  animation: cosmos-fade-slide-in 0.26s ease-out;
+}
+
+.birth-gen-banner-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+
+.birth-gen-badge {
+  font-size: 12px;
+  font-weight: 700;
+  color: #82e6cc;
+  background: rgba(100, 191, 168, 0.18);
+  border: 1px solid rgba(100, 191, 168, 0.36);
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.birth-gen-summary {
+  font-size: 12.5px;
+  color: #f0e8d8;
+  line-height: 1.45;
+}
+
+.birth-gen-jump {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f2d598;
+  text-decoration: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(214, 178, 116, 0.36);
+  background: rgba(214, 178, 116, 0.1);
+  white-space: nowrap;
+}
+
+.birth-gen-jump:hover {
+  background: rgba(214, 178, 116, 0.2);
+}
+
+.cosmos-generate-toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 950;
+  width: min(560px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 14px 14px;
+  border-radius: 12px;
+  background: rgba(13, 18, 26, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(100, 191, 168, 0.58);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.62), 0 0 24px rgba(100, 191, 168, 0.18);
+  overflow: hidden;
+  animation: cosmos-toast-drop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cosmos-generate-toast.is-error {
+  border-color: rgba(235, 130, 98, 0.65);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.62), 0 0 24px rgba(235, 130, 98, 0.18);
+}
+
+.cosmos-toast-icon {
+  font-size: 16px;
+  color: #7ee3c7;
+  flex-shrink: 0;
+}
+
+.cosmos-generate-toast.is-error .cosmos-toast-icon {
+  color: #f09e82;
+}
+
+.cosmos-toast-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cosmos-toast-copy strong {
+  font-size: 13.5px;
+  color: #fbf4e4;
+}
+
+.cosmos-toast-copy span {
+  font-size: 12px;
+  color: #c8d2de;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cosmos-toast-close {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.cosmos-toast-close:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.cosmos-toast-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2.5px;
+  width: 100%;
+  background: linear-gradient(90deg, #64bfa8, #e6c178);
+  transform-origin: left center;
+  animation: cosmos-toast-shrink 4s linear forwards;
+}
+
+.cosmos-generate-toast.is-error .cosmos-toast-progress {
+  background: #eb8262;
+}
+
+@keyframes cosmos-fade-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cosmos-toast-drop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes cosmos-toast-shrink {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
 @media (max-width: 1120px) {
   .birth-primary-grid {
     grid-template-columns: minmax(0, 1fr);

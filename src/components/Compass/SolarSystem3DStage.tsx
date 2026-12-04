@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   CosmosSnapshot,
   GeocentricBodyId,
@@ -22,16 +22,42 @@ type SliderScale = 'hours' | 'days';
 
 interface SolarSystem3DStageProps {
   snapshot: CosmosSnapshot;
+  generationNonce?: number;
 }
 
 const OUTER_PLANET_IDS: readonly GeocentricBodyId[] = ['Uranus', 'Neptune', 'Pluto'];
 
-export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({ snapshot }) => {
+export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({
+  snapshot,
+  generationNonce = 0,
+}) => {
   const [sliderScale, setSliderScale] = useState<SliderScale>('days');
   const [offsetHours, setOffsetHours] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [selectedBody, setSelectedBody] = useState<SolarSystemBodyId | null>('Sun');
   const [showFullTable, setShowFullTable] = useState<boolean>(false);
+  const [justUpdatedPulse, setJustUpdatedPulse] = useState<boolean>(false);
+  const stageRootRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (generationNonce <= 0 || typeof window === 'undefined') return undefined;
+    setJustUpdatedPulse(true);
+    const scrollTimer = window.setTimeout(() => {
+      const el = stageRootRef.current;
+      if (!el) return;
+      const isNarrow = window.innerWidth <= 768;
+      if (typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: isNarrow ? 'start' : 'nearest' });
+      }
+    }, 240);
+    const clearPulseTimer = window.setTimeout(() => {
+      setJustUpdatedPulse(false);
+    }, 1800);
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearPulseTimer);
+    };
+  }, [generationNonce]);
 
   useEffect(() => {
     setOffsetHours(0);
@@ -97,13 +123,23 @@ export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({ snapshot
       : null;
 
   return (
-    <div className="obs-panel obs-panel-bronze solar-stage-root" data-perspective="heliocentric3d">
+    <div
+      id="solar-3d-stage"
+      ref={stageRootRef}
+      className={`obs-panel obs-panel-bronze solar-stage-root ${justUpdatedPulse ? 'solar-just-generated' : ''}`}
+      data-perspective="heliocentric3d"
+    >
       <div className="obs-panel-header solar-stage-header">
         <div className="solar-stage-heading">
           <h3 className="obs-panel-title">
             <span>3D 太阳系星穹仪</span>
             <span className="layer-badge layer-badge-1">[物理观测]</span>
             <span className="layer-badge layer-badge-2">[符号隐喻]</span>
+            {justUpdatedPulse && (
+              <span className="solar-updated-pill" role="status">
+                ✦ 星穹已重绘
+              </span>
+            )}
           </h3>
           {/* Compact 1-line macro era tag */}
           <div className="era-inline-tag">

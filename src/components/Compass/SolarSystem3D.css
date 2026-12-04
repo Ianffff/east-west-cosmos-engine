@@ -2,6 +2,38 @@
    Act 1 V3 — SolarSystem3DStage (Mobile-First 3D Heliocentric & Geocentric)
    ========================================================================== */
 
+.solar-stage-root {
+  scroll-margin-top: 72px;
+  transition: box-shadow 0.35s ease, border-color 0.35s ease;
+}
+
+.solar-stage-root.solar-just-generated {
+  border-color: rgba(100, 191, 168, 0.72);
+  box-shadow: 0 0 0 2px rgba(100, 191, 168, 0.22), 0 0 32px rgba(214, 178, 116, 0.22);
+}
+
+.solar-updated-pill {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #84e8cc;
+  background: rgba(100, 191, 168, 0.16);
+  border: 1px solid rgba(100, 191, 168, 0.44);
+  padding: 2px 9px;
+  border-radius: 999px;
+  animation: solar-pill-pop 0.3s ease-out;
+}
+
+@keyframes solar-pill-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .solar-stage-header {
   display: flex;
   flex-wrap: wrap;

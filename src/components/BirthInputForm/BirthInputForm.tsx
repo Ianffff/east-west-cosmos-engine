@@ -31,6 +31,10 @@ interface BirthInputFormProps {
   layer1: PhysicalAstroPayload | null;
   errorMessage: string | null;
   onApply: (nextInput: BirthInput, presetId: string | null) => void;
+  /** Optional explicit user-submit callback for triggering downstream visual pulse / scroll feedback */
+  onExplicitGenerate?: () => void;
+  /** Optional short chart summary (e.g. BaZi four pillars) shown in generation confirmation toast */
+  generatedSummary?: string;
 }
 
 function coordsDifferFromCity(input: BirthInput, city: CityCatalogEntry | null): boolean {
@@ -49,6 +53,8 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   layer1,
   errorMessage,
   onApply,
+  onExplicitGenerate,
+  generatedSummary,
 }) => {
   const [draft, setDraft] = useState<BirthInput>(value);
   const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
@@ -64,7 +70,57 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   const [locationTextDirty, setLocationTextDirty] = useState<boolean>(false);
   const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
   const [showPresets, setShowPresets] = useState<boolean>(false);
+  const [submitPhase, setSubmitPhase] = useState<'idle' | 'calibrating' | 'done'>('idle');
+  const [toastNonce, setToastNonce] = useState<number>(0);
+  const [toastVisible, setToastVisible] = useState<boolean>(false);
+  const [toastHeadline, setToastHeadline] = useState<string>('');
   const locationWrapRef = useRef<HTMLDivElement | null>(null);
+  const feedbackTimersRef = useRef<number[]>([]);
+
+  const clearFeedbackTimers = () => {
+    for (const id of feedbackTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    feedbackTimersRef.current = [];
+  };
+
+  useEffect(() => clearFeedbackTimers, []);
+
+  const hasPendingChanges =
+    draft.year !== value.year ||
+    draft.month !== value.month ||
+    draft.day !== value.day ||
+    draft.hour !== value.hour ||
+    draft.minute !== value.minute ||
+    draft.gender !== value.gender ||
+    (draft.locationName ?? '').trim() !== (value.locationName ?? '').trim() ||
+    Math.abs(draft.latitude - value.latitude) > 1e-4 ||
+    Math.abs(draft.longitude - value.longitude) > 1e-4;
+
+  const triggerGenerationFeedback = (submittedInput: BirthInput) => {
+    if (typeof window === 'undefined') return;
+    clearFeedbackTimers();
+    const pad2 = (n: number) => String(Math.max(0, Math.floor(n))).padStart(2, '0');
+    const dateStamp = `${submittedInput.year}-${pad2(submittedInput.month)}-${pad2(submittedInput.day)} ${pad2(submittedInput.hour)}:${pad2(submittedInput.minute)}`;
+    const placeStamp = submittedInput.locationName?.trim() || formatCoordPair(submittedInput.latitude, submittedInput.longitude);
+    const genderStamp = submittedInput.gender === 'male' ? '男' : '女';
+
+    setSubmitPhase('calibrating');
+    setToastHeadline(`${dateStamp} · ${placeStamp} · ${genderStamp}`);
+    setToastNonce((n) => n + 1);
+    setToastVisible(true);
+
+    const tDone = window.setTimeout(() => {
+      setSubmitPhase('done');
+    }, 260);
+    const tResetBtn = window.setTimeout(() => {
+      setSubmitPhase('idle');
+    }, 2800);
+    const tHideToast = window.setTimeout(() => {
+      setToastVisible(false);
+    }, 4000);
+    feedbackTimersRef.current = [tDone, tResetBtn, tHideToast];
+  };
 
   useEffect(() => {
     setDraft(value);
@@ -146,6 +202,8 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
     }
     setLocationTextDirty(false);
     onApply(prepared.nextInput, null);
+    onExplicitGenerate?.();
+    triggerGenerationFeedback(prepared.nextInput);
   };
 
   const handleLocationKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -227,6 +285,8 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
     setShowSuggestions(false);
     setActiveSuggestionIdx(INITIAL_SUGGESTION_INDEX);
     onApply(next, preset.id);
+    onExplicitGenerate?.();
+    triggerGenerationFeedback(next);
   };
 
   const handleGenderChange = (gender: Gender) => {
@@ -494,11 +554,52 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                 </div>
               </div>
 
-              <button type="submit" className="obs-btn birth-apply-btn">
-                生成星穹图谱
+              <button
+                type="submit"
+                className={`obs-btn birth-apply-btn ${submitPhase === 'calibrating' ? 'is-calibrating' : ''} ${submitPhase === 'done' ? 'is-done' : ''} ${hasPendingChanges && submitPhase === 'idle' ? 'has-pending' : ''}`}
+                aria-busy={submitPhase === 'calibrating'}
+              >
+                {submitPhase === 'calibrating' ? (
+                  <>
+                    <span className="birth-btn-spinner" aria-hidden="true">✦</span>
+                    <span>正在校准星穹…</span>
+                  </>
+                ) : submitPhase === 'done' ? (
+                  <>
+                    <span aria-hidden="true">✓</span>
+                    <span>星穹图谱已更新</span>
+                  </>
+                ) : (
+                  <span>生成星穹图谱</span>
+                )}
               </button>
             </div>
           </div>
+
+          {/* Unmistakable Inline Confirmation Banner Right After Clicking Generate */}
+          {toastVisible && !errorMessage && (
+            <div key={toastNonce} className="birth-generated-banner" role="status" aria-live="polite">
+              <div className="birth-gen-banner-main">
+                <span className="birth-gen-badge">✦ 星穹图谱已生成</span>
+                <span className="birth-gen-summary">
+                  {toastHeadline}
+                  {generatedSummary ? ` · ${generatedSummary}` : ''}
+                </span>
+              </div>
+              <a
+                href="#solar-3d-stage"
+                className="birth-gen-jump"
+                onClick={(e) => {
+                  e.preventDefault();
+                  document
+                    .getElementById('solar-3d-stage')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+              >
+                查看 3D 星穹 ↓
+              </a>
+            </div>
+          )}
 
           {/* Contextual Gentle Notice for Late Zi Hour / DST Fold */}
           {needsCalendarAttention && !showAdvanced && (
@@ -747,6 +848,36 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
           </div>
         )}
       </div>
+      {/* Floating Top-Center Observatory Confirmation Toast (Always Visible on Desktop & Phone) */}
+      {toastVisible && (
+        <div
+          key={`toast-${toastNonce}`}
+          className={`cosmos-generate-toast ${errorMessage ? 'is-error' : 'is-success'}`}
+          role="status"
+          aria-live="polite"
+        >
+          <span className="cosmos-toast-icon" aria-hidden="true">
+            {errorMessage ? '⚠' : '✦'}
+          </span>
+          <div className="cosmos-toast-copy">
+            <strong>{errorMessage ? '星穹参数需核对' : '星穹图谱已重新推演'}</strong>
+            <span>
+              {errorMessage
+                ? errorMessage
+                : `${toastHeadline}${generatedSummary ? ` · ${generatedSummary}` : ''}`}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="cosmos-toast-close"
+            aria-label="关闭提示"
+            onClick={() => setToastVisible(false)}
+          >
+            ✕
+          </button>
+          <span className="cosmos-toast-progress" aria-hidden="true" />
+        </div>
+      )}
     </div>
   );
 };

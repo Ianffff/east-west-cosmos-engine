@@ -31,6 +31,7 @@ export const App: React.FC = () => {
   const [transitMode, setTransitMode] = useState<TransitWindowMode>('reference_year');
   const [lastValidBundle, setLastValidBundle] = useState<CosmosClientBundle | null>(null);
   const [showFootnotes, setShowFootnotes] = useState<boolean>(false);
+  const [generationNonce, setGenerationNonce] = useState<number>(0);
 
   const computation = useMemo<{ bundle: CosmosClientBundle | null; error: string | null }>(() => {
     try {
@@ -56,10 +57,17 @@ export const App: React.FC = () => {
 
   const activeBundle = computation.bundle ?? lastValidBundle;
   const culturalFootnotes = activeBundle?.snapshot.layer3?.culturalFootnotes ?? [];
+  const generatedSummary = activeBundle
+    ? `八字 ${activeBundle.lifeFireV3.baziPillarsLabel}`
+    : undefined;
 
   const handleApplyInput = (nextInput: BirthInput, presetId: string | null) => {
     setBirthInput(nextInput);
     setActivePresetId(presetId);
+  };
+
+  const handleExplicitGenerate = () => {
+    setGenerationNonce((n) => n + 1);
   };
 
   return (
@@ -125,9 +133,16 @@ export const App: React.FC = () => {
             layer1={activeBundle?.snapshot.layer1 ?? null}
             errorMessage={computation.error}
             onApply={handleApplyInput}
+            onExplicitGenerate={handleExplicitGenerate}
+            generatedSummary={generatedSummary}
           />
 
-          {activeBundle && <SolarSystem3DStage snapshot={activeBundle.snapshot} />}
+          {activeBundle && (
+            <SolarSystem3DStage
+              snapshot={activeBundle.snapshot}
+              generationNonce={generationNonce}
+            />
+          )}
         </div>
       </section>
 
