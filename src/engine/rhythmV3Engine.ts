@@ -1,8 +1,13 @@
 import { DateTime } from 'luxon';
 import knowledgeDict from '../data/knowledgeDict.json';
 import { computeBaZiAndQuantification } from './bazi';
-import { computeBaZiPeriodDynamics } from './baziDynamicsEngine';
-import { normalizeAngleDeg } from './ephemeris';
+import { computeBaZiPeriodDynamics, resolveSovereignHexagram } from './baziDynamicsEngine';
+import {
+  computeMultiDisciplineConvergence,
+  extractDisciplineVotesV4,
+} from './convergenceEngine';
+import { getApparentGeocentricLongitudeDeg, normalizeAngleDeg } from './ephemeris';
+import { computeXuanKongOverlay } from './xuankongEngine';
 import { computeZiWeiChart, computeZiWeiTransitOverlay } from './ziweiEngine';
 import type {
   BalanceNeedProfile,
@@ -818,8 +823,8 @@ const DIGNITY_CN_MAP: Record<DignityStatus, string> = {
   domicile: '入庙（本位有力）',
   exaltation: '曜升（气势高扬）',
   peregrine: '游走（随势而动）',
-  detriment: '落陷（需借巧劲）',
-  fall: '失势（宜收锋蓄力）',
+  detriment: '失势（需借巧劲）',
+  fall: '落陷（宜收锋蓄力）',
 };
 
 function resolveWesternHouseOverlay(
@@ -873,8 +878,10 @@ function buildMultiDisciplineSynthesisV35(params: {
   ziweiChart: ZiWeiChartV35;
   baguaPrimary: LaterHeavenBaguaId;
   westernOverlay: WesternHouseTransitV35;
+  westernDynamics: DynamicsMode;
   durationDays: number | null;
   stance: ClimateStance;
+  layer1: PhysicalAstroPayload;
   layer2: MetaphysicsFusionPayload;
 }): MultiDisciplineSynthesisV35 {
   const {
@@ -883,8 +890,10 @@ function buildMultiDisciplineSynthesisV35(params: {
     ziweiChart,
     baguaPrimary,
     westernOverlay,
+    westernDynamics,
     durationDays,
     stance,
+    layer1,
   } = params;
   const ct = eventBaZi.currentTimeline;
   const activeDayun =
@@ -913,37 +922,50 @@ function buildMultiDisciplineSynthesisV35(params: {
     liuyue: { stem: ct.liuyue.stem, branch: ct.liuyue.branch, ganZhi: ct.liuyue.ganZhi },
   });
 
+  const sovereignHexagram = resolveSovereignHexagram(ct.liuyue.branch);
+  const xuankongOverlay = computeXuanKongOverlay(eventBaZi, balanceNeed, layer1.input);
+  const stagePhrase = formatLifeStageForProse(baziDynamics.periodTenGods.liuyueLifeStage);
+  const dayMasterBaselineLabel = `${baziDynamics.natalPatternLabel} · 流月十二长生「${stagePhrase}」`;
+
+  const rawVotes = extractDisciplineVotesV4({
+    baziDynamics,
+    ziweiOverlay,
+    westernOverlay,
+    westernDynamics,
+    xuankongOverlay,
+    baguaPrimary,
+    easternStance: stance,
+    balanceNeed,
+  });
+  const convergence = computeMultiDisciplineConvergence(rawVotes, dayMasterBaselineLabel);
+
   const baguaSpec = BAGUA_POSTURES[baguaPrimary];
   const topHit = baziDynamics.interactions[0];
   const annLu = ziweiOverlay.annualSiHua[0];
-  const annJi = ziweiOverlay.annualSiHua[3];
   const monLu = ziweiOverlay.monthlySiHua[0];
   const monJi = ziweiOverlay.monthlySiHua[3];
 
-  const stagePhrase = formatLifeStageForProse(baziDynamics.periodTenGods.liuyueLifeStage);
   const timeLead = durationDays
-    ? `在这 ${durationDays} 天里，你的${baziDynamics.dayMaster}${ELEMENT_CN[baziDynamics.dayMasterElement]}日主正行经「${baziDynamics.periodTenGods.dayunLabel} · ${baziDynamics.periodTenGods.liunianLabel}（${baziDynamics.periodTenGods.liunianStemGod}） · ${baziDynamics.periodTenGods.liuyueLabel}（${baziDynamics.periodTenGods.liuyueStemGod}／十二长生·${stagePhrase}）」的气机交汇段。`
-    : `这一天你的${baziDynamics.dayMaster}${ELEMENT_CN[baziDynamics.dayMasterElement]}日主行于「${baziDynamics.periodTenGods.dayunLabel} · ${baziDynamics.periodTenGods.liunianLabel}（${baziDynamics.periodTenGods.liunianStemGod}） · ${baziDynamics.periodTenGods.liuyueLabel}（${baziDynamics.periodTenGods.liuyueStemGod}／十二长生·${stagePhrase}）」，外部天象平稳，适合按内生节拍推进。`;
+    ? `在这 ${durationDays} 天里，你的${baziDynamics.dayMaster}${ELEMENT_CN[baziDynamics.dayMasterElement]}日主行经「${baziDynamics.periodTenGods.dayunLabel} · ${baziDynamics.periodTenGods.liunianLabel}（${baziDynamics.periodTenGods.liunianStemGod}） · ${baziDynamics.periodTenGods.liuyueLabel}（${baziDynamics.periodTenGods.liuyueStemGod}／十二长生·${stagePhrase}）」，时令消息卦值「${sovereignHexagram.nameCn}·${sovereignHexagram.phaseLabel}」。`
+    : `这一天你的${baziDynamics.dayMaster}${ELEMENT_CN[baziDynamics.dayMasterElement]}日主行于「${baziDynamics.periodTenGods.dayunLabel} · ${baziDynamics.periodTenGods.liunianLabel}（${baziDynamics.periodTenGods.liunianStemGod}） · ${baziDynamics.periodTenGods.liuyueLabel}（${baziDynamics.periodTenGods.liuyueStemGod}／十二长生·${stagePhrase}）」，消息卦值「${sovereignHexagram.nameCn}」。`;
 
   const baziHitClause = topHit
-    ? `八字层面触发「${topHit.label}」，直接作用于你的${topHit.affectedDomain}——${topHit.plainMeaning}`
-    : `八字层面岁运与原局气机温和衔接，此时调候重在顺应本命${CLIMATE_CN[balanceNeed.seasonalClimate]}底色，保持张弛有度。`;
+    ? `八字触发「${topHit.label}」，直接作用于你的${topHit.affectedDomain}——${topHit.plainMeaning}`
+    : `八字岁运与原局气机温和衔接，顺应${CLIMATE_CN[balanceNeed.seasonalClimate]}调候底色稳步推进。`;
 
   const ziweiClause =
-    annLu && annJi && monLu && monJi
-      ? `紫微斗数同步映照：你以${ziweiChart.mingMajorStars.join('·')}立命（${ziweiChart.bureauName}），今年流年命宫走入本命「${ziweiOverlay.liunianMingNatalPalace}宫」，${annLu.star}化禄点亮「${annLu.natalPalace}宫」，而流月${monLu.star}化禄在「${monLu.natalPalace}宫」递来顺风口、${monJi.star}化忌则在「${monJi.natalPalace}宫」提醒留白查漏。`
+    annLu && monLu && monJi
+      ? `紫微「${ziweiChart.bureauName}」流年命宫走入本命「${ziweiOverlay.liunianMingNatalPalace}宫」，流年${annLu.star}化禄点亮「${annLu.natalPalace}宫」，流月${monLu.star}化禄在「${monLu.natalPalace}宫」递来突破口、${monJi.star}化忌提示「${monJi.natalPalace}宫」放缓核实。`
       : ziweiOverlay.summaryNarrative;
 
-  const astroClause = `西方星盘这边，流运${westernOverlay.transitPlanetCn}落入你的第 ${westernOverlay.natalHouseNumber} 宫（${westernOverlay.natalHouseArena}），${westernOverlay.aspectSummary}；合参当令「${baguaSpec.label}」，${
-    stance === 'favorable'
-      ? `四脉同频助推，正是「${baguaSpec.shortCue}」、把积累转化为实绩的顺风窗口。`
-      : stance === 'strained'
-        ? `多维能量同时拉扯，按「${baguaSpec.shortCue}」先收束战线、减负校准，反而能把压力变成跃升支点。`
-        : `动静兼备，沿着「${baguaSpec.shortCue}」把注意力聚焦到当下最具杠杆的那一件事，最容易稳中见效。`
-  }`;
+  const focusTieIn = convergence.primaryFocus
+    ? `西方行运${westernOverlay.transitPlanetCn}同步落入本命第 ${westernOverlay.natalHouseNumber} 宫（${westernOverlay.natalHouseArena}），与东方多脉交汇锁定「${convergence.primaryFocus.domainCn}（${convergence.primaryFocus.stateLabel}）」，合参「${baguaSpec.label}」精准发力即可事半功倍。`
+    : `西方行运${westernOverlay.transitPlanetCn}落入本命第 ${westernOverlay.natalHouseNumber} 宫（${westernOverlay.natalHouseArena}），${westernOverlay.aspectSummary}；合参「${baguaSpec.label}」，沿着「${baguaSpec.shortCue}」稳中推进最省力。`;
 
-  const runningPanorama = `${timeLead}${baziHitClause}${ziweiClause}${astroClause}`;
-  const fourDisciplineTagline = `八字·${baziDynamics.periodTenGods.liuyueStemGod}${topHit ? `（${topHit.label.slice(0, 12)}）` : ''} × 紫微·${annLu ? `${annLu.star}禄入${annLu.natalPalace}` : ziweiChart.bureauName} × 星盘·第${westernOverlay.natalHouseNumber}宫 × ${baguaPrimary}卦`;
+  const runningPanorama = `${timeLead}${baziHitClause}${ziweiClause}${focusTieIn}`;
+  const fourDisciplineTagline = convergence.primaryFocus
+    ? `★ ${convergence.primaryFocus.headline}（${convergence.primaryFocus.stateLabel}） · 第${westernOverlay.natalHouseNumber}宫 × ${baguaPrimary}卦`
+    : `八字·${baziDynamics.periodTenGods.liuyueStemGod} × 紫微·${annLu ? `${annLu.star}禄入${annLu.natalPalace}` : ziweiChart.bureauName} × 星盘·第${westernOverlay.natalHouseNumber}宫 × ${baguaPrimary}卦·${sovereignHexagram.nameCn}`;
 
   return {
     runningPanorama,
@@ -954,9 +976,12 @@ function buildMultiDisciplineSynthesisV35(params: {
     baguaSummary: {
       trigram: baguaPrimary,
       postureLabel: baguaSpec.label,
-      seasonalNote: `${ct.liuyue.solarTermName}节气当令 · 本命${CLIMATE_CN[balanceNeed.seasonalClimate]}调候`,
-      classicalImage: BAGUA_CLASSICAL_IMAGE[baguaPrimary],
+      seasonalNote: `${ct.liuyue.solarTermName}当令 · ${sovereignHexagram.unicode} ${sovereignHexagram.nameCn}（${sovereignHexagram.phaseLabel}） · 本命${CLIMATE_CN[balanceNeed.seasonalClimate]}调候`,
+      classicalImage: `${BAGUA_CLASSICAL_IMAGE[baguaPrimary]}；消息卦提示：${sovereignHexagram.turningNote}`,
+      sovereignHexagram,
     },
+    xuankongOverlay,
+    convergence,
   };
 }
 
@@ -1012,30 +1037,40 @@ function synthesizeWindow(
     ziweiChart,
     baguaPrimary,
     westernOverlay,
+    westernDynamics: cand.dynamics,
     durationDays,
     stance: eastern.stance,
+    layer1,
     layer2,
   });
 
-  // Personalize doList & avoidList organically from the real multi-discipline chart dynamics!
+  // Personalize 适宜 / 注意 / 总结 organically from Multi-Discipline Convergence Focus + XuanKong space cue!
   const topHit = synthesisV35.baziDynamics.interactions[0];
   const monLu = synthesisV35.ziweiOverlay.monthlySiHua[0];
   const monJi = synthesisV35.ziweiOverlay.monthlySiHua[3];
   const houseMeta = NATAL_HOUSE_META[westernOverlay.natalHouseNumber] ?? NATAL_HOUSE_META[1]!;
+  const primaryFocus = synthesisV35.convergence?.primaryFocus ?? null;
+  const xkPref = synthesisV35.xuankongOverlay?.preferredPalaces[0];
+  const xkQuiet = synthesisV35.xuankongOverlay?.quietPalaces[0];
 
-  const personalizedDo1 = `聚焦本命第 ${westernOverlay.natalHouseNumber} 宫（${houseMeta.arena}）：${houseMeta.actionAngle}。`;
+  const personalizedDo1 = primaryFocus
+    ? `聚焦多脉重点「${primaryFocus.domainCn}」：${primaryFocus.oneLineTakeaway}`
+    : `聚焦本命第 ${westernOverlay.natalHouseNumber} 宫（${houseMeta.arena}）：${houseMeta.actionAngle}。`;
   const personalizedDo2 = monLu
     ? `借流月紫微「${monLu.star}化禄入${monLu.natalPalace}宫」与八字「${synthesisV35.baziDynamics.periodTenGods.liuyueStemGod}」当令势能，${pCopy.doCore[cand.dynamics]}`
     : pCopy.doCore[cand.dynamics];
-  const personalizedDo3 = topHit
-    ? `顺应八字「${topHit.label}」与「${baguaSpec.label}」：${buildClimateAction(layer2.balanceNeed, eastern.stance)}`
-    : buildClimateAction(layer2.balanceNeed, eastern.stance);
+  const personalizedDo3 = xkPref
+    ? `空间环境微调：近期深度工作与关键思考可优先利用居所/办公区「${xkPref.directionCn}（${xkPref.trigramCn}宫 · ${xkPref.reason}）」明亮清朗区域；${buildClimateAction(layer2.balanceNeed, eastern.stance)}`
+    : topHit
+      ? `顺应八字「${topHit.label}」与「${baguaSpec.label}」：${buildClimateAction(layer2.balanceNeed, eastern.stance)}`
+      : buildClimateAction(layer2.balanceNeed, eastern.stance);
 
   const personalizedAvoid1 = monJi
     ? `留意流月「${monJi.star}化忌入${monJi.natalPalace}宫」提示：在${monJi.natalPalace}相关事项上别凭一时执念硬顶，${pCopy.avoidCore[cand.dynamics]}`
     : pCopy.avoidCore[cand.dynamics];
-  const personalizedAvoid2 =
-    topHit && topHit.tone === 'tension'
+  const personalizedAvoid2 = xkQuiet
+    ? `空间与节奏留白：「${xkQuiet.directionCn}（${xkQuiet.trigramCn}宫 · ${xkQuiet.reason}）」保持整洁安静、暂缓大动干戈；${baguaSpec.avoidAction}`
+    : topHit && topHit.tone === 'tension'
       ? `面对八字「${topHit.label}」对${topHit.affectedDomain}的扰动，${baguaSpec.avoidAction}`
       : baguaSpec.avoidAction;
 
@@ -1350,10 +1385,21 @@ export function evaluateDayV3(
       fallbackIngress?.planet ??
       activeSlowRetrogrades[0]?.planet ??
       'Jupiter';
+    // Bugfix: ALWAYS compute real probe-date transit longitude via Gate-1 ephemeris helper (never birth longitude!)
     const fallbackLon =
       fallbackAspect?.transitLonDeg ??
       fallbackIngress?.boundaryLonDeg ??
-      layer1.geocentric[fallbackPlanet].apparentEclipticLongitudeDeg;
+      getApparentGeocentricLongitudeDeg(fallbackPlanet, probeMs);
+    const fallbackDignity = resolveDignity(
+      fallbackPlanet,
+      Math.floor(normalizeAngleDeg(fallbackLon) / 30),
+    );
+    const fallbackDynamics: DynamicsMode =
+      fallbackAspect && (fallbackAspect.aspectDeg === 90 || fallbackAspect.aspectDeg === 180)
+        ? 'friction'
+        : activeSlowRetrogrades.length > 0
+          ? 'review'
+          : 'flow';
     const fallbackBrief = fallbackAspect
       ? `${PLANET_CN[fallbackAspect.transitPlanet]}与本命${TARGET_CN[fallbackAspect.natalTarget]}成 ${fallbackAspect.aspectDeg}° 相位`
       : fallbackIngress
@@ -1364,7 +1410,7 @@ export function evaluateDayV3(
     const quietWestern = resolveWesternHouseOverlay(
       fallbackLon,
       fallbackPlanet,
-      'peregrine',
+      fallbackDignity,
       fallbackBrief,
       layer2,
     );
@@ -1374,8 +1420,10 @@ export function evaluateDayV3(
       ziweiChart,
       baguaPrimary,
       westernOverlay: quietWestern,
+      westernDynamics: fallbackDynamics,
       durationDays: null,
       stance: easternEval.stance,
+      layer1,
       layer2,
     });
   }

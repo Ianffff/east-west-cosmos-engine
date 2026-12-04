@@ -392,6 +392,28 @@ export function computeZiWeiTransitOverlay(
   const monLu = monthlySiHua[0];
   const monJi = monthlySiHua[3];
 
+  // V4.0 Opposite-Palace Hua-Ji Clashes (对宫化忌冲照: e.g. 迁移冲命、夫妻冲官禄、父母冲疾厄)
+  const oppositeJiClashes: NonNullable<ZiWeiTransitOverlayV35['oppositeJiClashes']> = [];
+  const jiCandidates = [
+    annJi ? { hit: annJi, sourceLabel: `流年${period.liunian.ganZhi}` } : null,
+    monJi ? { hit: monJi, sourceLabel: `流月${period.liuyue.ganZhi}` } : null,
+  ];
+  for (const entry of jiCandidates) {
+    if (!entry) continue;
+    const bIdx = BRANCHES.indexOf(entry.hit.branch as (typeof BRANCHES)[number]);
+    if (bIdx < 0) continue;
+    const oppBr = BRANCHES[(bIdx + 6) % 12]!;
+    const oppPalaceObj = chart.palaces.find((p) => p.branch === oppBr);
+    if (!oppPalaceObj) continue;
+    oppositeJiClashes.push({
+      sourceLabel: entry.sourceLabel,
+      star: entry.hit.star,
+      fromPalace: entry.hit.natalPalace,
+      impactedPalace: oppPalaceObj.name,
+      plainMeaning: `${entry.sourceLabel}${entry.hit.star}化忌落「${entry.hit.natalPalace}宫」并遥冲对宫「${oppPalaceObj.name}宫」（${PALACE_DOMAIN_CN[oppPalaceObj.name]}），提示在这条对宫轴线上提前做好细节核查与节奏留白。`,
+    });
+  }
+
   const luText = annLu
     ? `流年${annLu.star}化禄照亮本命「${annLu.natalPalace}宫」（${PALACE_DOMAIN_CN[annLu.natalPalace]}）`
     : '';
@@ -416,6 +438,7 @@ export function computeZiWeiTransitOverlay(
     liunianMingStars,
     annualSiHua,
     monthlySiHua,
+    oppositeJiClashes,
     summaryNarrative,
     classicalRef: chart.schoolNote,
   };

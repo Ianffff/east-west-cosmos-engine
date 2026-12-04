@@ -1082,6 +1082,14 @@ export interface ZiWeiTransitOverlayV35 {
   liunianMingStars: string[];
   annualSiHua: ZiWeiSiHuaHit[];
   monthlySiHua: ZiWeiSiHuaHit[];
+  /** V4.0 opposite-palace Hua-Ji clashes (对宫化忌冲照, e.g. 迁移化忌冲命宫 / 夫妻化忌冲官禄) */
+  oppositeJiClashes?: Array<{
+    sourceLabel: string;
+    star: string;
+    fromPalace: ZiWeiPalaceName;
+    impactedPalace: ZiWeiPalaceName;
+    plainMeaning: string;
+  }>;
   summaryNarrative: string;
   classicalRef: string;
 }
@@ -1098,10 +1106,117 @@ export interface WesternHouseTransitV35 {
   classicalRef: string;
 }
 
+export interface SovereignHexagramV4 {
+  branch: string;
+  nameCn: string;
+  unicode: string;
+  yangLines: number;
+  phaseLabel: string;
+  turningNote: string;
+}
+
+export type XuanKongStarNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+export type XuanKongPalaceState = 'favorable_active' | 'balanced' | 'quiet_buffer';
+
+export interface XuanKongPalaceCellV4 {
+  palaceNumber: XuanKongStarNumber;
+  /** CSS Grid 3x3 coordinates under traditional LuoShu orientation (South top, North bottom) */
+  gridRow: 1 | 2 | 3;
+  gridCol: 1 | 2 | 3;
+  directionCn: string;
+  trigramCn: string;
+  element: WuXing;
+  periodStar: XuanKongStarNumber;
+  annualStar: XuanKongStarNumber;
+  monthlyStar: XuanKongStarNumber;
+  annualStarName: string;
+  monthlyStarName: string;
+  comboLabel: string | null;
+  state: XuanKongPalaceState;
+  stateTag: string;
+  score: number;
+  symbolicNote: string;
+  actionNote: string;
+  isTaiSui: boolean;
+  isSuiPo: boolean;
+  isSanSha: boolean;
+  isPersonalKuaMatch: boolean;
+}
+
+export interface XuanKongOverlayV4 {
+  periodNumber: 9;
+  periodLabel: string;
+  baziYear: number;
+  liunianGanZhi: string;
+  liuyueGanZhi: string;
+  annualCenterStar: XuanKongStarNumber;
+  monthlyCenterStar: XuanKongStarNumber;
+  annualCenterStarName: string;
+  monthlyCenterStarName: string;
+  personalKuaNumber: 1 | 2 | 3 | 4 | 6 | 7 | 8 | 9;
+  personalKuaGroup: 'east_four' | 'west_four';
+  personalKuaLabel: string;
+  preferredPalaces: Array<{ directionCn: string; trigramCn: string; reason: string }>;
+  quietPalaces: Array<{ directionCn: string; trigramCn: string; reason: string }>;
+  quickGlanceLine: string;
+  specialComboBadge: string | null;
+  hemisphereNote: string;
+  palaces: XuanKongPalaceCellV4[];
+  classicalRef: string;
+}
+
+export type FocusDomainId =
+  | 'career'
+  | 'wealth'
+  | 'relationships'
+  | 'wellbeing'
+  | 'space_mobility'
+  | 'mindset_breakthrough';
+
+export type DisciplineChannelId = 'bazi' | 'ziwei' | 'astro' | 'xuankong' | 'bagua';
+export type TraditionAxisId = 'east_destiny' | 'east_spacetime' | 'west_astro';
+export type VotePolarityV4 = 'catalytic_flow' | 'tension_calibration';
+export type ConvergenceStateV4 = 'catalytic_flow' | 'tension_calibration' | 'dialectic_turning';
+
+export interface ConvergenceVoteV4 {
+  channel: DisciplineChannelId;
+  channelCn: string;
+  traditionAxis: TraditionAxisId;
+  domain: FocusDomainId;
+  polarity: VotePolarityV4;
+  strength: number;
+  weight: number;
+  badgeText: string;
+  evidenceBrief: string;
+}
+
+export interface ConvergenceFocusV4 {
+  domain: FocusDomainId;
+  domainCn: string;
+  state: ConvergenceStateV4;
+  stateLabel: string;
+  score: number;
+  channelCount: number;
+  natalChannelCount: number;
+  activeChannels: DisciplineChannelId[];
+  votes: ConvergenceVoteV4[];
+  headline: string;
+  oneLineTakeaway: string;
+}
+
+export interface MultiDisciplineConvergenceV4 {
+  hasHighConvergence: boolean;
+  primaryFocus: ConvergenceFocusV4 | null;
+  secondaryFocus: ConvergenceFocusV4 | null;
+  dispersedNote: string;
+  dayMasterBaselineLabel: string;
+  domainScores: Record<FocusDomainId, number>;
+}
+
 export interface MultiDisciplineSynthesisV35 {
   /** Cohesive, non-templated expert narrative explaining how the chart runs in this spacetime */
   runningPanorama: string;
-  /** Short 1-line classical resonance badge summarizing all 4 disciplines */
+  /** Short 1-line classical resonance badge summarizing all disciplines */
   fourDisciplineTagline: string;
   baziDynamics: BaZiPeriodDynamicsV35;
   ziweiOverlay: ZiWeiTransitOverlayV35;
@@ -1111,5 +1226,11 @@ export interface MultiDisciplineSynthesisV35 {
     postureLabel: string;
     seasonalNote: string;
     classicalImage: string;
+    /** V4.0 Jing Fang Twelve Sovereign Hexagrams (十二消息卦进退气) */
+    sovereignHexagram?: SovereignHexagramV4;
   };
+  /** V4.0 Period-9 XuanKong Flying Star Space-Time Layer */
+  xuankongOverlay?: XuanKongOverlayV4;
+  /** V4.0 Multi-Discipline Convergence Focus (High-Convergence Spotlight) */
+  convergence?: MultiDisciplineConvergenceV4;
 }

@@ -124,7 +124,10 @@ describe('V3 Visual Redesign TDD Suite', () => {
     expect(markup).toContain('八字十神');
     expect(markup).toContain('紫微四化');
     expect(markup).toContain('星盘落宫');
+    expect(markup).toContain('玄空飞星');
     expect(markup).toContain('五行八卦');
+    expect(markup).toContain('玄空方位');
+    expect(markup).toContain('九宫微图');
     expect(markup).toContain('✓ 适宜');
     expect(markup).toContain('⚠ 注意');
     expect(markup).toContain('✦ 总结');

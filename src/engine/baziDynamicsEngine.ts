@@ -7,6 +7,7 @@ import type {
   BaZiPillarTenGodSummary,
   BaZiTenGod,
   DaYunCycle,
+  SovereignHexagramV4,
   WuXing,
 } from '../../types/cosmos.schema';
 
@@ -109,6 +110,143 @@ const STEM_COMBINES: Readonly<Record<string, { label: string; elementCn: string;
   戊癸: { label: '戊癸合火', elementCn: '火', tone: '厚积薄发、唤醒行动力，把酝酿已久的构想推向台前' },
   癸戊: { label: '戊癸合火', elementCn: '火', tone: '厚积薄发、唤醒行动力，把酝酿已久的构想推向台前' },
 };
+
+const BRANCH_ELEMENT: Readonly<Record<string, WuXing>> = {
+  子: 'water',
+  丑: 'earth',
+  寅: 'wood',
+  卯: 'wood',
+  辰: 'earth',
+  巳: 'fire',
+  午: 'fire',
+  未: 'earth',
+  申: 'metal',
+  酉: 'metal',
+  戌: 'earth',
+  亥: 'water',
+};
+
+const SIX_HARMS: Readonly<Record<string, string>> = {
+  子未: '子未相害',
+  未子: '子未相害',
+  丑午: '丑午相害',
+  午丑: '丑午相害',
+  寅巳: '寅巳相害',
+  巳寅: '寅巳相害',
+  卯辰: '卯辰相害',
+  辰卯: '卯辰相害',
+  申亥: '申亥相害',
+  亥申: '申亥相害',
+  酉戌: '酉戌相害',
+  戌酉: '酉戌相害',
+};
+
+/**
+ * Jing Fang Twelve Sovereign Hexagrams (《京氏易传》十二消息卦),
+ * encoding the continuous waxing/waning inflection wave across the 12 solar-term months.
+ */
+const SOVEREIGN_HEXAGRAMS: Readonly<Record<string, SovereignHexagramV4>> = {
+  子: {
+    branch: '子',
+    nameCn: '地雷复',
+    unicode: '䷗',
+    yangLines: 1,
+    phaseLabel: '寒极阳萌（一阳初复）',
+    turningNote: '冬至寒极而一阳初生，适合静中酝酿新念头，忌急躁透支。',
+  },
+  丑: {
+    branch: '丑',
+    nameCn: '地泽临',
+    unicode: '䷒',
+    yangLines: 2,
+    phaseLabel: '阳气渐临（二阳浸长）',
+    turningNote: '暖意缓步上行，适合把酝酿中的计划落出清晰框架。',
+  },
+  寅: {
+    branch: '寅',
+    nameCn: '地天泰',
+    unicode: '䷊',
+    yangLines: 3,
+    phaseLabel: '阴阳交泰（三阳开泰）',
+    turningNote: '立春天地交泰、生发顺畅，利于主动开启新一轮主线布局。',
+  },
+  卯: {
+    branch: '卯',
+    nameCn: '雷天大壮',
+    unicode: '䷡',
+    yangLines: 4,
+    phaseLabel: '阳气壮盛（四阳并进）',
+    turningNote: '动能充沛外放，借势推进核心攻坚，同时守住协作礼度与边界。',
+  },
+  辰: {
+    branch: '辰',
+    nameCn: '泽天夬',
+    unicode: '䷪',
+    yangLines: 5,
+    phaseLabel: '果决突破（五阳决阴）',
+    turningNote: '蓄势临近高点，适合果断拍板、清理久拖不决的卡点。',
+  },
+  巳: {
+    branch: '巳',
+    nameCn: '乾为天',
+    unicode: '䷀',
+    yangLines: 6,
+    phaseLabel: '纯阳极盛（六阳登顶）',
+    turningNote: '行动力与曝光度步入全年高波峰，推进同时谨防过热失衡。',
+  },
+  午: {
+    branch: '午',
+    nameCn: '天风姤',
+    unicode: '䷫',
+    yangLines: 5,
+    phaseLabel: '阳极阴萌（一阴初生）',
+    turningNote: '表面烈火极旺而内在已现收敛拐点，借热势落地同时预留三成余力。',
+  },
+  未: {
+    branch: '未',
+    nameCn: '天山遁',
+    unicode: '䷠',
+    yangLines: 4,
+    phaseLabel: '适度退守（二阴浸长）',
+    turningNote: '盛夏炎燥渐转沉淀，适合战略性收束次要战线、聚焦高价值主业。',
+  },
+  申: {
+    branch: '申',
+    nameCn: '天地否',
+    unicode: '䷋',
+    yangLines: 3,
+    phaseLabel: '内外闭塞（宜内修蓄势）',
+    turningNote: '外部推力阶段放缓，正好向内盘点基本功与现金流，以守代攻。',
+  },
+  酉: {
+    branch: '酉',
+    nameCn: '风地观',
+    unicode: '䷓',
+    yangLines: 2,
+    phaseLabel: '冷静观照（清秋澄明）',
+    turningNote: '仲秋气清利于客观复盘与看清合作全局，谋定而后动。',
+  },
+  戌: {
+    branch: '戌',
+    nameCn: '山地剥',
+    unicode: '䷖',
+    yangLines: 1,
+    phaseLabel: '剥旧存精（五阴剥落）',
+    turningNote: '剥离冗杂枝节、只留核心硕果，最适合年度盘点与低效事项止损。',
+  },
+  亥: {
+    branch: '亥',
+    nameCn: '坤为地',
+    unicode: '䷁',
+    yangLines: 0,
+    phaseLabel: '纯阴厚藏（归元蓄能）',
+    turningNote: '能量彻底收归底座，重休养生息与长远储备，静待下一轮阳生。',
+  },
+};
+
+export function resolveSovereignHexagram(branch: string): SovereignHexagramV4 {
+  return SOVEREIGN_HEXAGRAMS[branch] ?? SOVEREIGN_HEXAGRAMS['寅']!;
+}
 
 const SIX_CLASHES: Readonly<Record<string, string>> = {
   子午: '子午冲',
@@ -450,21 +588,34 @@ export function computeBaZiPeriodDynamics(
       const pair = `${pb.branch}${nb}`;
       const clash = SIX_CLASHES[pair];
       if (clash) {
+        const natalEl = BRANCH_ELEMENT[nb];
+        const removesUnfavorable = Boolean(natalEl && balanceNeed.unfavorableElements.includes(natalEl));
+        const shakesFavorable = Boolean(natalEl && balanceNeed.favorableElements.includes(natalEl));
+        const clashTag = removesUnfavorable
+          ? `${pb.label}引动${np.pillarCn}${clash}（冲忌解围）`
+          : shakesFavorable
+            ? `${pb.label}引动${np.pillarCn}${clash}（冲喜承压）`
+            : `${pb.label}引动${np.pillarCn}${clash}`;
+        const clashMeaning = removesUnfavorable
+          ? `${np.domainLabel}原有滞重阻力出现松动，适合主动打破僵局、果断清理低效负担，反而是顺势解套的破局窗。`
+          : shakesFavorable
+            ? `${np.domainLabel}的核心支撑出现阶段波动，重要承诺与节奏安排宜提前留足安全垫，以稳盘护底为先。`
+            : `${np.domainLabel}迎来变化与重新洗牌的契机，主动调整布局比被动硬扛更从容。`;
         pushUnique(`clash:${clash}:${np.pillarKey}`, {
           kind: 'branch_clash',
-          label: `${pb.label}引动${np.pillarCn}${clash}`,
+          label: clashTag,
           sourceLabel: pb.label,
           affectedPillar: `${np.pillarCn}（${np.ganZhi}）`,
           affectedDomain: np.domainLabel,
-          tone: 'tension',
-          plainMeaning: `${np.domainLabel}迎来变化与重新洗牌的契机，主动调整布局比被动硬扛更从容。`,
+          tone: removesUnfavorable ? 'catalyst' : 'tension',
+          plainMeaning: clashMeaning,
         });
       }
-      const harm = SIX_HARMONIES[pair];
-      if (harm) {
-        pushUnique(`sixharm:${harm.label}:${np.pillarKey}`, {
+      const sixHarm = SIX_HARMONIES[pair];
+      if (sixHarm) {
+        pushUnique(`sixharm:${sixHarm.label}`, {
           kind: 'branch_combine',
-          label: `${pb.label}与${np.pillarCn}${harm.label}`,
+          label: `${pb.label}与${np.pillarCn}${sixHarm.label}`,
           sourceLabel: pb.label,
           affectedPillar: `${np.pillarCn}（${np.ganZhi}）`,
           affectedDomain: np.domainLabel,
@@ -472,9 +623,21 @@ export function computeBaZiPeriodDynamics(
           plainMeaning: `${np.domainLabel}获得温和牵引与缓冲，适合通过协作和资源整合落地推进。`,
         });
       }
+      const chuanHarm = SIX_HARMS[pair];
+      if (chuanHarm) {
+        pushUnique(`chuanharm:${chuanHarm}`, {
+          kind: 'branch_harm',
+          label: `${pb.label}遇${np.pillarCn}${chuanHarm}`,
+          sourceLabel: pb.label,
+          affectedPillar: `${np.pillarCn}（${np.ganZhi}）`,
+          affectedDomain: np.domainLabel,
+          tone: 'tension',
+          plainMeaning: `${np.domainLabel}易出现隐性摩擦或期待落差，提前把口头默契落成书面共识能大幅减少内耗。`,
+        });
+      }
       const punish = PUNISHMENTS[pair];
       if (punish) {
-        pushUnique(`punish:${punish}:${np.pillarKey}`, {
+        pushUnique(`punish:${punish}`, {
           kind: 'branch_punish',
           label: `${pb.label}遇${np.pillarCn}${punish}`,
           sourceLabel: pb.label,
@@ -525,13 +688,13 @@ export function computeBaZiPeriodDynamics(
     branch_clash: 1,
     ten_god_combo: 2,
     branch_triple: 3,
-    stem_combine: 4,
-    branch_combine: 5,
-    branch_punish: 6,
-    branch_harm: 7,
+    branch_harm: 4,
+    stem_combine: 5,
+    branch_combine: 6,
+    branch_punish: 7,
   };
   interactions.sort((a, b) => priorityOrder[a.kind] - priorityOrder[b.kind]);
-  const topHits = interactions.slice(0, 4);
+  const topHits = interactions.slice(0, 5);
 
   // Build organic, fluent narrative describing HOW this BaZi runs in this period
   const dyPart = period.activeDayun
