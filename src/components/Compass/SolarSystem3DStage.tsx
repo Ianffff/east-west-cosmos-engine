@@ -12,11 +12,10 @@ import {
   computeShiftedCompassState,
   formatUtcShort,
 } from '../../ui/cosmosClient';
-import type { SolarSystemCameraPreset } from './SolarSystem3DCanvas';
 import './SolarSystem3D.css';
 
 // Strictly lazy-loaded so Three.js splits cleanly out of the initial main bundle.
-// Unified single 3D stage: seamlessly zooms between Heliocentric Solar System & Earth's Local Birth Sky Dome.
+// Pure 3D Heliocentric Solar System fused with outer bronze Celestial Armillary Frame.
 const SolarSystem3DCanvas = React.lazy(() => import('./SolarSystem3DCanvas'));
 
 type SliderScale = 'hours' | 'days';
@@ -28,14 +27,11 @@ interface SolarSystem3DStageProps {
 const OUTER_PLANET_IDS: readonly GeocentricBodyId[] = ['Uranus', 'Neptune', 'Pluto'];
 
 export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({ snapshot }) => {
-  const [cameraMode, setCameraMode] = useState<SolarSystemCameraPreset>('panorama45');
   const [sliderScale, setSliderScale] = useState<SliderScale>('days');
   const [offsetHours, setOffsetHours] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [selectedBody, setSelectedBody] = useState<SolarSystemBodyId | null>('Sun');
   const [showFullTable, setShowFullTable] = useState<boolean>(false);
-
-  const perspective = cameraMode === 'earth_sky' ? 'geocentric3d' : 'heliocentric3d';
 
   useEffect(() => {
     setOffsetHours(0);
@@ -71,7 +67,7 @@ export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({ snapshot
     [snapshot, offsetHours],
   );
 
-  const { sunAlignment, macroEraContext, compassOrientation } = activeWheel;
+  const { sunAlignment, macroEraContext } = activeWheel;
 
   const sliderMin = sliderScale === 'hours' ? -72 : -180;
   const sliderMax = sliderScale === 'hours' ? 72 : 180;
@@ -101,11 +97,11 @@ export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({ snapshot
       : null;
 
   return (
-    <div className="obs-panel obs-panel-bronze solar-stage-root" data-perspective={perspective}>
+    <div className="obs-panel obs-panel-bronze solar-stage-root" data-perspective="heliocentric3d">
       <div className="obs-panel-header solar-stage-header">
         <div className="solar-stage-heading">
           <h3 className="obs-panel-title">
-            <span>合一 3D 乾坤星穹仪</span>
+            <span>3D 太阳系星穹仪</span>
             <span className="layer-badge layer-badge-1">[物理观测]</span>
             <span className="layer-badge layer-badge-2">[符号隐喻]</span>
           </h3>
@@ -119,25 +115,18 @@ export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({ snapshot
       </div>
 
       <div className="obs-panel-body solar-stage-body">
-        {/* Single Unified 3D Stage */}
+        {/* Pure 3D Heliocentric Solar System + Outer Celestial Armillary Shell */}
         <div className="solar-canvas-panel">
           <div className="solar-stage-meta-bar">
-            {perspective === 'heliocentric3d' ? (
-              <span>
-                <strong>3D 太阳系 × 外天穹合一全景：</strong>九大行星按真实倾角轨道运行（冥王星 17.1° 倾角配黄纬垂线），外圈套置 23.44° 天赤道、黄道十二宫与后天八卦；<strong>双击地球</strong>或点选「⊕ 3D 地球出生天穹」即平滑潜入本地出生天穹
-              </span>
-            ) : (
-              <span>
-                <strong>已潜入 3D 地球出生天穹：</strong>
-                {compassOrientation.topLabel} · 上升点 ASC {activeEphemeris.horizon.ascendantLonDeg.toFixed(1)}° · 金色射线为地平线上可见星体，点选「45° 太阳系全景」拉远回到日心全景
-              </span>
-            )}
+            <span>
+              <strong>3D 太阳系日心全景：</strong>以炽热太阳为原点，九大行星按真实倾角轨道运行（冥王星 17.1° 倾角配黄纬垂线），外圈套置 23.44° 天赤道、黄道十二宫、二分二至与后天八卦刻度
+            </span>
           </div>
 
           <Suspense
             fallback={
               <div className="solar-3d-loading" role="status">
-                正在初始化合一 3D 星穹引擎…
+                正在初始化 3D 太阳系星穹引擎…
               </div>
             }
           >
@@ -146,8 +135,6 @@ export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({ snapshot
               wheelAlignment={activeWheel}
               selectedBody={selectedBody}
               onSelectBody={setSelectedBody}
-              cameraMode={cameraMode}
-              onChangeCameraMode={setCameraMode}
             />
           </Suspense>
 

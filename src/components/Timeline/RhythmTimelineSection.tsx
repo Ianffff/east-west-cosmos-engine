@@ -831,11 +831,11 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                 <div className="rhythm-verdict-banner">{activeWin.oneLineVerdict}</div>
               )}
 
-              {/* Style A: Dominant 3 Concrete Action Columns */}
+              {/* Style A: Dominant 3 Concrete Action Columns (适宜 / 注意 / 总结) */}
               <div className="rhythm-action-grid">
                 <div className="rhythm-act-block do-block">
                   <div className="rhythm-act-head">
-                    <strong className="rhythm-act-title">✓ 这几天适合做</strong>
+                    <strong className="rhythm-act-title">✓ 适宜</strong>
                     <span className="source-tag-pill source-tag-action">[行动参考]</span>
                   </div>
                   <ul className="rhythm-act-list">
@@ -847,7 +847,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
 
                 <div className="rhythm-act-block avoid-block">
                   <div className="rhythm-act-head">
-                    <strong className="rhythm-act-title">⚠ 容易踩的坑</strong>
+                    <strong className="rhythm-act-title">⚠ 注意</strong>
                     <span className="source-tag-pill source-tag-action">[行动参考]</span>
                   </div>
                   <ul className="rhythm-act-list">
@@ -859,7 +859,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
 
                 <div className="rhythm-act-block energy-block">
                   <div className="rhythm-act-head">
-                    <strong className="rhythm-act-title">✦ 精力抓手</strong>
+                    <strong className="rhythm-act-title">✦ 总结</strong>
                     <span className="source-tag-pill source-tag-action">[行动参考]</span>
                   </div>
                   <ul className="rhythm-act-list">
@@ -978,7 +978,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
               <div className="rhythm-action-grid">
                 <div className="rhythm-act-block do-block">
                   <div className="rhythm-act-head">
-                    <strong className="rhythm-act-title">✓ 今天适合做</strong>
+                    <strong className="rhythm-act-title">✓ 适宜</strong>
                     <span className="source-tag-pill source-tag-action">[行动参考]</span>
                   </div>
                   <ul className="rhythm-act-list">
@@ -990,7 +990,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
 
                 <div className="rhythm-act-block avoid-block">
                   <div className="rhythm-act-head">
-                    <strong className="rhythm-act-title">⚠ 留意一点</strong>
+                    <strong className="rhythm-act-title">⚠ 注意</strong>
                     <span className="source-tag-pill source-tag-action">[行动参考]</span>
                   </div>
                   <ul className="rhythm-act-list">
@@ -1002,7 +1002,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
 
                 <div className="rhythm-act-block energy-block">
                   <div className="rhythm-act-head">
-                    <strong className="rhythm-act-title">✦ 精力抓手</strong>
+                    <strong className="rhythm-act-title">✦ 总结</strong>
                     <span className="source-tag-pill source-tag-action">[行动参考]</span>
                   </div>
                   <ul className="rhythm-act-list">

@@ -28,7 +28,7 @@ describe('V3 Visual Redesign TDD Suite', () => {
 
     expect(markup).toContain('data-perspective="heliocentric3d"');
     expect(markup).toContain('3D 太阳系');
-    expect(markup).toContain('3D 地球出生天穹');
+    expect(markup).not.toContain('3D 地球出生天穹');
     expect(markup).toContain('查看全部星体精确星历');
     expect(markup).toContain('[物理观测]');
     expect(markup).toContain('[符号隐喻]');
@@ -125,9 +125,9 @@ describe('V3 Visual Redesign TDD Suite', () => {
     expect(markup).toContain('紫微四化');
     expect(markup).toContain('星盘落宫');
     expect(markup).toContain('五行八卦');
-    expect(markup).toContain('这几天适合做');
-    expect(markup).toContain('容易踩的坑');
-    expect(markup).toContain('精力抓手');
+    expect(markup).toContain('✓ 适宜');
+    expect(markup).toContain('⚠ 注意');
+    expect(markup).toContain('✦ 总结');
     expect(markup).toContain('[行动参考]');
     expect(markup).toContain('为什么是这几天？查看天象实测与命理依据');
     expect(markup).toContain('展开完整十年大运与原始天文明细');
@@ -178,7 +178,8 @@ describe('V3 Visual Redesign TDD Suite', () => {
     expect(visibleText).toContain('生命之火');
     expect(visibleText).toContain('时空流转');
     expect(visibleText).toContain('3D 太阳系');
-    expect(visibleText).toContain('这几天适合做');
+    expect(visibleText).toContain('适宜');
+    expect(visibleText).toContain('总结');
     expect(visibleText).toContain('深度参考：跨文化历法科普注脚');
 
     // Removed V2 bloat must not render in App

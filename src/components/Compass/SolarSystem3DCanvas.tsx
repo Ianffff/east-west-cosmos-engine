@@ -3,30 +3,22 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type {
   BirthEphemerisSnapshot,
-  ClassicalSevenBodyId,
   EastWestWheelAlignment,
   SolarSystemBodyId,
 } from '../../../types/cosmos.schema';
 import {
   BODY_DISPLAY_META,
-  CLASSICAL_SEVEN_ORDER,
   KNOWLEDGE_DICT,
   ZODIAC_GLYPHS,
 } from '../../ui/cosmosClient';
 
-export type SolarSystemCameraPreset =
-  | 'panorama45'
-  | 'earth_sky'
-  | 'top_polar'
-  | 'ecliptic_side';
+export type SolarSystemCameraPreset = 'panorama45' | 'top_polar' | 'ecliptic_side';
 
 export interface SolarSystem3DCanvasProps {
   ephemeris: BirthEphemerisSnapshot;
   wheelAlignment: EastWestWheelAlignment;
   selectedBody: SolarSystemBodyId | null;
   onSelectBody: (body: SolarSystemBodyId) => void;
-  cameraMode?: SolarSystemCameraPreset;
-  onChangeCameraMode?: (mode: SolarSystemCameraPreset) => void;
 }
 
 const ORBIT_PLANETS: readonly Exclude<SolarSystemBodyId, 'Sun' | 'Moon'>[] = [
@@ -43,7 +35,7 @@ const ORBIT_PLANETS: readonly Exclude<SolarSystemBodyId, 'Sun' | 'Moon'>[] = [
 
 /**
  * NASA JPL J2000 Heliocentric Ecliptic Orbital Elements for authentic 3D inclined orbits.
- * Eliminates flat-plane mismatch (notably Pluto's 17.14° inclination & 0.249 eccentricity).
+ * Ensures every planet (notably Pluto at 17.14° inclination & e=0.249) rides directly on its tilted orbit.
  */
 const ORBIT_ELEMENTS: Record<
   Exclude<SolarSystemBodyId, 'Sun' | 'Moon'>,
@@ -65,7 +57,6 @@ const CAMERA_PRESETS: Record<
   { label: string; pos: [number, number, number] }
 > = {
   panorama45: { label: '45° 太阳系全景', pos: [0, 7.6, 11.8] },
-  earth_sky: { label: '⊕ 3D 地球出生天穹', pos: [0, 1.4, 2.4] },
   top_polar: { label: '极轴顶视', pos: [0, 15.2, 0.9] },
   ecliptic_side: { label: '黄道倾角侧视', pos: [0.6, 2.4, 14.2] },
 };
@@ -89,7 +80,6 @@ const BAGUA_OUTER_ITEMS = [
 ] as const;
 
 const OBLIQUITY_RAD = (23.44 * Math.PI) / 180;
-const EARTH_DOME_RADIUS = 1.62;
 
 let cachedSolarWebGLSupport: boolean | null = null;
 
@@ -116,7 +106,6 @@ function canInitializeWebGL(): boolean {
 function auToRadius3D(distanceAu: number): number {
   const minR = 1.32;
   const maxR = 5.48;
-  // Accommodates Pluto's full eccentric aphelion (~49.3 AU) cleanly inside the 5.82 bronze Zodiac ring
   const norm = Math.log1p(Math.max(0, distanceAu) * 2.05) / Math.log1p(49.5 * 2.05);
   return minR + norm * (maxR - minR);
 }
@@ -157,11 +146,6 @@ function keplerOrbitLatDeg(
   return (Math.atan(Math.tan(incRad) * Math.sin(dLonRad)) * 180) / Math.PI;
 }
 
-/**
- * Computes 121 points along a planet's true 3D tilted elliptical orbit,
- * calibrated smoothly against live ephemeris so the planet sphere sits
- * with zero visual gap directly on its own orbit line.
- */
 function computeTiltedOrbitPoints(
   body: Exclude<SolarSystemBodyId, 'Sun' | 'Moon'>,
   liveLonDeg: number,
@@ -189,36 +173,105 @@ function computeTiltedOrbitPoints(
 }
 
 /**
- * Local horizontal sky-dome vector strictly from engine-provided (azimuthDeg, altitudeDeg).
+ * Real-time 3D Procedural GLSL Solar Plasma Photosphere Shader.
+ * Samples 3D object-space coordinates directly -> ZERO pole pinching, ZERO polka-dot texture artifacts!
  */
-function localSkyDomeVector(
-  azimuthDeg: number,
-  altitudeDeg: number,
-  radius: number,
-  isSouthernFlip: boolean,
-): THREE.Vector3 {
-  const azRad = (azimuthDeg * Math.PI) / 180;
-  const altRad = (altitudeDeg * Math.PI) / 180;
-  const horiz = radius * Math.cos(altRad);
-  const northSign = isSouthernFlip ? -1 : 1;
-  return new THREE.Vector3(
-    -horiz * Math.sin(azRad),
-    radius * Math.sin(altRad),
-    northSign * horiz * Math.cos(azRad),
-  );
+function createSolarPlasmaMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+    },
+    vertexShader: `
+      varying vec3 vObjPos;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+      void main() {
+        vObjPos = normalize(position);
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vNormalView = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec3 vObjPos;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+
+      float hash3(vec3 p) {
+        p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+
+      float noise3(vec3 x) {
+        vec3 i = floor(x);
+        vec3 f = fract(x);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(
+            mix(hash3(i + vec3(0.0, 0.0, 0.0)), hash3(i + vec3(1.0, 0.0, 0.0)), f.x),
+            mix(hash3(i + vec3(0.0, 1.0, 0.0)), hash3(i + vec3(1.0, 1.0, 0.0)), f.x),
+            f.y
+          ),
+          mix(
+            mix(hash3(i + vec3(0.0, 0.0, 1.0)), hash3(i + vec3(1.0, 0.0, 1.0)), f.x),
+            mix(hash3(i + vec3(0.0, 1.0, 1.0)), hash3(i + vec3(1.0, 1.0, 1.0)), f.x),
+            f.y
+          ),
+          f.z
+        );
+      }
+
+      float fbm(vec3 p) {
+        float v = 0.0;
+        float a = 0.52;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise3(p);
+          p = p * 2.07 + vec3(0.13, -0.17, 0.21);
+          a *= 0.48;
+        }
+        return v;
+      }
+
+      void main() {
+        vec3 p = vObjPos * 3.4;
+        float drift = uTime * 0.16;
+        float n1 = fbm(p + vec3(drift, -drift * 0.6, drift * 0.4));
+        float n2 = fbm(p * 1.9 + vec3(-drift * 0.7, n1 * 1.4, drift * 0.5));
+        float plasma = clamp(n1 * 0.55 + n2 * 0.55, 0.0, 1.0);
+
+        vec3 deepOrange = vec3(0.86, 0.34, 0.08);
+        vec3 goldPlasma = vec3(0.99, 0.69, 0.24);
+        vec3 brightCore = vec3(1.0, 0.96, 0.78);
+
+        vec3 col = mix(deepOrange, goldPlasma, smoothstep(0.24, 0.64, plasma));
+        col = mix(col, brightCore, smoothstep(0.62, 0.92, plasma));
+
+        // Authentic solar limb darkening + incandescent corona rim
+        float ndotv = clamp(dot(normalize(vNormalView), normalize(vViewDir)), 0.0, 1.0);
+        float limb = pow(ndotv, 0.35);
+        float coronaRim = pow(1.0 - ndotv, 2.6);
+        col = col * (0.76 + 0.32 * limb) + vec3(1.0, 0.78, 0.36) * coronaRim * 0.55;
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
 }
 
-function createGlowTexture(): THREE.CanvasTexture {
+function createGlowTexture(innerRgb = '255, 250, 224', midRgb = '246, 188, 92', outerRgb = '218, 126, 42'): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 160;
   canvas.height = 160;
   const ctx = canvas.getContext('2d');
   if (ctx) {
     const g = ctx.createRadialGradient(80, 80, 2, 80, 80, 80);
-    g.addColorStop(0, 'rgba(255, 252, 232, 1)');
-    g.addColorStop(0.22, 'rgba(250, 206, 118, 0.88)');
-    g.addColorStop(0.55, 'rgba(222, 148, 62, 0.28)');
-    g.addColorStop(1, 'rgba(222, 148, 62, 0)');
+    g.addColorStop(0, `rgba(${innerRgb}, 1)`);
+    g.addColorStop(0.24, `rgba(${midRgb}, 0.82)`);
+    g.addColorStop(0.56, `rgba(${outerRgb}, 0.24)`);
+    g.addColorStop(1, `rgba(${outerRgb}, 0)`);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 160, 160);
   }
@@ -228,140 +281,151 @@ function createGlowTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Procedural offscreen planet textures for crisp astronomical richness with zero external assets.
+ * Smooth 3D-harmonic seamless spherical value noise (pole-safe! evaluates on unit sphere (x,y,z)).
  */
-function createPlanetTexture(body: SolarSystemBodyId): THREE.CanvasTexture {
+function sphereNoise(nx: number, ny: number, nz: number, seed: number): number {
+  const a = Math.sin(nx * 5.2 + ny * 3.1 + seed) * Math.cos(nz * 4.7 - ny * 2.8 + seed * 1.3);
+  const b = Math.sin(nx * 11.4 - nz * 9.6 + seed * 2.1) * Math.cos(ny * 10.3 + nx * 6.5);
+  const c = Math.sin((nx + ny + nz) * 18.0 + seed * 0.7) * 0.35;
+  return 0.5 + 0.3 * a + 0.14 * b + 0.06 * c;
+}
+
+/**
+ * High-resolution pole-safe seamless spherical CanvasTexture generator for every planet.
+ * Evaluates in 3D sphere coordinates (nx, ny, nz) so there is ZERO seam and ZERO pole pinching!
+ */
+function createPlanetTexture(body: Exclude<SolarSystemBodyId, 'Sun'>): THREE.CanvasTexture {
+  const W = 256;
+  const H = 128;
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 128;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    if (body === 'Sun') {
-      const g = ctx.createLinearGradient(0, 0, 0, 128);
-      g.addColorStop(0, '#ffd884');
-      g.addColorStop(0.5, '#fff3c4');
-      g.addColorStop(1, '#f4b459');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 256, 128);
-      for (let i = 0; i < 95; i += 1) {
-        const x = (i * 53) % 256;
-        const y = (i * 29) % 128;
-        const r = 4 + (i % 9);
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 248, 210, 0.34)' : 'rgba(224, 134, 42, 0.28)';
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else if (body === 'Earth') {
-      const g = ctx.createLinearGradient(0, 0, 0, 128);
-      g.addColorStop(0, '#c8e0ec');
-      g.addColorStop(0.14, '#245d8a');
-      g.addColorStop(0.5, '#1d4f7c');
-      g.addColorStop(0.86, '#245d8a');
-      g.addColorStop(1, '#d2e4ee');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 256, 128);
-      // Stylized continents
-      ctx.fillStyle = 'rgba(86, 152, 112, 0.85)';
-      const blobs = [
-        [52, 46, 26, 15],
-        [90, 74, 18, 22],
-        [154, 48, 34, 18],
-        [178, 72, 20, 14],
-        [218, 86, 16, 11],
-      ] as const;
-      for (const [bx, by, rx, ry] of blobs) {
-        ctx.beginPath();
-        ctx.ellipse(bx, by, rx, ry, 0.25, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // Subtle cloud wisps
-      ctx.fillStyle = 'rgba(244, 250, 255, 0.36)';
-      for (let i = 0; i < 16; i += 1) {
-        ctx.beginPath();
-        ctx.ellipse((i * 39) % 256, 22 + ((i * 19) % 84), 22, 4.5, 0.1, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else if (body === 'Jupiter') {
-      const bands = ['#c8a882', '#e8d5b8', '#b87c52', '#ecdcc2', '#a86944', '#dec6a4', '#b8865e'];
-      bands.forEach((col, i) => {
-        ctx.fillStyle = col;
-        ctx.fillRect(0, (i / bands.length) * 128, 256, 128 / bands.length + 2);
-      });
-      // Great Red Spot
-      ctx.fillStyle = 'rgba(196, 86, 56, 0.82)';
-      ctx.beginPath();
-      ctx.ellipse(158, 78, 16, 8.5, -0.08, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (body === 'Saturn') {
-      const bands = ['#cfb582', '#e8d4a2', '#bfa06a', '#ebd9ad', '#c8a972', '#dfc690'];
-      bands.forEach((col, i) => {
-        ctx.fillStyle = col;
-        ctx.fillRect(0, (i / bands.length) * 128, 256, 128 / bands.length + 2);
-      });
-    } else if (body === 'Mars') {
-      ctx.fillStyle = '#c46542';
-      ctx.fillRect(0, 0, 256, 128);
-      ctx.fillStyle = 'rgba(138, 56, 32, 0.55)';
-      for (let i = 0; i < 18; i += 1) {
-        ctx.beginPath();
-        ctx.ellipse((i * 43) % 256, 24 + ((i * 23) % 80), 18, 9, 0.3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.fillStyle = 'rgba(246, 236, 224, 0.72)';
-      ctx.fillRect(0, 0, 256, 9);
-      ctx.fillRect(0, 120, 256, 8);
-    } else if (body === 'Venus') {
-      const g = ctx.createLinearGradient(0, 0, 0, 128);
-      g.addColorStop(0, '#e5cf9c');
-      g.addColorStop(0.5, '#f2e4c2');
-      g.addColorStop(1, '#cfb37c');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 256, 128);
-      ctx.fillStyle = 'rgba(255, 246, 220, 0.28)';
-      for (let i = 0; i < 9; i += 1) {
-        ctx.fillRect(0, i * 14, 256, 5);
-      }
-    } else if (body === 'Uranus') {
-      const g = ctx.createLinearGradient(0, 0, 0, 128);
-      g.addColorStop(0, '#a8e4ea');
-      g.addColorStop(0.5, '#7bc8d4');
-      g.addColorStop(1, '#5ca8b8');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 256, 128);
-    } else if (body === 'Neptune') {
-      const g = ctx.createLinearGradient(0, 0, 0, 128);
-      g.addColorStop(0, '#4f7ed4');
-      g.addColorStop(0.5, '#345eb8');
-      g.addColorStop(1, '#264796');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 256, 128);
-      ctx.fillStyle = 'rgba(130, 178, 255, 0.25)';
-      ctx.fillRect(0, 38, 256, 8);
-      ctx.fillRect(0, 74, 256, 6);
-    } else if (body === 'Pluto') {
-      ctx.fillStyle = '#9c8672';
-      ctx.fillRect(0, 0, 256, 128);
-      // Tombaugh Regio pale ice heart
-      ctx.fillStyle = 'rgba(232, 222, 206, 0.72)';
-      ctx.beginPath();
-      ctx.ellipse(128, 66, 26, 20, -0.15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(110, 78, 58, 0.5)';
-      ctx.beginPath();
-      ctx.ellipse(72, 74, 28, 16, 0.1, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      // Mercury / Moon cratered silver
-      ctx.fillStyle = body === 'Moon' ? '#cfd8e4' : '#9aa8b8';
-      ctx.fillRect(0, 0, 256, 128);
-      ctx.fillStyle = 'rgba(72, 82, 96, 0.35)';
-      for (let i = 0; i < 28; i += 1) {
-        ctx.beginPath();
-        ctx.arc((i * 37) % 256, (i * 23) % 128, 4 + (i % 7), 0, Math.PI * 2);
-        ctx.fill();
+    const img = ctx.createImageData(W, H);
+    const data = img.data;
+
+    for (let y = 0; y < H; y += 1) {
+      const v = (y + 0.5) / H;
+      const theta = v * Math.PI; // 0 = north pole, PI = south pole
+      const sinT = Math.sin(theta);
+      const ny = Math.cos(theta);
+      const absLat = Math.abs(ny);
+
+      for (let x = 0; x < W; x += 1) {
+        const u = (x + 0.5) / W;
+        const phi = u * Math.PI * 2;
+        const nx = sinT * Math.cos(phi);
+        const nz = sinT * Math.sin(phi);
+
+        let r = 160;
+        let g = 160;
+        let b = 160;
+
+        if (body === 'Earth') {
+          const cont = sphereNoise(nx * 0.9, ny * 0.9, nz * 0.9, 1.4);
+          const cloud = sphereNoise(nx * 1.6 + 0.4, ny * 1.5, nz * 1.6, 8.2);
+          if (absLat > 0.87 + (cont - 0.5) * 0.08) {
+            r = 224; g = 236; b = 244; // Polar ice
+          } else if (cont > 0.54) {
+            const arid = sphereNoise(nx * 1.8, ny * 1.8, nz * 1.8, 3.7);
+            r = 72 + arid * 92;
+            g = 128 + (1 - arid) * 32;
+            b = 76 + arid * 16;
+          } else {
+            const depth = Math.max(0, Math.min(1, cont / 0.54));
+            r = 18 + depth * 22;
+            g = 64 + depth * 48;
+            b = 118 + depth * 46;
+          }
+          if (cloud > 0.63) {
+            const ca = Math.min(0.75, (cloud - 0.63) * 3.2);
+            r = r * (1 - ca) + 242 * ca;
+            g = g * (1 - ca) + 248 * ca;
+            b = b * (1 - ca) + 255 * ca;
+          }
+        } else if (body === 'Jupiter') {
+          const swirl = (sphereNoise(nx * 1.7, ny * 2.4, nz * 1.7, 2.2) - 0.5) * 0.14;
+          const bandY = ny + swirl;
+          const b1 = Math.sin(bandY * 18.0);
+          const b2 = Math.cos(bandY * 9.5 + 0.6);
+          const mix = 0.5 + 0.32 * b1 + 0.18 * b2;
+          r = 168 + mix * 74;
+          g = 118 + mix * 94;
+          b = 84 + mix * 86;
+          // Soft Great Red Spot
+          const dSpot = Math.hypot((u - 0.62) * 3.2, (v - 0.62) * 5.8);
+          if (dSpot < 0.36) {
+            const sf = Math.cos((dSpot / 0.36) * Math.PI * 0.5);
+            const s2 = sf * sf;
+            r = r * (1 - s2 * 0.72) + 206 * s2 * 0.72;
+            g = g * (1 - s2 * 0.72) + 92 * s2 * 0.72;
+            b = b * (1 - s2 * 0.72) + 60 * s2 * 0.72;
+          }
+        } else if (body === 'Saturn') {
+          const swirl = (sphereNoise(nx * 1.4, ny * 2.0, nz * 1.4, 4.1) - 0.5) * 0.06;
+          const b1 = Math.sin((ny + swirl) * 14.0);
+          const mix = 0.5 + 0.35 * b1;
+          r = 192 + mix * 48;
+          g = 166 + mix * 52;
+          b = 114 + mix * 50;
+        } else if (body === 'Mars') {
+          const n = sphereNoise(nx * 1.4, ny * 1.4, nz * 1.4, 5.5);
+          if (absLat > 0.91) {
+            r = 236; g = 226; b = 216;
+          } else {
+            r = 148 + n * 76;
+            g = 68 + n * 50;
+            b = 42 + n * 28;
+          }
+        } else if (body === 'Venus') {
+          const n = sphereNoise(nx * 1.3, ny * 2.1, nz * 1.3, 6.4);
+          const band = 0.5 + 0.5 * Math.sin(ny * 8.0 + n * 3.2);
+          r = 212 + band * 34;
+          g = 186 + band * 40;
+          b = 132 + band * 44;
+        } else if (body === 'Mercury' || body === 'Moon') {
+          const n = sphereNoise(nx * 2.3, ny * 2.3, nz * 2.3, body === 'Moon' ? 9.1 : 3.3);
+          const fine = sphereNoise(nx * 4.5, ny * 4.5, nz * 4.5, 1.9);
+          const shade = 0.45 + n * 0.38 + (fine - 0.5) * 0.22;
+          if (body === 'Moon') {
+            r = 152 + shade * 82;
+            g = 158 + shade * 82;
+            b = 168 + shade * 82;
+          } else {
+            r = 128 + shade * 76;
+            g = 134 + shade * 74;
+            b = 144 + shade * 72;
+          }
+        } else if (body === 'Uranus') {
+          const band = 0.5 + 0.5 * Math.cos(ny * 5.0);
+          r = 116 + band * 56;
+          g = 202 + band * 34;
+          b = 216 + band * 28;
+        } else if (body === 'Neptune') {
+          const n = sphereNoise(nx * 1.6, ny * 2.4, nz * 1.6, 7.7);
+          const band = 0.5 + 0.5 * Math.sin(ny * 10.0 + n * 2.0);
+          r = 44 + band * 42;
+          g = 86 + band * 58;
+          b = 176 + band * 56;
+        } else {
+          // Pluto: organic frozen nitrogen heart + dark tholin plains
+          const n = sphereNoise(nx * 1.5, ny * 1.5, nz * 1.5, 2.8);
+          const dHeart = Math.hypot((u - 0.5) * 3.4, (v - 0.52) * 3.2);
+          const heart = dHeart < 0.45 ? Math.pow(Math.cos((dHeart / 0.45) * Math.PI * 0.5), 1.6) : 0;
+          r = (118 + n * 62) * (1 - heart * 0.72) + 232 * heart * 0.72;
+          g = (96 + n * 52) * (1 - heart * 0.72) + 220 * heart * 0.72;
+          b = (82 + n * 44) * (1 - heart * 0.72) + 204 * heart * 0.72;
+        }
+
+        const idx = (y * W + x) * 4;
+        data[idx] = Math.max(0, Math.min(255, Math.round(r)));
+        data[idx + 1] = Math.max(0, Math.min(255, Math.round(g)));
+        data[idx + 2] = Math.max(0, Math.min(255, Math.round(b)));
+        data[idx + 3] = 255;
       }
     }
+    ctx.putImageData(img, 0, 0);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -435,7 +499,7 @@ function createTextSprite(
     depthTest: false,
   });
   const sprite = new THREE.Sprite(material);
-  sprite.scale.set(1.18, 0.33, 1);
+  sprite.scale.set(1.16, 0.32, 1);
   return sprite;
 }
 
@@ -478,21 +542,12 @@ function buildStarfield(): THREE.Points {
 interface DynamicSolarNode {
   mesh: THREE.Mesh;
   label: THREE.Sprite;
-  selectionRing: THREE.Mesh;
+  selectionHalo: THREE.Sprite;
   orbitLine: THREE.Line;
   orbitAttr: THREE.BufferAttribute;
   dropLine: THREE.Line;
   dropAttr: THREE.BufferAttribute;
   footRing: THREE.Mesh;
-}
-
-interface EarthSkyBodyBeacon {
-  body: ClassicalSevenBodyId;
-  beacon: THREE.Mesh;
-  label: THREE.Sprite;
-  rayLine: THREE.Line;
-  rayAttr: THREE.BufferAttribute;
-  rayMat: THREE.LineBasicMaterial;
 }
 
 function buildUnifiedArmillaryFrame(scene: THREE.Scene): void {
@@ -513,7 +568,7 @@ function buildUnifiedArmillaryFrame(scene: THREE.Scene): void {
     metalness: 0.55,
     roughness: 0.4,
     transparent: true,
-    opacity: 0.46,
+    opacity: 0.42,
   });
 
   // 1. Primary Double Bronze Ecliptic Ring
@@ -525,7 +580,7 @@ function buildUnifiedArmillaryFrame(scene: THREE.Scene): void {
   ringInner.rotation.x = Math.PI / 2;
   scene.add(ringInner);
 
-  // 2. Tilted 23.44° Celestial Equator Ring (pierces Ecliptic at 春分 0° & 秋分 180°)
+  // 2. Tilted 23.44° Celestial Equator Ring
   const celestialEquator = new THREE.Mesh(
     new THREE.TorusGeometry(outerR + 0.12, 0.016, 12, 160),
     equatorMat,
@@ -533,7 +588,7 @@ function buildUnifiedArmillaryFrame(scene: THREE.Scene): void {
   celestialEquator.rotation.x = Math.PI / 2 - OBLIQUITY_RAD;
   scene.add(celestialEquator);
 
-  // 3. Subtle Equinox & Solstice crosshair axes
+  // 3. Subtle Equinox & Solstice axes
   const axisMat = new THREE.LineBasicMaterial({
     color: 0x72a1c9,
     transparent: true,
@@ -582,7 +637,7 @@ function buildUnifiedArmillaryFrame(scene: THREE.Scene): void {
     const midRad = ((i * 30 + 15) * Math.PI) / 180;
     const glyph = ZODIAC_GLYPHS[sector.zodiacId as keyof typeof ZODIAC_GLYPHS];
     const zSp = createTextSprite(`${glyph} ${sector.zodiacCn.slice(0, 2)}`, '#d9c59d', 21);
-    zSp.position.set(Math.cos(midRad) * 6.52, 0.14, -Math.sin(midRad) * 6.52);
+    zSp.position.set(Math.cos(midRad) * 6.5, 0.16, -Math.sin(midRad) * 6.5);
     zSp.scale.set(0.92, 0.27, 1);
     scene.add(zSp);
   }
@@ -591,148 +646,25 @@ function buildUnifiedArmillaryFrame(scene: THREE.Scene): void {
   for (const term of CARDINAL_SOLAR_TERMS) {
     const rad = (term.deg * Math.PI) / 180;
     const sp = createTextSprite(term.label, '#f3d89c', 23, 'rgba(13, 17, 25, 0.88)');
-    sp.position.set(Math.cos(rad) * 7.02, 0.44, -Math.sin(rad) * 7.02);
+    sp.position.set(Math.cos(rad) * 7.08, 0.48, -Math.sin(rad) * 7.08);
     sp.scale.set(1.18, 0.33, 1);
     scene.add(sp);
   }
 
-  // 7. Subtle Outer Later-Heaven Bagua Directional Halo
+  // 7. Cleanly Spaced Outer Later-Heaven Bagua Halo (well clear of Zodiac labels)
   for (const bg of BAGUA_OUTER_ITEMS) {
     const rad = (bg.deg * Math.PI) / 180;
     const sp = createTextSprite(
       `${bg.glyph} ${bg.name}`,
       '#b89a66',
-      19,
+      18,
       'rgba(10, 13, 20, 0.56)',
       'rgba(184, 154, 102, 0.24)',
     );
-    sp.position.set(Math.cos(rad) * 7.42, -0.34, -Math.sin(rad) * 7.42);
-    sp.scale.set(0.76, 0.22, 1);
+    sp.position.set(Math.cos(rad) * 7.68, -0.52, -Math.sin(rad) * 7.68);
+    sp.scale.set(0.74, 0.21, 1);
     scene.add(sp);
   }
-}
-
-function buildEarthLocalSkyDome(isSouthernFlip: boolean): {
-  root: THREE.Group;
-  detailGroup: THREE.Group;
-  beacons: EarthSkyBodyBeacon[];
-} {
-  const root = new THREE.Group();
-  const detailGroup = new THREE.Group();
-  root.add(detailGroup);
-
-  // Subtle always-visible jade birth-origin halo around Earth even in wide solar-system panorama
-  const miniHalo = new THREE.Mesh(
-    new THREE.TorusGeometry(0.27, 0.012, 8, 48),
-    new THREE.MeshBasicMaterial({ color: 0x64bfa8, transparent: true, opacity: 0.6 }),
-  );
-  miniHalo.rotation.x = Math.PI / 2;
-  root.add(miniHalo);
-
-  // Full Local Birth Horizon Sky Dome (blooms open seamlessly when camera dives to Earth!)
-  const horizonRing = new THREE.Mesh(
-    new THREE.TorusGeometry(EARTH_DOME_RADIUS, 0.018, 12, 96),
-    new THREE.MeshStandardMaterial({
-      color: 0xd4b274,
-      metalness: 0.72,
-      roughness: 0.32,
-      transparent: true,
-      opacity: 0.85,
-    }),
-  );
-  horizonRing.rotation.x = Math.PI / 2;
-  detailGroup.add(horizonRing);
-
-  const horizonDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(EARTH_DOME_RADIUS, 64),
-    new THREE.MeshBasicMaterial({
-      color: 0x162231,
-      transparent: true,
-      opacity: 0.22,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    }),
-  );
-  horizonDisc.rotation.x = -Math.PI / 2;
-  detailGroup.add(horizonDisc);
-
-  // Meridian Arch (Zenith <-> Nadir) & Prime Vertical Arch
-  const archMat = new THREE.MeshBasicMaterial({
-    color: 0x79a7cc,
-    transparent: true,
-    opacity: 0.34,
-  });
-  const meridian = new THREE.Mesh(new THREE.TorusGeometry(EARTH_DOME_RADIUS, 0.008, 8, 96), archMat);
-  meridian.rotation.y = Math.PI / 2;
-  detailGroup.add(meridian);
-
-  const primeVertical = new THREE.Mesh(
-    new THREE.TorusGeometry(EARTH_DOME_RADIUS, 0.007, 8, 96),
-    new THREE.MeshBasicMaterial({ color: 0xc9a66b, transparent: true, opacity: 0.24 }),
-  );
-  detailGroup.add(primeVertical);
-
-  // Cardinal Direction Badges (Honoring Southern Hemisphere flip)
-  const northZ = isSouthernFlip ? -EARTH_DOME_RADIUS - 0.16 : EARTH_DOME_RADIUS + 0.16;
-  const southZ = -northZ;
-  const cardinals: Array<{ label: string; pos: [number, number, number]; color: string }> = [
-    { label: '东 · ASC', pos: [-EARTH_DOME_RADIUS - 0.2, 0.06, 0], color: '#f3d494' },
-    { label: '西 · DSC', pos: [EARTH_DOME_RADIUS + 0.2, 0.06, 0], color: '#c4b89e' },
-    { label: isSouthernFlip ? '北 · 中天侧' : '南 · 中天侧', pos: [0, 0.06, southZ], color: '#79c2ae' },
-    { label: isSouthernFlip ? '南 · 极轴侧' : '北 · 极轴侧', pos: [0, 0.06, northZ], color: '#8db4d8' },
-    { label: '天顶 · MC', pos: [0, EARTH_DOME_RADIUS + 0.14, 0], color: '#f0d290' },
-  ];
-  for (const c of cardinals) {
-    const sp = createTextSprite(
-      c.label,
-      c.color,
-      20,
-      'rgba(10, 14, 22, 0.84)',
-      'rgba(212, 178, 116, 0.42)',
-    );
-    sp.position.set(c.pos[0], c.pos[1], c.pos[2]);
-    sp.scale.set(0.68, 0.2, 1);
-    detailGroup.add(sp);
-  }
-
-  // 7 Classical Planets projected onto Earth's Local Birth Sky Dome
-  const beacons: EarthSkyBodyBeacon[] = CLASSICAL_SEVEN_ORDER.map((body) => {
-    const meta = BODY_DISPLAY_META[body];
-    const col = new THREE.Color(meta.color);
-    const beacon = new THREE.Mesh(
-      new THREE.SphereGeometry(body === 'Sun' ? 0.075 : 0.056, 16, 12),
-      new THREE.MeshBasicMaterial({ color: col }),
-    );
-    beacon.userData = { bodyId: body };
-    detailGroup.add(beacon);
-
-    const label = createTextSprite(
-      `${meta.glyph}${meta.westernCn}`,
-      '#f4ecdc',
-      20,
-      'rgba(11, 15, 22, 0.84)',
-      'rgba(212, 178, 116, 0.45)',
-    );
-    label.scale.set(0.58, 0.18, 1);
-    detailGroup.add(label);
-
-    const rayPositions = new Float32Array(6);
-    const rayGeom = new THREE.BufferGeometry();
-    const rayAttr = new THREE.BufferAttribute(rayPositions, 3);
-    rayGeom.setAttribute('position', rayAttr);
-    const rayMat = new THREE.LineBasicMaterial({
-      color: 0xe6c178,
-      transparent: true,
-      opacity: 0.65,
-    });
-    const rayLine = new THREE.Line(rayGeom, rayMat);
-    detailGroup.add(rayLine);
-
-    return { body, beacon, label, rayLine, rayAttr, rayMat };
-  });
-
-  detailGroup.visible = false;
-  return { root, detailGroup, beacons };
 }
 
 function disposeSceneResources(scene: THREE.Scene): void {
@@ -766,39 +698,31 @@ function disposeSceneResources(scene: THREE.Scene): void {
 
 export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
   ephemeris,
-  wheelAlignment,
   selectedBody,
   onSelectBody,
-  cameraMode,
-  onChangeCameraMode,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [internalPreset, setInternalPreset] = useState<SolarSystemCameraPreset>('panorama45');
-  const activePreset = cameraMode ?? internalPreset;
+  const [cameraPreset, setCameraPreset] = useState<SolarSystemCameraPreset>('panorama45');
   const [webglReady, setWebglReady] = useState<boolean>(() => canInitializeWebGL());
   const [touchRotateEnabled, setTouchRotateEnabled] = useState<boolean>(false);
 
-  const activePresetRef = useRef<SolarSystemCameraPreset>(activePreset);
-  activePresetRef.current = activePreset;
+  const cameraPresetRef = useRef<SolarSystemCameraPreset>(cameraPreset);
+  cameraPresetRef.current = cameraPreset;
   const touchRotateRef = useRef<boolean>(touchRotateEnabled);
   touchRotateRef.current = touchRotateEnabled;
   const onSelectBodyRef = useRef(onSelectBody);
   onSelectBodyRef.current = onSelectBody;
-  const onChangeCameraModeRef = useRef(onChangeCameraMode);
-  onChangeCameraModeRef.current = onChangeCameraMode;
   const ephemerisRef = useRef(ephemeris);
   ephemerisRef.current = ephemeris;
-  const isSouthernFlip = wheelAlignment.compassOrientation.isSouthernFlip;
 
   const sceneRef = useRef<{
     camera: THREE.PerspectiveCamera;
     controls: OrbitControls;
     domElement: HTMLCanvasElement;
     targetCamPos: THREE.Vector3 | null;
-    targetLookAt: THREE.Vector3;
-    earthDiveMix: number;
-    sunSelectionRing: THREE.Mesh;
-    moonSelectionRing: THREE.Mesh;
+    sunMaterial: THREE.ShaderMaterial;
+    sunSelectionHalo: THREE.Sprite;
+    moonSelectionHalo: THREE.Sprite;
     sunMesh: THREE.Mesh;
     sunGlow: THREE.Sprite;
     planetNodes: Map<Exclude<SolarSystemBodyId, 'Sun' | 'Moon'>, DynamicSolarNode>;
@@ -806,19 +730,9 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
     moonOrbit: THREE.Line;
     earthSunRayAttr: THREE.BufferAttribute;
     earthSunRayPositions: Float32Array;
-    earthDomeRoot: THREE.Group;
-    earthDomeDetail: THREE.Group;
-    earthSkyBeacons: EarthSkyBodyBeacon[];
   } | null>(null);
 
-  const setPresetUnified = (next: SolarSystemCameraPreset) => {
-    if (cameraMode === undefined) {
-      setInternalPreset(next);
-    }
-    onChangeCameraModeRef.current?.(next);
-  };
-
-  // Sync mobile touch-action directly on WebGL <canvas> (OrbitControls overrides canvas.style.touchAction!)
+  // Sync mobile touch-action directly on WebGL <canvas>
   useEffect(() => {
     const st = sceneRef.current;
     if (!st) return;
@@ -829,26 +743,6 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
     st.controls.enabled = allowControls;
     st.domElement.style.touchAction = allowControls ? 'none' : 'pan-y';
   }, [touchRotateEnabled]);
-
-  // Smooth camera transition whenever cameraMode / activePreset changes
-  useEffect(() => {
-    const st = sceneRef.current;
-    if (!st) return;
-    if (activePreset === 'earth_sky') {
-      const earthNode = st.planetNodes.get('Earth');
-      const ePos = earthNode ? earthNode.mesh.position.clone() : new THREE.Vector3(2.2, 0, 0);
-      st.targetLookAt.copy(ePos);
-      st.targetCamPos = ePos.clone().add(new THREE.Vector3(0.28, 1.32, 2.38));
-      st.controls.minDistance = 1.45;
-      st.controls.maxDistance = 8.5;
-    } else {
-      const [x, y, z] = CAMERA_PRESETS[activePreset].pos;
-      st.targetLookAt.set(0, 0, 0);
-      st.targetCamPos = new THREE.Vector3(x, y, z);
-      st.controls.minDistance = 5.2;
-      st.controls.maxDistance = 23;
-    }
-  }, [activePreset]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -872,20 +766,20 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.16;
+    renderer.toneMappingExposure = 1.12;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 160);
-    const initPos = CAMERA_PRESETS.panorama45.pos;
+    const initPos = CAMERA_PRESETS[cameraPresetRef.current].pos;
     camera.position.set(initPos[0], initPos[1], initPos[2]);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.068;
     controls.enablePan = false;
-    controls.minDistance = 5.2;
+    controls.minDistance = 4.6;
     controls.maxDistance = 23;
     controls.target.set(0, 0, 0);
     const isCoarse =
@@ -896,11 +790,11 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
     renderer.domElement.style.touchAction = allowControls ? 'none' : 'pan-y';
     controls.update();
 
-    scene.add(new THREE.AmbientLight(0xdcd6c8, 0.68));
-    const sunLight = new THREE.PointLight(0xffe1a4, 2.5, 38, 0.85);
+    scene.add(new THREE.AmbientLight(0xdcd6c8, 0.65));
+    const sunLight = new THREE.PointLight(0xffdfa0, 2.8, 42, 0.78);
     sunLight.position.set(0, 0, 0);
     scene.add(sunLight);
-    const rimLight = new THREE.DirectionalLight(0x7caad4, 0.58);
+    const rimLight = new THREE.DirectionalLight(0x7caad4, 0.55);
     rimLight.position.set(-9, 12, -9);
     scene.add(rimLight);
 
@@ -908,33 +802,37 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
     buildUnifiedArmillaryFrame(scene);
 
     const clickableMeshes: THREE.Object3D[] = [];
+    const selectGlowTex = createGlowTexture('255, 248, 220', '244, 212, 134', '214, 164, 72');
 
-    // 1. Textured Radiant Sun at Heliocentric Origin (0, 0, 0)
-    const sunMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.56, 40, 32),
-      new THREE.MeshBasicMaterial({ map: createPlanetTexture('Sun') }),
-    );
+    // 1. Real-Time GLSL Fiery Solar Plasma Sun at Heliocentric Origin (0, 0, 0)
+    const sunMaterial = createSolarPlasmaMaterial();
+    const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(0.58, 48, 36), sunMaterial);
     sunMesh.userData = { bodyId: 'Sun' as SolarSystemBodyId };
     scene.add(sunMesh);
     clickableMeshes.push(sunMesh);
 
     const sunGlow = new THREE.Sprite(
       new THREE.SpriteMaterial({
-        map: createGlowTexture(),
+        map: createGlowTexture('255, 246, 206', '248, 174, 72', '214, 96, 28'),
         blending: THREE.AdditiveBlending,
         transparent: true,
         depthWrite: false,
       }),
     );
-    sunGlow.scale.set(2.75, 2.75, 1);
+    sunGlow.scale.set(2.95, 2.95, 1);
     scene.add(sunGlow);
 
-    const sunSelectionRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.78, 0.02, 10, 48),
-      new THREE.MeshBasicMaterial({ color: 0xf5d68a }),
+    const sunSelectionHalo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: selectGlowTex,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        opacity: 0.45,
+        depthWrite: false,
+      }),
     );
-    sunSelectionRing.rotation.x = Math.PI / 2;
-    scene.add(sunSelectionRing);
+    sunSelectionHalo.scale.set(1.9, 1.9, 1);
+    scene.add(sunSelectionHalo);
 
     // 2. Solar System Planets + True 3D Tilted Elliptical Orbits + Ecliptic Drop-Stems
     const planetNodes = new Map<Exclude<SolarSystemBodyId, 'Sun' | 'Moon'>, DynamicSolarNode>();
@@ -1020,18 +918,17 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
       const mat = new THREE.MeshStandardMaterial({
         map: planetTex,
         emissive: new THREE.Color(meta.color),
-        emissiveIntensity: isOuter ? 0.14 : 0.18,
-        roughness: body === 'Earth' ? 0.42 : 0.5,
-        metalness: 0.12,
+        emissiveIntensity: isOuter ? 0.1 : 0.12,
+        roughness: body === 'Earth' ? 0.46 : 0.58,
+        metalness: 0.08,
       });
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(sphereR, 32, 24), mat);
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(sphereR, 36, 28), mat);
       mesh.userData = { bodyId: body };
       scene.add(mesh);
       clickableMeshes.push(mesh);
 
       if (body === 'Saturn') {
         const ringGeom = new THREE.RingGeometry(0.3, 0.54, 64);
-        // Remap radial UVs so linear Cassini texture wraps smoothly from inner to outer edge
         const posAttr = ringGeom.attributes.position as THREE.BufferAttribute;
         const uvAttr = ringGeom.attributes.uv as THREE.BufferAttribute;
         for (let vi = 0; vi < posAttr.count; vi += 1) {
@@ -1067,13 +964,19 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
         mesh.add(uRing);
       }
 
-      const selectionRing = new THREE.Mesh(
-        new THREE.TorusGeometry(sphereR + 0.11, 0.018, 10, 48),
-        new THREE.MeshBasicMaterial({ color: 0xf4d68c }),
+      // Soft luminous additive selection aura (so non-ringed planets never look like mini Saturns!)
+      const selectionHalo = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: selectGlowTex,
+          blending: THREE.AdditiveBlending,
+          transparent: true,
+          opacity: 0.72,
+          depthWrite: false,
+        }),
       );
-      selectionRing.rotation.x = Math.PI / 2;
-      selectionRing.visible = false;
-      mesh.add(selectionRing);
+      selectionHalo.scale.set(sphereR * 4.4, sphereR * 4.4, 1);
+      selectionHalo.visible = false;
+      mesh.add(selectionHalo);
 
       const labelText =
         body === 'Pluto' ? `${meta.glyph} ${meta.westernCn} · 17°倾角` : `${meta.glyph} ${meta.westernCn}`;
@@ -1089,7 +992,7 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
       planetNodes.set(body, {
         mesh,
         label,
-        selectionRing,
+        selectionHalo,
         orbitLine,
         orbitAttr,
         dropLine,
@@ -1098,7 +1001,7 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
       });
     }
 
-    // 3. Earth -> Moon Mini-Satellite + Unified 3D Local Birth Sky Dome
+    // 3. Earth -> Moon Mini-Satellite + Subtle Sun-Earth Sightline
     const moonOrbitPts: THREE.Vector3[] = [];
     for (let deg = 0; deg <= 360; deg += 8) {
       const r = (deg * Math.PI) / 180;
@@ -1111,33 +1014,32 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
         dashSize: 0.09,
         gapSize: 0.08,
         transparent: true,
-        opacity: 0.36,
+        opacity: 0.34,
       }),
     );
     moonOrbit.computeLineDistances();
     scene.add(moonOrbit);
 
     const moonMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.068, 20, 16),
-      new THREE.MeshStandardMaterial({ map: createPlanetTexture('Moon'), roughness: 0.72 }),
+      new THREE.SphereGeometry(0.068, 22, 18),
+      new THREE.MeshStandardMaterial({ map: createPlanetTexture('Moon'), roughness: 0.78 }),
     );
     moonMesh.userData = { bodyId: 'Moon' as SolarSystemBodyId };
     scene.add(moonMesh);
     clickableMeshes.push(moonMesh);
 
-    const moonSelectionRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.14, 0.015, 8, 32),
-      new THREE.MeshBasicMaterial({ color: 0xf4d68c }),
+    const moonSelectionHalo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: selectGlowTex,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+      }),
     );
-    moonSelectionRing.rotation.x = Math.PI / 2;
-    moonSelectionRing.visible = false;
-    moonMesh.add(moonSelectionRing);
-
-    const earthSkyDome = buildEarthLocalSkyDome(isSouthernFlip);
-    scene.add(earthSkyDome.root);
-    for (const b of earthSkyDome.beacons) {
-      clickableMeshes.push(b.beacon);
-    }
+    moonSelectionHalo.scale.set(0.36, 0.36, 1);
+    moonSelectionHalo.visible = false;
+    moonMesh.add(moonSelectionHalo);
 
     const earthSunRayPositions = new Float32Array(6);
     const earthSunGeom = new THREE.BufferGeometry();
@@ -1146,7 +1048,7 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
     scene.add(
       new THREE.Line(
         earthSunGeom,
-        new THREE.LineBasicMaterial({ color: 0xe6c178, transparent: true, opacity: 0.34 }),
+        new THREE.LineBasicMaterial({ color: 0xe6c178, transparent: true, opacity: 0.32 }),
       ),
     );
 
@@ -1155,10 +1057,9 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
       controls,
       domElement: renderer.domElement,
       targetCamPos: null,
-      targetLookAt: new THREE.Vector3(0, 0, 0),
-      earthDiveMix: activePresetRef.current === 'earth_sky' ? 1 : 0,
-      sunSelectionRing,
-      moonSelectionRing,
+      sunMaterial,
+      sunSelectionHalo,
+      moonSelectionHalo,
       sunMesh,
       sunGlow,
       planetNodes,
@@ -1166,15 +1067,11 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
       moonOrbit,
       earthSunRayAttr,
       earthSunRayPositions,
-      earthDomeRoot: earthSkyDome.root,
-      earthDomeDetail: earthSkyDome.detailGroup,
-      earthSkyBeacons: earthSkyDome.beacons,
     };
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let pointerDown: { x: number; y: number } | null = null;
-    let lastEarthTapMs = 0;
 
     const onPointerDown = (ev: PointerEvent) => {
       pointerDown = { x: ev.clientX, y: ev.clientY };
@@ -1193,16 +1090,6 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
         const bodyId = hits[0]!.object.userData.bodyId as SolarSystemBodyId | undefined;
         if (bodyId) {
           onSelectBodyRef.current(bodyId);
-          // Double-click / double-tap Earth seamlessly dives into (or exits) Earth's local birth sky dome!
-          if (bodyId === 'Earth') {
-            const now = performance.now();
-            if (now - lastEarthTapMs < 420) {
-              const nextMode: SolarSystemCameraPreset =
-                activePresetRef.current === 'earth_sky' ? 'panorama45' : 'earth_sky';
-              setPresetUnified(nextMode);
-            }
-            lastEarthTapMs = now;
-          }
         }
       }
     };
@@ -1237,31 +1124,15 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
       const st = sceneRef.current;
       if (st) {
         const t = performance.now() / 1000;
-        const pulse = 2.68 + Math.sin(t * 1.9) * 0.14;
+        st.sunMaterial.uniforms.uTime!.value = t;
+        const pulse = 2.86 + Math.sin(t * 1.8) * 0.16;
         st.sunGlow.scale.set(pulse, pulse, 1);
-        st.sunMesh.rotation.y += 0.0022;
+        st.sunMesh.rotation.y += 0.0018;
         for (const [body, node] of st.planetNodes) {
-          node.mesh.rotation.y += body === 'Earth' ? 0.005 : 0.0028;
+          node.mesh.rotation.y += body === 'Earth' ? 0.0048 : 0.0024;
         }
-
-        // Seamless Earth Birth Sky Dome scale & camera interpolation (1.A Unified Stage)
-        const targetMix = activePresetRef.current === 'earth_sky' ? 1 : 0;
-        st.earthDiveMix += (targetMix - st.earthDiveMix) * 0.08;
-        const showDetail = st.earthDiveMix > 0.08;
-        st.earthDomeDetail.visible = showDetail;
-        if (showDetail) {
-          const s = 0.25 + st.earthDiveMix * 0.75;
-          st.earthDomeDetail.scale.set(s, s, s);
-        }
-
-        const earthNode = st.planetNodes.get('Earth');
-        if (activePresetRef.current === 'earth_sky' && earthNode) {
-          st.targetLookAt.copy(earthNode.mesh.position);
-        }
-        st.controls.target.lerp(st.targetLookAt, 0.09);
-
         if (st.targetCamPos) {
-          camera.position.lerp(st.targetCamPos, 0.085);
+          camera.position.lerp(st.targetCamPos, 0.09);
           if (camera.position.distanceTo(st.targetCamPos) < 0.06) {
             st.targetCamPos = null;
           }
@@ -1303,15 +1174,15 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
       renderer.dispose();
       sceneRef.current = null;
     };
-  }, [webglReady, isSouthernFlip]);
+  }, [webglReady]);
 
-  // Fast incremental updates when time-scrubber or selectedBody changes (zero scene rebuild)
+  // Fast incremental updates when time-scrubber or selectedBody changes
   useEffect(() => {
     const st = sceneRef.current;
     if (!st) return;
 
-    st.sunSelectionRing.visible = selectedBody === 'Sun';
-    st.moonSelectionRing.visible = selectedBody === 'Moon';
+    st.sunSelectionHalo.visible = selectedBody === 'Sun';
+    st.moonSelectionHalo.visible = selectedBody === 'Moon';
 
     let earthPos = new THREE.Vector3(2.2, 0, 0);
     for (const body of ORBIT_PLANETS) {
@@ -1321,9 +1192,8 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
       const pos = heliocentricPosition3D(helio.longitudeDeg, helio.latitudeDeg, helio.distanceAu);
       node.mesh.position.copy(pos);
       node.label.position.set(pos.x, pos.y + 0.44, pos.z);
-      node.selectionRing.visible = selectedBody === body;
+      node.selectionHalo.visible = selectedBody === body;
 
-      // Update live tilted 3D orbit curve so planet sphere stays dead-center on its orbit at every epoch
       const pts = computeTiltedOrbitPoints(
         body,
         helio.longitudeDeg,
@@ -1339,7 +1209,6 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
         node.orbitLine.computeLineDistances();
       }
 
-      // Vertical Ecliptic Drop-Stem for inclined planets (Pluto, Mercury, etc.)
       const showDrop = Math.abs(helio.latitudeDeg) >= 1.2;
       node.dropLine.visible = showDrop;
       node.footRing.visible = showDrop;
@@ -1355,7 +1224,6 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
       }
     }
 
-    // Moon orbit & Earth-Sun sightline
     st.moonOrbit.position.copy(earthPos);
     const moonLonRad = (ephemeris.geocentric.Moon.apparentEclipticLongitudeDeg * Math.PI) / 180;
     st.moonMesh.position.set(
@@ -1371,26 +1239,15 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
     st.earthSunRayPositions[4] = earthPos.y;
     st.earthSunRayPositions[5] = earthPos.z;
     st.earthSunRayAttr.needsUpdate = true;
+  }, [ephemeris, selectedBody]);
 
-    // Position Unified Local Birth Sky Dome right at Earth & update 7 real-altitude beacons
-    st.earthDomeRoot.position.copy(earthPos);
-    for (const item of st.earthSkyBeacons) {
-      const geo = ephemeris.geocentric[item.body];
-      const vec = localSkyDomeVector(
-        geo.azimuthDeg,
-        geo.altitudeDeg,
-        EARTH_DOME_RADIUS * 0.94,
-        isSouthernFlip,
-      );
-      item.beacon.position.copy(vec);
-      item.label.position.set(vec.x, vec.y + 0.16, vec.z);
-      item.rayAttr.setXYZ(0, 0, 0, 0);
-      item.rayAttr.setXYZ(1, vec.x, vec.y, vec.z);
-      item.rayAttr.needsUpdate = true;
-      item.rayMat.color.setHex(geo.isAboveHorizon ? 0xe8c47a : 0x5c7f9e);
-      item.rayMat.opacity = geo.isAboveHorizon ? 0.72 : 0.34;
-    }
-  }, [ephemeris, selectedBody, isSouthernFlip]);
+  const handleSelectPreset = (preset: SolarSystemCameraPreset) => {
+    setCameraPreset(preset);
+    const st = sceneRef.current;
+    if (!st) return;
+    const [x, y, z] = CAMERA_PRESETS[preset].pos;
+    st.targetCamPos = new THREE.Vector3(x, y, z);
+  };
 
   const fallbackBodies = useMemo(
     () =>
@@ -1405,13 +1262,13 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
   return (
     <div className="solar-3d-shell">
       <div className="solar-3d-controls">
-        <div className="seg-group" role="group" aria-label="合一 3D 星穹视角预设">
+        <div className="seg-group" role="group" aria-label="3D 太阳系视角预设">
           {(Object.keys(CAMERA_PRESETS) as SolarSystemCameraPreset[]).map((key) => (
             <button
               key={key}
               type="button"
-              className={`seg-btn ${activePreset === key ? 'active' : ''}`}
-              onClick={() => setPresetUnified(key)}
+              className={`seg-btn ${cameraPreset === key ? 'active' : ''}`}
+              onClick={() => handleSelectPreset(key)}
             >
               {CAMERA_PRESETS[key].label}
             </button>
@@ -1432,9 +1289,9 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
         <div
           ref={containerRef}
           className={`solar-3d-viewport ${touchRotateEnabled ? 'touch-rotate-on' : ''}`}
-          data-camera-preset={activePreset}
+          data-camera-preset={cameraPreset}
           role="img"
-          aria-label="合一 3D 乾坤星穹太阳系与地球出生天穹交互视口"
+          aria-label="3D 太阳系日心全景星穹交互视口"
         />
       ) : (
         <div className="solar-3d-fallback" role="region" aria-label="3D 太阳系日心降级预览">

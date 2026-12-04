@@ -1041,7 +1041,17 @@ function synthesizeWindow(
 
   const doList = [personalizedDo1, personalizedDo2, personalizedDo3];
   const avoidList = [personalizedAvoid1, personalizedAvoid2];
-  const energyList = [buildEnergyTip(layer2.balanceNeed, eastern.stance, baguaPrimary)];
+  const summaryVerdict = buildWindowVerdict(
+    cand,
+    durationDays,
+    eastern.stance,
+    baguaPrimary,
+    layer2.balanceNeed,
+  );
+  const energyList = [
+    summaryVerdict,
+    buildEnergyTip(layer2.balanceNeed, eastern.stance, baguaPrimary),
+  ];
 
   const evidenceSummary = `${eastern.pillarLabel}（${stanceLabel}） × ${baguaSpec.label} × ${cand.westernBrief}`;
   const symbolicText =
