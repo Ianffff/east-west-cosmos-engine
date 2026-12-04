@@ -67,33 +67,359 @@ const CLIMATE_CN: Record<SeasonalClimate, string> = {
 };
 
 const RECOVERY_ENV_BY_WUXING: Record<WuXing, string> = {
-  water: '临水散步、深度睡眠、冥想独处与降温留白',
-  metal: '整理空间秩序、断舍离清清单、利落收尾与安静专注',
-  earth: '规律饮食起居、户外接地步行、陶艺手作与稳定作息',
-  wood: '晨间舒展拉伸、亲近林荫绿意、阅读写作与温和微运动',
-  fire: '日光户外活动、热身出汗、与同频好友畅聊及创意表达',
+  water: '临水散步、深睡蓄液、安静独处与降温留白',
+  metal: '整理空间秩序、断舍离清清单、利落收尾与低噪专注',
+  earth: '规律饮食作息、户外接地步行、温和拉伸与稳定日常',
+  wood: '晨间舒展透风、亲近林荫绿意、阅读写作与轻有氧',
+  fire: '日光户外活动、适度出汗、与同频挚友畅聊及热情表达',
 };
 
-const MOON_RECHARGE_BY_WEST_EL: Record<WesternElement, string> = {
-  fire: '借运动出汗、坦诚表达或切换新鲜场景迅速释放压力',
-  earth: '靠规律作息、整理居家秩序与可触摸的确定感稳住心神',
-  air: '通过书写复盘、深度对话或抽离视角把情绪理成逻辑',
-  water: '需要高质量独处、音乐、临水静养与充足睡眠完成深层复位',
+/** 10 Heavenly Stems (十天干) innate temperament, stamina & blindspot profile */
+const DAY_MASTER_PROFILE: Record<
+  string,
+  {
+    imagery: string;
+    vitalityNote: string;
+    vitalityWatch: string;
+    careerDrive: string;
+  }
+> = {
+  甲: {
+    imagery: '参天栋梁木，自带向上破土与扛旗担当',
+    vitalityNote: '阳木气脉偏直上生发，白天活力强但硬撑过久易肩颈紧绷',
+    vitalityWatch: '忌长期憋闷硬顶、缺乏舒展拉伸；给筋骨和视线定期留出户外放空时间',
+    careerDrive: '偏爱主导方向、搭建从无到有的主干项目',
+  },
+  乙: {
+    imagery: '柔韧藤蔓木，善借风势、以柔克刚且适应力极强',
+    vitalityNote: '阴木体质偏灵敏细腻，对环境温度与情绪氛围反应很快',
+    vitalityWatch: '忌思虑反复牵挂或同时照顾太多人情绪；学会及时抽离消耗型社交',
+    careerDrive: '擅长顺势整合、柔性谈判与跨界协同借力',
+  },
+  丙: {
+    imagery: '烈日骄阳火，热忱爽朗、自带聚光灯与感染力',
+    vitalityNote: '阳火精力爆发度高、上手极快，但燃烧过猛容易午后或深夜断电',
+    vitalityWatch: '忌连夜高亢刷屏和情绪大起大落；午间闭目小憩 15 分钟最能稳住心神',
+    careerDrive: '擅长台前宣讲、团队点燃与扩大公共可见度',
+  },
+  丁: {
+    imagery: '静夜烛光火，专注温润、穿透细节且极有后劲',
+    vitalityNote: '阴火耐力靠“心静则明”，夜间灵感虽旺但长期熬夜最损精气',
+    vitalityWatch: '忌用咖啡和熬夜透支深夜脑力；固定 23 点前收网入睡能守住持久专注力',
+    careerDrive: '擅长深度打磨作品、精细洞察与暗线策谋',
+  },
+  戊: {
+    imagery: '厚重山岳土，沉稳可托、重承诺且天生能压阵',
+    vitalityNote: '阳土底盘厚实耐熬，往往不显疲态却容易把疲劳悄悄攒成滞重感',
+    vitalityWatch: '忌久坐不动与饮食过晚过重；每周固定两次出汗步行让气血循环松动',
+    careerDrive: '擅长长线筑基、资源托管与大型项目稳盘',
+  },
+  己: {
+    imagery: '沃野田园土，包容细致、善孵化培育且落地极稳',
+    vitalityNote: '阴土体能偏温和绵长，消化与作息节律直接决定全天状态',
+    vitalityWatch: '忌琐事缠身导致饮食不定时、脑中念头打结；三餐规律与精简清单最养人',
+    careerDrive: '擅长精细运营、内容孵化与团队后勤稳控',
+  },
+  庚: {
+    imagery: '刚毅斧钺金，果断利落、讲效率且敢切硬骨头',
+    vitalityNote: '阳金抗压爆发力强、讲求干脆利落，但长期紧绷易呼吸偏浅、心火偏燥',
+    vitalityWatch: '忌全程高强度紧绷不松弦；用规律力量训练与深呼吸引导把压力彻底泄出',
+    careerDrive: '擅长破局攻坚、制度改革与关键节点拍板',
+  },
+  辛: {
+    imagery: '温润珠玉金，重质感分寸、审美敏锐且自带精算力',
+    vitalityNote: '阴金对作息秩序、空气清润与感官舒适度极为敏感',
+    vitalityWatch: '忌在嘈杂混乱与熬夜透支里强行输出；保持环境清朗整洁与规律睡眠最提神',
+    careerDrive: '擅长精品打磨、高溢价专业服务与精准风控',
+  },
+  壬: {
+    imagery: '奔腾江河水，格局开阔、思维流动且敢闯大局',
+    vitalityNote: '阳水精力随兴趣和流动感起伏，停滞无聊反而比忙碌更容易疲惫',
+    vitalityWatch: '忌作息昼夜颠倒与精力四处分散；给流动的灵感设一条清晰每日作息锚点',
+    careerDrive: '擅长跨界拓局、信息套利与高弹性商业模式',
+  },
+  癸: {
+    imagery: '清润雨露水，直觉幽微、润物无声且洞察人心',
+    vitalityNote: '阴水精力如蓄水池，安静独处时回血极快，高噪社交则会迅速耗电',
+    vitalityWatch: '忌情绪内耗叠加熬夜刷信息流；晚间泡脚静听音乐与足量睡眠是你的核心续航阀',
+    careerDrive: '擅长深度顾问、幕后军师与细腻感知型创作',
+  },
 };
 
-const ZODIAC_SHORT_CN: Record<string, string> = {
-  白羊座: '白羊',
-  金牛座: '金牛',
-  双子座: '双子',
-  巨蟹座: '巨蟹',
-  狮子座: '狮子',
-  处女座: '处女',
-  天秤座: '天秤',
-  天蝎座: '天蝎',
-  射手座: '射手',
-  摩羯座: '摩羯',
-  水瓶座: '水瓶',
-  双鱼座: '双鱼',
+/** 14 ZiWei Major Stars + Empty Palace rich multi-arena profiles */
+const ZIWEI_STAR_PROFILES: Record<
+  string,
+  {
+    talent: string;
+    talentStyle: string;
+    talentLever: string;
+    talentWatch: string;
+    wealthTone: string;
+    careerTone: string;
+    loveTone: string;
+    innerTone: string;
+  }
+> = {
+  紫微: {
+    talent: '统筹定调与大局掌控',
+    talentStyle: '自带中枢气场，能迅速看清全局结构并统筹高阶资源',
+    talentLever: '主动承担跨模块总负责或核心决策位，借大局判断力放大个人杠杆',
+    talentWatch: '忌因耳根偏硬或凡事求完美而迟迟不放权，学会抓大放小、信任核心副手',
+    wealthTone: '偏重体面大盘、品牌溢价与高层资源配置',
+    careerTone: '适合掌舵管理、核心架构或独立品牌主理',
+    loveTone: '在感情中看重相互尊重与旗鼓相当的格局感',
+    innerTone: '内里自尊心强，需要“掌控节奏与被认真倾听”才能彻底放松',
+  },
+  天机: {
+    talent: '策略推演与机变策划',
+    talentStyle: '大脑多线程运转极快，擅长在复杂变化里找出四两拨千斤的巧路',
+    talentLever: '聚焦方案策划、产品设计、咨询顾问或系统拆解，把点子沉淀为方法论',
+    talentWatch: '忌想法切换太快导致半途换道，用“90 天单主线锁定”把聪明变成复利',
+    wealthTone: '靠智识策划、信息差与灵活多渠道流动生财',
+    careerTone: '适合军师策谋、产品研发、技术架构或咨询',
+    loveTone: '情感偏重思想同频与聊天有火花，讨厌沉闷僵化',
+    innerTone: '脑内思绪极密，睡前把待办写清落纸最能止住空转焦虑',
+  },
+  太阳: {
+    talent: '公开表达与点燃凝聚',
+    talentStyle: '自带光明号召力，越站在台前分享、授课或带队越能激发状态',
+    talentLever: '善用公开演讲、内容传播、商务拓客或团队引领，把个人影响力做成资产',
+    talentWatch: '忌过度照顾别人面子而大包大揽，留出只属于自己的安静充电时间',
+    wealthTone: '先立名声与可见度、再借公开口碑自然转化为收入',
+    careerTone: '适合公关传播、业务领军、教育培训或大众品牌',
+    loveTone: '付出大方直率、喜欢明朗坦诚的互动氛围',
+    innerTone: '平时爱扛事撑场，越疲惫越需要放下“强撑人设”去晒太阳或找挚友倾诉',
+  },
+  武曲: {
+    talent: '实干执行与财务精算',
+    talentStyle: '务实果决重结果，对数字、成本回报与硬核交付有天然准星',
+    talentLever: '直奔可量化成果的高回报赛道（金融、运营、实业、硬核交付），靠真本事拿溢价',
+    talentWatch: '忌沟通太直白硬邦邦忽略人情温度，关键协作前多给 2 句铺垫事半功倍',
+    wealthTone: '天生重现金流实效、擅长精算增厚资产底仓',
+    careerTone: '适合财务金融、项目交付、实体运营与硬核工程',
+    loveTone: '爱意藏在实际担当与长久兑现里，不善花哨甜言',
+    innerTone: '压力大时习惯埋头做事，适当放慢效率和做点纯粹无功利的小爱好最解压',
+  },
+  天同: {
+    talent: '共情审美与柔性协调',
+    talentStyle: '亲和温润懂人心，擅长在轻松舒展的氛围里化解摩擦、孵化好体验',
+    talentLever: '切入体验设计、文创美学、社群服务、心理与用户洞察领域，以柔润赢得高黏性',
+    talentWatch: '忌因追求舒服而拖延棘手决断，用“外部温和截止期”帮自己准时启动',
+    wealthTone: '偏细水长流、靠舒适口碑与生活美学服务聚财',
+    careerTone: '适合体验设计、内容文创、服务品牌或柔性协调岗',
+    loveTone: '温柔重陪伴与情绪舒适度，最怕冷暴力与剑拔弩张',
+    innerTone: '天生懂享受生活细节，一顿好饭、好音乐与松弛散步即可迅速满血',
+  },
+  廉贞: {
+    talent: '精准风控与高敏破局',
+    talentStyle: '审美锐度与原则底线兼备，既能处理复杂公关又能守住关键红线',
+    talentLever: '深耕公关商务、法务合规、设计美学或精密操盘，用敏锐度拿捏复杂局势',
+    talentWatch: '忌在在意的事上钻牛角尖、自我拉扯，学会区分“核心底线”与“无关细节”',
+    wealthTone: '擅长借审美溢价、商务斡旋与资源撮合变现',
+    careerTone: '适合商务公关、创意总监、合规风控或高敏操盘',
+    loveTone: '情感浓度高、爱憎分明且很看重精神忠诚与质感',
+    innerTone: '内心波澜往往比外表深，定期用艺术、书写或运动疏导情绪积压极关键',
+  },
+  天府: {
+    talent: '稳盘蓄财与系统守成',
+    talentStyle: '沉稳包容有底气，极擅长把零散战果沉淀成长期护城河与稳定体系',
+    talentLever: '担当资源总管、资产配置、运营稳盘或成熟业务放大，稳中求厚最能出彩',
+    talentWatch: '忌过于求稳保守而错过早期新机会，拿出 15% 预算试水新趋势即可兼顾攻守',
+    wealthTone: '天生守财蓄库力强，重资产安全垫与长期复利积累',
+    careerTone: '适合运营管理、资产配置、大型组织稳盘与品牌沉淀',
+    loveTone: '偏重安稳踏实、生活品质与长期可靠的伴侣感',
+    innerTone: '自带心理安全垫，规律有序的居家环境与品质生活能让你迅速回稳',
+  },
+  太阴: {
+    talent: '细腻洞察与深耕积累',
+    talentStyle: '感受力与细节捕捉力出众，耐得住静心沉淀、靠时间酿出深厚复利',
+    talentLever: '深耕内容创作、数据分析、美学品牌、心理研究或长期投资，静水流深最值钱',
+    talentWatch: '忌把别人无心的话反复往心里去，区分客观事实与脑补情绪能省下大半心力',
+    wealthTone: '偏计划型蓄水、不动产/长线复利与细腻专业服务',
+    careerTone: '适合内容研究、美学设计、财务规划与幕后深耕',
+    loveTone: '细腻体贴重灵魂默契，需要温柔笃定的情绪回应',
+    innerTone: '夜静独处、文字阅读与温柔水景是你最深层的精神栖息地',
+  },
+  贪狼: {
+    talent: '跨界链接与多才开拓',
+    talentStyle: '好奇心与人脉磁力旺盛，天生擅长把不同技能、兴趣和圈层跨界变现',
+    talentLever: '大胆走“多技能组合 + 社交破圈”路线，做新消费、市场拓展或超级连接者',
+    talentWatch: '忌同时开太多兴趣副本导致精力摊薄，每年只选 1 个主变现出口深挖到底',
+    wealthTone: '偏人脉商机、跨界合作与高弹性爆发型创收',
+    careerTone: '适合市场开拓、文娱消费、跨界创业与商务链接',
+    loveTone: '魅力鲜活重互动新鲜感，彼此保持共同成长最保鲜',
+    innerTone: '渴望新鲜体验与自我探索，定期学一项新技能或短途换场最能重启热情',
+  },
+  巨门: {
+    talent: '深度剖析与专业说服',
+    talentStyle: '擅长抽丝剥茧追问本质，靠口才、研究、咨询与硬核专业壁垒立身',
+    talentLever: '围绕咨询、法律、科研、深度自媒体或高客单专业顾问打造个人话语权',
+    talentWatch: '忌在日常闲聊中下意识挑错反驳，把犀利留给专业破题、把温和留给亲近的人',
+    wealthTone: '靠专业嘴皮子、深度调研与解决疑难杂症拿高酬',
+    careerTone: '适合咨询顾问、法务审计、学术研究与深度内容',
+    loveTone: '看重坦诚深聊与说理通透，切忌猜忌闷在心里不说',
+    innerTone: '思辨欲强且警惕度高，找一位能接住深度对话的知己或写复盘日记最释压',
+  },
+  天相: {
+    talent: '辅佐协调与品牌口碑',
+    talentStyle: '讲究分寸秩序与体面平衡，是极佳的桥梁型管理者与核心合伙搭档',
+    talentLever: '发挥你的协调公信力与细节把关优势，做高价值合伙人、项目经理或品牌操盘',
+    talentWatch: '忌因为太顾全大局而委屈自己或不敢亮明主见，关键利益处要坚定表态',
+    wealthTone: '靠稳定信誉、优质客户续约与专业背书稳健进账',
+    careerTone: '适合核心合伙人、项目管理、人事行政与高端服务',
+    loveTone: '重视礼节体面、彼此照顾与稳定的生活默契',
+    innerTone: '需要秩序感与融洽氛围，远离是非纷争、置身审美整洁的空间最养心',
+  },
+  天梁: {
+    talent: '经验护航与顾问解难',
+    talentStyle: '自带稳重长者气与原则底线，擅长复盘排雷、教学辅导与风控顾问',
+    talentLever: '立足顾问、风控、医疗健康管理、教育导师或行业标准制定，越沉淀越吃香',
+    talentWatch: '忌习惯性替他人操心说教，把好建议留给主动向你求助的人更省力受敬',
+    wealthTone: '偏专业顾问费、资质壁垒与先稳风控后求收益',
+    careerTone: '适合行业顾问、审计风控、教学传承与公共服务',
+    loveTone: '带着照顾与责任感去爱人，记得给彼此留出轻松玩闹的空间',
+    innerTone: '内心追求清静正直，阅读经典、山林徒步与规律简朴生活能迅速安神',
+  },
+  七杀: {
+    talent: '单点攻坚与破旧立新',
+    talentStyle: '独立果敢不畏硬仗，越是开荒期、转折期或高压任务越能激发高燃战力',
+    talentLever: '主动接手从 0 到 1 开荒、高难度业务突破或独立负责一条线，用战果说话',
+    talentWatch: '忌独自扛下所有压力不求助，学会搭配一位稳健型搭档做节奏缓冲',
+    wealthTone: '偏阶段性高爆发、独立操盘与敢于决断的战果红利',
+    careerTone: '适合独立创业、业务开荒、一线攻坚与危机重塑',
+    loveTone: '爱得干脆利落不拖泥带水，需要独立且能并肩作战的伴侣',
+    innerTone: '压力大时骨子里不服输，痛快运动流汗或彻底独处清空思绪最能卸压',
+  },
+  破军: {
+    talent: '先锋重塑与打破常规',
+    talentStyle: '不甘平庸敢于推倒重来，天生拥有重塑旧模式、开辟新赛道的先锋魄力',
+    talentLever: '瞄准行业转型期、产品重构或创新赛道，把你的“敢变敢破”变成稀缺生产力',
+    talentWatch: '忌在旧成果尚未收尾变现前就急于全部推翻，先落袋再迭代更稳赢',
+    wealthTone: '先投入破局、后借模式升级实现跨越式回报，务必守住应急底仓',
+    careerTone: '适合创新孵化、转型操盘、先锋设计与跨界破冰',
+    loveTone: '追求刻骨铭心与真实鲜活，忌一潭死水式的敷衍敷衍',
+    innerTone: '内心总有想突破现状的火苗，通过旅行换境、创意手作或体能释放把躁动化为灵感',
+  },
+  '空宫（借对宫）': {
+    talent: '灵动借势与多面适配',
+    talentStyle: '命宫空灵如镜，可塑性极强，遇到高能平台与优秀搭档时成长速度惊人',
+    talentLever: '精选高势能环境、好老师与强互补拍档，你极擅长吸收各家所长融会贯通',
+    talentWatch: '忌随大流摇摆不定，每隔半年复盘一次“我真正想要的主线”稳住内核',
+    wealthTone: '弹性极高，紧跟高景气平台或优质合伙项目最易起势',
+    careerTone: '适合跨界整合、灵活协作与借大平台快速跃升',
+    loveTone: '对伴侣气场敏感度高，选对情绪稳定、正向滋养的人尤为关键',
+    innerTone: '心境易受环境气氛感染，主动布置明亮舒心的日常空间能立刻拉升状态',
+  },
+};
+
+/** 12 Zodiac sign nuanced profiles for Mercury (logic), Moon (emotion), ASC (social) */
+const ZODIAC_PROFILE: Record<
+  string,
+  {
+    short: string;
+    mercuryStyle: string;
+    mercuryWatch: string;
+    moonNeed: string;
+    ascStyle: string;
+    ascStrategy: string;
+  }
+> = {
+  白羊座: {
+    short: '白羊',
+    mercuryStyle: '直击重点、反应极快且敢于先说先试',
+    mercuryWatch: '防结论下得太快漏掉边界条件，关键方案多留 10 分钟复核细节',
+    moonNeed: '情绪来去爽快，需要被直白回应和痛快释放空间',
+    ascStyle: '率真干脆、自带破冰先锋感',
+    ascStrategy: '用你的爽朗主动率先破冰，再借后续靠谱交付把初次好感变成长期信任',
+  },
+  金牛座: {
+    short: '金牛',
+    mercuryStyle: '沉稳务实、重可行性与性价比推演',
+    mercuryWatch: '防思路定型后抗拒新工具，偶尔听取反方意见能打破路径依赖',
+    moonNeed: '看重稳定踏实、物质安全感与温柔长情的日常陪伴',
+    ascStyle: '从容可靠、自带让人安心的稳重气场',
+    ascStrategy: '靠“言出必行、细水长流”的可靠口碑沉淀核心圈子，时间越久人脉越值钱',
+  },
+  双子座: {
+    short: '双子',
+    mercuryStyle: '思维敏捷多线并行、擅长类比串联与精准表达',
+    mercuryWatch: '防信息摄入过载导致注意力分散，每天只聚焦 1 个深度命题做透',
+    moonNeed: '渴望高频交流、被理解脑洞并保有轻盈呼吸感',
+    ascStyle: '机灵健谈、极易与不同圈层快速搭话',
+    ascStrategy: '做朋友圈里的信息枢纽与跨界连接者，定期帮好资源互相牵线自然迎来贵人回流',
+  },
+  巨蟹座: {
+    short: '巨蟹',
+    mercuryStyle: '记忆力与语境感知敏锐、善从人情与历史脉络找解法',
+    mercuryWatch: '防把客观讨论带入情绪防卫，做决策时先写下冷数据再结合直觉',
+    moonNeed: '需要深度归属感、情绪被温柔接住与安心的后方港湾',
+    ascStyle: '温和亲切、让人不自觉卸下防备',
+    ascStrategy: '经营高信任度的“核心熟人圈与深度盟友”，真诚照顾细节会换来极强长期支持',
+  },
+  狮子座: {
+    short: '狮子',
+    mercuryStyle: '抓大放小、叙事有画面感且擅长提炼主张',
+    mercuryWatch: '防过度坚持己见忽略微小反馈，善用团队里的细节高手帮你把关落地',
+    moonNeed: '需要被真诚欣赏、被偏爱认可与大方热烈的回应',
+    ascStyle: '大方明朗、自带舞台感与信赖号召力',
+    ascStrategy: '敢于在关键场合主动站出来牵头组织或分享见解，亮眼表达会直接吸引同频贵人',
+  },
+  处女座: {
+    short: '处女',
+    mercuryStyle: '条理严密、细节纠错与流程拆解力一流',
+    mercuryWatch: '防陷入细节完美主义拖慢整体上线，先跑通 80 分主流程再逐轮打磨',
+    moonNeed: '通过把生活理顺、彼此靠谱互助来确认安心与爱意',
+    ascStyle: '清爽克制、专业细致让人一眼觉得靠谱',
+    ascStrategy: '用“帮人把混乱理清晰”的专业度赢取核心信任，高标准圈层最容易赏识你',
+  },
+  天秤座: {
+    short: '天秤',
+    mercuryStyle: '擅长多角度权衡利弊、找寻各方共赢的平衡解',
+    mercuryWatch: '防反复权衡错失最佳窗口，给重要选择设一个明确的拍板倒计时',
+    moonNeed: '需要审美愉悦、和平对等与高质量的双向陪伴',
+    ascStyle: '优雅得体、天生自带润滑剂般的社交亲和力',
+    ascStrategy: '发挥你的撮合协调天赋，在商务谈判、合作对接与圈层共建中极易结识大贵人',
+  },
+  天蝎座: {
+    short: '天蝎',
+    mercuryStyle: '穿透表象直击底层动机、擅长深度研究与秘密复盘',
+    mercuryWatch: '防过度预设风险而迟迟不信任，用小步试合作验证对方比单靠猜测更准',
+    moonNeed: '追求深度交心与绝对忠诚，拒绝敷衍和肤浅寒暄',
+    ascStyle: '沉静有锋芒、自带神秘辨识度与精准识人眼力',
+    ascStrategy: '不必勉强应酬无效大场，精挑 5–8 位深度互信的核心盟友，一次深聊胜过百场泛交',
+  },
+  射手座: {
+    short: '射手',
+    mercuryStyle: '视野宏大、擅长提炼规律趋势与跨领域迁移',
+    mercuryWatch: '防只谈愿景忽略执行排期，把宏大灵感拆成每周可验收的小里程碑',
+    moonNeed: '需要共同探索世界的自由感、坦荡幽默与成长空间',
+    ascStyle: '豁达开朗、自带乐观感染力与远方机缘',
+    ascStrategy: '多走向外地交流、行业峰会或跨界社群，远方与异域圈层往往藏着你的大机会',
+  },
+  摩羯座: {
+    short: '摩羯',
+    mercuryStyle: '结构严谨、目标导向极强且善做长周期推演',
+    mercuryWatch: '防思维过于保守压抑新解法，定期接触跨行业案例给系统注入新鲜灵感',
+    moonNeed: '爱意沉稳克制，靠长久靠谱的行动和共同担当建立安全感',
+    ascStyle: '干练沉稳、自带专业权威与值得托付的分量',
+    ascStrategy: '多与行业前辈、实干派掌舵者深度交流，你的稳重踏实最容易赢得资深贵人提携',
+  },
+  水瓶座: {
+    short: '水瓶',
+    mercuryStyle: '跳脱常规、擅长独立抽象建模与前瞻性破壁思考',
+    mercuryWatch: '防观点太超前让旁人一时听不懂，用通俗案例做桥梁能让好想法顺利落地',
+    moonNeed: '重视精神独立、被尊重独特怪癖与志同道合的友谊感',
+    ascStyle: '清爽独立、不随波逐流且自带独特辨识度',
+    ascStrategy: '活跃在前沿兴趣社群、创意/科技圈层，志同道合的异类同盟就是你的最佳助力',
+  },
+  双鱼座: {
+    short: '双鱼',
+    mercuryStyle: '直觉联想与画面共情力极强、善抓隐性情绪与创意灵感',
+    mercuryWatch: '防思路发散边界模糊，重要讨论随手记 3 条核心结论锚定落地',
+    moonNeed: '极其细腻浪漫，需要温柔包容的共振与心灵滋养空间',
+    ascStyle: '柔和灵动、共情力强且极易拉近心理距离',
+    ascStrategy: '用真诚共情与美学感染力吸引同频伙伴，同时守住合作界限远离消耗型关系',
+  },
 };
 
 const SIX_HARMONIES = new Set<string>([
@@ -106,36 +432,23 @@ const SIX_CLASHES = new Set<string>([
   '卯酉', '酉卯', '辰戌', '戌辰', '巳亥', '亥巳',
 ]);
 
+const TREASURY_BRANCHES = new Set<string>(['辰', '戌', '丑', '未']);
+const YIMA_BRANCHES = new Set<string>(['寅', '申', '巳', '亥']);
+const TAOHUA_BRANCHES = new Set<string>(['子', '午', '卯', '酉']);
+
 const DIGNITY_BONUS: Record<DignityStatus, number> = {
-  domicile: 10,
-  exaltation: 8,
+  domicile: 12,
+  exaltation: 9,
   peregrine: 0,
-  detriment: -4,
-  fall: -5,
+  detriment: -6,
+  fall: -7,
 };
 
 const STRONG_LIFE_STAGES = new Set<BaZiLifeStage>(['长生', '冠带', '临官', '帝旺', '养']);
 const REST_LIFE_STAGES = new Set<BaZiLifeStage>(['衰', '病', '死', '墓', '绝']);
 
-const ZIWEI_STAR_TRAIT: Record<string, { talent: string; style: string }> = {
-  紫微: { talent: '统筹定调与大局掌控', style: '自带中枢气场，擅长拍板定方向与整合高阶资源' },
-  天机: { talent: '策略推演与机变策划', style: '思维敏捷多维，善于在复杂变量里拆解出巧路' },
-  太阳: { talent: '公开表达与点燃凝聚', style: '自带光明感召力，擅长站在台前扛旗、传播影响与带动团队' },
-  武曲: { talent: '实干执行与财务精算', style: '务实果决重结果，对数字、资产沉淀与硬交付有天然准星' },
-  天同: { talent: '共情审美与柔性协调', style: '亲和温润懂人心，擅长在舒服的氛围里化解摩擦、孵化创意' },
-  廉贞: { talent: '精准风控与高敏破局', style: '审美与原则兼备，既能把关公关细节又敢在关键处强势破冰' },
-  天府: { talent: '稳盘蓄财与系统守成', style: '沉稳包容有底气，擅长把既有成果做厚、做成长期护城河' },
-  太阴: { talent: '细腻洞察与深耕积累', style: '感受力极强且耐得住静心沉淀，擅长美学、内容、研究与复利蓄水' },
-  贪狼: { talent: '跨界链接与多才开拓', style: '好奇心与人脉势能旺盛，善于把不同圈层和技能跨界变现' },
-  巨门: { talent: '深度剖析与专业说服', style: '擅长抽丝剥茧追问本质，靠口才、研究、咨询与专业壁垒立身' },
-  天相: { talent: '辅佐协调与品牌口碑', style: '讲究分寸与体面平衡，是极佳的桥梁型管理者与核心拍档' },
-  天梁: { talent: '经验护航与顾问解难', style: '自带稳重长者气与原则底线，擅长复盘排雷、教学辅导与风控顾问' },
-  七杀: { talent: '单点攻坚与破旧立新', style: '独立果敢不畏硬仗，越是开荒期或转折期越能激发高燃执行力' },
-  破军: { talent: '先锋重塑与打破常规', style: '不甘平庸敢于推倒重来，适合从 0 到 1 开拓新赛道与迭代旧模式' },
-};
-
 function clampScore(v: number): number {
-  return Math.max(42, Math.min(96, Math.round(v)));
+  return Math.max(44, Math.min(96, Math.round(v)));
 }
 
 function tierOf(score: number): NatalEnergyDimensionV4['tierLabel'] {
@@ -144,16 +457,18 @@ function tierOf(score: number): NatalEnergyDimensionV4['tierLabel'] {
   return '敏锐蓄能区';
 }
 
-function shortSign(zodiacCn: string): string {
-  return ZODIAC_SHORT_CN[zodiacCn] ?? zodiacCn.replace(/座$/, '');
-}
-
 function getZiWeiPalace(chart: ZiWeiChartV35, name: ZiWeiPalaceName): ZiWeiPalaceV35 | undefined {
   return chart.palaces.find((p) => p.name === name);
 }
 
+function getLeadStar(palace?: ZiWeiPalaceV35): string {
+  if (!palace) return '空宫（借对宫）';
+  const real = palace.majorStars.find((s) => ZIWEI_STAR_PROFILES[s] && s !== '空宫（借对宫）');
+  return real ?? '空宫（借对宫）';
+}
+
 function starsLabel(palace?: ZiWeiPalaceV35): string {
-  if (!palace) return '借对宫气机';
+  if (!palace) return '空宫（借对宫）';
   const maj = palace.majorStars.filter((s) => s !== '空宫（借对宫）');
   return maj.length > 0 ? maj.join('·') : '空宫（灵动借势）';
 }
@@ -202,11 +517,15 @@ function collectNatalTenGods(bazi: BaZiChart): Record<BaZiTenGod, number> {
   for (let i = 0; i < pillars.length; i += 1) {
     const p = pillars[i]!;
     if (i !== 2) {
-      // Non-day stems carry strong visible Ten God weight
       counts[deriveTenGod(dm, p.stem)] += 1.2;
     }
     const branchMain = deriveBranchMainTenGod(dm, p.branch);
-    counts[branchMain] += i === 1 ? 1.5 : 1.0;
+    counts[branchMain] += i === 1 ? 1.6 : 1.0;
+    for (const h of p.hiddenStems) {
+      if (h.role !== 'main') {
+        counts[deriveTenGod(dm, h.stem)] += 0.35;
+      }
+    }
   }
   return counts;
 }
@@ -221,10 +540,14 @@ function buildRecoveryAction(balanceNeed: BalanceNeedProfile): string {
   return RECOVERY_ENV_BY_WUXING[topFav];
 }
 
+function zodiacInfo(zodiacCn?: string) {
+  return ZODIAC_PROFILE[zodiacCn ?? '巨蟹座'] ?? ZODIAC_PROFILE['巨蟹座']!;
+}
+
 /**
- * Pure Layer-3 deterministic engine computing Act 2's 8-Dimension Personal Natal Basic Profile
- * (本命基本盘 · 财富 / 身体 / 情感 / 逻辑思维 / 核心天赋 / 事业格局 / 贵人社交 / 抗压回血)
- * strictly from certified Layer 1 + Layer 2 + ZiWei + Personal Kua structures.
+ * Pure Layer-3 deterministic engine computing Act 2's deeply personalized
+ * 8-Dimension Personal Natal Basic Profile (本命基本盘 · 财富 / 身体 / 情感 / 逻辑思维 / 核心天赋 / 事业格局 / 贵人社交 / 抗压回血)
+ * synthesizing 10 Day Masters × BaZi Structures × 14 ZiWei Major Stars × 12 Zodiac Signs × Whole-Sign Houses × Personal Kua.
  */
 export function computePersonalNatalProfileV4(
   layer1: PhysicalAstroPayload,
@@ -238,14 +561,16 @@ export function computePersonalNatalProfileV4(
   const dmStem = bazi.dayMaster.stem;
   const dmEl = bazi.dayMaster.element;
   const dmElCn = WUXING_CN[dmEl];
+  const dmInfo = DAY_MASTER_PROFILE[dmStem] ?? DAY_MASTER_PROFILE['辛']!;
+
   const monthMainGod = deriveBranchMainTenGod(dmStem, bazi.pillars.month.branch);
   const dayBranchGod = deriveBranchMainTenGod(dmStem, bazi.pillars.day.branch);
+  const hourStemGod = deriveTenGod(dmStem, bazi.pillars.hour.stem);
   const dayLifeStage = deriveLifeStage(dmStem, bazi.pillars.day.branch);
   const monthLifeStage = deriveLifeStage(dmStem, bazi.pillars.month.branch);
   const tenGods = collectNatalTenGods(bazi);
   const pct = quantification.normalizedPercentages;
 
-  // Element roles relative to Day Master
   const outputEl = GENERATES[dmEl]; // 食伤
   const wealthEl = CONTROLS[dmEl]; // 财星
   const careerEl = (Object.keys(CONTROLS) as WuXing[]).find((k) => CONTROLS[k] === dmEl) ?? 'metal'; // 官杀
@@ -258,11 +583,18 @@ export function computePersonalNatalProfileV4(
   const marsQ = getQiZheng(layer2, 'Mars');
   const jupQ = getQiZheng(layer2, 'Jupiter');
   const satQ = getQiZheng(layer2, 'Saturn');
+
   const ascHouse = wheelAlignment.wholeSignHouses[0];
+  const ascSignCn = ascHouse?.zodiacCn ?? '天蝎座';
+  const ascInfo = zodiacInfo(ascSignCn);
+  const sunInfo = zodiacInfo(sunQ?.zodiacCn);
+  const moonInfo = zodiacInfo(moonQ?.zodiacCn);
+  const mercInfo = zodiacInfo(mercQ?.zodiacCn);
+  const venusInfo = zodiacInfo(venusQ?.zodiacCn);
   const moonHouseObj = wheelAlignment.wholeSignHouses.find((h) => h.houseNumber === moonQ?.houseNumber);
   const moonWestEl: WesternElement = moonHouseObj?.westernElement ?? 'water';
 
-  // Natal branch harmonies & clashes for interpersonal / emotional calibration
+  // Natal branch relations & special symbolic stars (财库 / 驿马 / 桃花 / 合冲)
   const natalBranches = [
     bazi.pillars.year.branch,
     bazi.pillars.month.branch,
@@ -270,16 +602,23 @@ export function computePersonalNatalProfileV4(
     bazi.pillars.hour.branch,
   ];
   let harmonyCount = 0;
+  let totalClashCount = 0;
   let dayClashCount = 0;
   for (let i = 0; i < natalBranches.length; i += 1) {
     for (let j = i + 1; j < natalBranches.length; j += 1) {
       const pair = `${natalBranches[i]}${natalBranches[j]}`;
       if (SIX_HARMONIES.has(pair)) harmonyCount += 1;
-      if (SIX_CLASHES.has(pair) && (i === 2 || j === 2)) dayClashCount += 1;
+      if (SIX_CLASHES.has(pair)) {
+        totalClashCount += 1;
+        if (i === 2 || j === 2) dayClashCount += 1;
+      }
     }
   }
+  const hasTreasury = natalBranches.some((b) => TREASURY_BRANCHES.has(b));
+  const hasYiMa = natalBranches.some((b) => YIMA_BRANCHES.has(b));
+  const hasTaoHua = natalBranches.some((b) => TAOHUA_BRANCHES.has(b));
 
-  // ZiWei palaces
+  // ZiWei palaces & lead star profiles
   const zwMing = getZiWeiPalace(ziwei, '命宫');
   const zwWealth = getZiWeiPalace(ziwei, '财帛');
   const zwHealth = getZiWeiPalace(ziwei, '疾厄');
@@ -289,10 +628,16 @@ export function computePersonalNatalProfileV4(
   const zwTravel = getZiWeiPalace(ziwei, '迁移');
   const zwFortune = getZiWeiPalace(ziwei, '福德');
 
+  const mingLead = ZIWEI_STAR_PROFILES[getLeadStar(zwMing)]!;
+  const wealthLead = ZIWEI_STAR_PROFILES[getLeadStar(zwWealth)]!;
+  const spouseLead = ZIWEI_STAR_PROFILES[getLeadStar(zwSpouse)]!;
+  const careerLead = ZIWEI_STAR_PROFILES[getLeadStar(zwCareer)]!;
+  const fortuneLead = ZIWEI_STAR_PROFILES[getLeadStar(zwFortune)]!;
+
   const topResonance = (Object.values(resonanceProfiles) as PlanetResonanceProfile[]).sort(
     (a, b) => b.resonanceWeight - a.resonanceWeight,
   )[0]!;
-  const planetCnMap: Record<PlanetResonanceProfile['planet'], string> = {
+  const planetCnMap: Record<FivePlanetId, string> = {
     Jupiter: '木星',
     Mars: '火星',
     Saturn: '土星',
@@ -300,12 +645,18 @@ export function computePersonalNatalProfileV4(
     Mercury: '水星',
   };
 
+  const favCue = buildFavorableCue(balanceNeed);
+  const recoveryAct = buildRecoveryAction(balanceNeed);
+  const climateLabel = CLIMATE_CN[balanceNeed.seasonalClimate];
+
   // ============================================================================
   // 1. 财富能量 (wealth)
   // ============================================================================
   const wealthPct = pct[wealthEl];
   const outputPct = pct[outputEl];
-  const hasWealthStar = tenGods.正财 + tenGods.偏财;
+  const wealthSum = tenGods.正财 + tenGods.偏财;
+  const outputSum = tenGods.食神 + tenGods.伤官;
+  const peerSum = tenGods.比肩 + tenGods.劫财;
   const wealthFav = balanceNeed.favorableElements.includes(wealthEl);
   const strongCarry =
     balanceNeed.dayMasterStrength === 'strong' ||
@@ -315,34 +666,60 @@ export function computePersonalNatalProfileV4(
   const zwWealthLuQuan = zwWealth?.natalSiHua.some((t) => t === '化禄' || t === '化权') ?? false;
   const zwWealthJi = zwWealth?.natalSiHua.includes('化忌') ?? false;
   const h28Bodies = countBodiesInHouses(layer2, [2, 8]);
+  const venusDig = venusQ ? DIGNITY_BONUS[venusQ.dignity] : 0;
+  const jupDig = jupQ ? DIGNITY_BONUS[jupQ.dignity] : 0;
+
   const wealthScore = clampScore(
-    55 +
-      Math.min(16, wealthPct * 0.45 + hasWealthStar * 2.8) +
-      (strongCarry ? 6 : -2) +
-      (wealthFav ? 5 : 0) +
-      (zwWealthStrong ? 8 : 2) +
-      (zwWealthLuQuan ? 6 : 0) -
-      (zwWealthJi ? 4 : 0) +
-      (getResonanceWeight(resonanceProfiles, 'Venus') - 1) * 7 +
-      (getResonanceWeight(resonanceProfiles, 'Jupiter') - 1) * 6 +
-      Math.min(6, h28Bodies * 2.5),
+    49 +
+      Math.min(18, wealthPct * 0.55 + wealthSum * 3.4) +
+      (strongCarry ? 8 : -5) +
+      (wealthFav ? 7 : -2) +
+      (hasTreasury && wealthSum >= 1 ? 5 : 0) +
+      (zwWealthStrong ? 9 : 1) +
+      (zwWealthLuQuan ? 8 : 0) -
+      (zwWealthJi ? 7 : 0) +
+      (venusDig + jupDig) * 0.45 +
+      (getResonanceWeight(resonanceProfiles, 'Venus') - 1) * 9 +
+      Math.min(7, h28Bodies * 3.2),
   );
 
   let wealthArchetype: string;
   let wealthReadout: string;
-  if (tenGods.偏财 > tenGods.正财 && tenGods.偏财 >= 1) {
-    wealthArchetype = '机会敏锐 · 跨界变现';
-    wealthReadout = `命局偏财有气且${strongCarry ? '日主能担财' : '宜借团队与专业放大承接'}，紫微财帛宫坐「${starsLabel(zwWealth)}」，对商业风口、副业延展与资源整合的嗅觉突出。`;
-  } else if (tenGods.正财 >= 1) {
-    wealthArchetype = '稳健复利 · 颗粒归仓';
-    wealthReadout = `正财稳立且财帛宫坐「${starsLabel(zwWealth)}」，属于越深耕专业越容易积累厚实底仓的类型，重信用、重长期现金流复利。`;
-  } else if (outputPct >= 18) {
-    wealthArchetype = '作品生财 · 技能变现';
-    wealthReadout = `八字食伤流转生财、财帛宫见「${starsLabel(zwWealth)}」，你的财富最容易从“独特专业作品、内容IP与解决难题的能力”中长出来。`;
+  let wealthLever: string;
+  let wealthWatch: string;
+
+  if (!strongCarry && wealthSum >= 2.2) {
+    wealthArchetype = '借台承财 · 团队放大';
+    wealthReadout = `原局财气丰沛（${WUXING_CN[wealthEl]}${wealthPct.toFixed(0)}%）但日主偏柔，紫微财帛宫「${starsLabel(zwWealth)}」${wealthLead.wealthTone}——最适合借成熟平台、专业分工或强搭档放大变现，不宜单打独斗硬扛重资产。`;
+    wealthLever = `采用「借船出海」策略：把你擅长的核心环节做成标准化交付，依托大平台流量或资源型合伙人收稳定分成，顺应「${favCue}」稳步做厚底仓。`;
+    wealthWatch = `忌看到机会就独自重仓扛风险或垫资揽盘；任何需要前期重投入的合作，必须先设止损上限并有靠谱拍档共担。`;
+  } else if (outputSum >= 1.8 && wealthSum >= 0.8) {
+    wealthArchetype = '食伤生财 · 作品变现';
+    wealthReadout = `命局构成「食伤生财」循环，紫微财帛「${starsLabel(zwWealth)}」${wealthLead.wealthTone}，金星落${venusQ?.zodiacCn ?? '金牛座'}第${venusQ?.houseNumber ?? 2}宫——你的收入高度与独特专业作品、内容输出及解题巧思正相关。`;
+    wealthLever = `把你的隐性经验打包成可复用的课程、咨询产品、设计方案或技术作品集，持续拉高个人单位时间溢价，让作品替你 24 小时变现。`;
+    wealthWatch = `食伤旺者易凭兴致接单或半途嫌麻烦弃坑；把爆款灵感跑完「收款→复盘→复购」闭环，比不断追下一个新点子多赚一倍。`;
+  } else if (tenGods.偏财 > tenGods.正财 && tenGods.偏财 >= 1.2) {
+    wealthArchetype = hasTreasury ? '偏财入库 · 机会配置' : '偏财敏锐 · 跨界创收';
+    wealthReadout = `${dmStem}${dmElCn}日主透偏财${hasTreasury ? '且带四库蓄财之象' : ''}，紫微财帛「${starsLabel(zwWealth)}」${wealthLead.wealthTone}，配木星落第${jupQ?.houseNumber ?? 2}宫，对商业风口、副业延展与跨界资源撮合极敏锐。`;
+    wealthLever = `主业保稳的同时留 20% 精力切入高弹性副线或项目分红；每笔偏财落袋后立刻划出固定比例转入稳健蓄水池，防止财来财去。`;
+    wealthWatch = `忌在行情火热或熟人热情鼓动下盲目加杠杆；偏财型命局最忌“赢三把后一把重仓回吐”，大额决策至少冷静隔夜再定。`;
+  } else if (tenGods.正财 >= 1.2) {
+    wealthArchetype = '正财得根 · 复利滚雪球';
+    wealthReadout = `正财稳立原局、紫微财帛「${starsLabel(zwWealth)}」${wealthLead.wealthTone}，金星在${venusQ?.zodiacCn ?? '金牛座'}第${venusQ?.houseNumber ?? 2}宫——属于越专注核心主业与长期信誉、资产曲线越陡峭的复利型基本盘。`;
+    wealthLever = `建立年度可量化涨薪/提价路径与强制储蓄定投纪律，围绕核心主业深挖 3 年以上专业护城河，收益会呈现稳健台阶式跃升。`;
+    wealthWatch = `防因过于保守错过合理调价与优质跳槽/升级窗口，也忌因不好意思谈钱而长期低估自己专业交付的市场价值。`;
+  } else if (peerSum >= 3.0) {
+    wealthArchetype = '合作生财 · 分润定界';
+    wealthReadout = `原局比劫气盛、紫微财帛「${starsLabel(zwWealth)}」${wealthLead.wealthTone}，靠同行协作、人脉撮合与亲力亲为开路，但钱财流转快，制度守财比拼命开源更关键。`;
+    wealthLever = `将亲密合作转为“明账清晰分润制”，优先做轻资产高周转或靠团队规模放大的业务，同时设置独立储备账户减少人情外流。`;
+    wealthWatch = `重中之重是防“为哥们义气借贷担保”或合伙前期口头约定不清；越是熟人一起赚钱，账目和退出机制越要白纸黑字写透。`;
   } else {
-    wealthArchetype = '口碑借势 · 稳中聚财';
-    wealthReadout = `财帛宫坐「${starsLabel(zwWealth)}」，财富路径偏向“借平台口碑、稀缺专业度或核心搭档协同”稳步换酬，忌追逐短期投机噪音。`;
+    wealthArchetype = '以名带利 · 专业换酬';
+    wealthReadout = `八字财星含蓄清纯、紫微财帛「${starsLabel(zwWealth)}」${wealthLead.wealthTone}，配合木星落第${jupQ?.houseNumber ?? 9}宫，你的高收入不靠追风口投机，而是靠建立稀缺权威、信任口碑与专业资格自然变现。`;
+    wealthLever = `先投资自身稀缺履历、专业认证与行业代表作，把“让人非找你不可”的信任度立起来，高客单报价与长期顾问机会会水到渠成。`;
+    wealthWatch = `忌被旁人短期暴富故事扰乱节奏而盲目跨界投机，也别陷入只顾埋头精进却从不对外展示成果的“酒香巷太深”误区。`;
   }
+
   const wealthDim: NatalEnergyDimensionV4 = {
     id: 'wealth',
     titleCn: '财富能量',
@@ -353,49 +730,60 @@ export function computePersonalNatalProfileV4(
     styleArchetype: wealthArchetype,
     oneLineReadout: wealthReadout,
     classicalAnchors: [
-      `八字·财星(${WUXING_CN[wealthEl]})${wealthPct.toFixed(0)}%`,
-      `紫微·财帛${starsLabel(zwWealth)}`,
-      `星盘·金星${venusQ?.houseNumber ?? 2}宫/木星${jupQ?.houseNumber ?? 2}宫`,
+      `八字·财(${WUXING_CN[wealthEl]})${wealthPct.toFixed(0)}%${hasTreasury ? '/带库' : ''}`,
+      `紫微·财帛${starsLabel(zwWealth)}${zwWealthLuQuan ? '(禄权)' : zwWealthJi ? '(忌)' : ''}`,
+      `星盘·金星${venusInfo.short}${venusQ?.houseNumber ?? 2}宫/木星${jupQ?.houseNumber ?? 2}宫`,
     ],
-    leverageAdvice:
-      tenGods.偏财 > tenGods.正财
-        ? '把灵光一闪的商机先做成小规模可验证的收费闭环，同时设一个只进不出的核心蓄水池账户留住盈利。'
-        : '围绕 1–2 项可复制的高溢价核心技能持续叠代报价与作品集，用复利与口碑拉高单位时间产出。',
-    blindspotWatch:
-      '警惕在情绪高涨或人情压力下仓促做大额承诺；大笔资金与合作分润务必以清晰合同与现金流表为准，切勿凭感觉拍板。',
+    leverageAdvice: wealthLever,
+    blindspotWatch: wealthWatch,
   };
 
   // ============================================================================
-  // 2. 身体能量 (vitality — strictly rhythm & stamina awareness, ZERO medical diagnosis)
+  // 2. 身体能量 (vitality — strictly non-medical rhythm & stamina awareness)
   // ============================================================================
   const maxElPct = Math.max(pct.wood, pct.fire, pct.earth, pct.metal, pct.water);
-  const balanceBonus = maxElPct <= 30 ? 9 : maxElPct <= 38 ? 4 : -4;
-  const climateBonus = balanceNeed.seasonalClimate === 'mild_balanced' ? 8 : 0;
+  const minElPct = Math.min(pct.wood, pct.fire, pct.earth, pct.metal, pct.water);
+  const spreadPenalty = maxElPct - minElPct >= 34 ? -8 : maxElPct - minElPct >= 24 ? -2 : 7;
+  const climateBonus =
+    balanceNeed.seasonalClimate === 'mild_balanced'
+      ? 10
+      : balanceNeed.seasonalClimate === 'warm_damp'
+        ? 2
+        : -3;
   const stageBonus =
-    (STRONG_LIFE_STAGES.has(dayLifeStage) ? 6 : REST_LIFE_STAGES.has(dayLifeStage) ? -3 : 2) +
-    (STRONG_LIFE_STAGES.has(monthLifeStage) ? 4 : 0);
-  const sunDignity = sunQ ? DIGNITY_BONUS[sunQ.dignity] : 0;
-  const marsDignity = marsQ ? DIGNITY_BONUS[marsQ.dignity] : 0;
+    (STRONG_LIFE_STAGES.has(dayLifeStage) ? 9 : REST_LIFE_STAGES.has(dayLifeStage) ? -6 : 2) +
+    (STRONG_LIFE_STAGES.has(monthLifeStage) ? 5 : -2);
+  const sunDig = sunQ ? DIGNITY_BONUS[sunQ.dignity] : 0;
+  const marsDig = marsQ ? DIGNITY_BONUS[marsQ.dignity] : 0;
   const zwHealthJi = zwHealth?.natalSiHua.includes('化忌') ?? false;
+  const zwHealthKeLu = zwHealth?.natalSiHua.some((t) => t === '化科' || t === '化禄') ?? false;
+
   const vitalityScore = clampScore(
-    63 +
-      balanceBonus +
+    60 +
+      spreadPenalty +
       climateBonus +
       stageBonus +
-      (balanceNeed.dayMasterStrength === 'balanced' || balanceNeed.dayMasterStrength === 'strong' ? 6 : -3) +
-      (sunDignity + marsDignity) * 0.45 +
-      (layer1.geocentric.Sun.isAboveHorizon ? 3 : 0) -
-      (zwHealthJi ? 5 : 0),
+      (balanceNeed.dayMasterStrength === 'balanced' ? 8 : balanceNeed.dayMasterStrength === 'strong' ? 5 : -5) -
+      totalClashCount * 3 +
+      (sunDig + marsDig) * 0.45 +
+      (layer1.geocentric.Sun.isAboveHorizon ? 4 : -2) +
+      (zwHealthKeLu ? 5 : 0) -
+      (zwHealthJi ? 8 : 0),
   );
-  const climateLabel = CLIMATE_CN[balanceNeed.seasonalClimate];
+
   const vitalityArchetype =
-    vitalityScore >= 76
-      ? '底盘扎实 · 续航耐打'
-      : balanceNeed.seasonalClimate === 'hot_dry'
-        ? '高燃快转 · 忌燥过载'
-        : balanceNeed.seasonalClimate === 'cold_wet' || balanceNeed.seasonalClimate === 'cold_dry'
-          ? '慢热蓄力 · 重暖循环'
-          : '敏锐节律 · 贵在留白';
+    balanceNeed.seasonalClimate === 'hot_dry'
+      ? '高燃快转 · 忌燥过载'
+      : balanceNeed.seasonalClimate === 'cold_wet'
+        ? '深沉慢热 · 贵在暖动'
+        : balanceNeed.seasonalClimate === 'cold_dry'
+          ? '清冽收敛 · 重润重暖'
+          : balanceNeed.seasonalClimate === 'warm_damp'
+            ? '温润绵长 · 忌滞重疏'
+            : vitalityScore >= 76
+              ? '底盘稳健 · 续航充沛'
+              : '灵敏节律 · 重稳作息';
+
   const vitalityDim: NatalEnergyDimensionV4 = {
     id: 'vitality',
     titleCn: '身体能量',
@@ -404,42 +792,62 @@ export function computePersonalNatalProfileV4(
     tierLabel: tierOf(vitalityScore),
     accentHex: '#64bfa8',
     styleArchetype: vitalityArchetype,
-    oneLineReadout: `本命呈现「${climateLabel}」底色、日坐十二长生「${dayLifeStage}」位，紫微疾厄宫见「${starsLabel(zwHealth)}」；${vitalityScore >= 74 ? '基础恢复力与体能韧性良好，但连轴转仍会隐性透支。' : '体感对作息、睡眠与情绪波动较敏锐，规律节奏比硬扛冲刺更能释放能量。'}`,
+    oneLineReadout: `${dmInfo.vitalityNote}；生于「${climateLabel}」之令、日坐十二长生「${dayLifeStage}」位，紫微疾厄宫见「${starsLabel(zwHealth)}」，太阳落${sunQ?.zodiacCn ?? '巨蟹座'}（${layer1.geocentric.Sun.isAboveHorizon ? '日生盘·精力偏外放' : '夜生盘·精力重内在蓄养'}）。`,
     classicalAnchors: [
-      `八字·${climateLabel}/${dayLifeStage}`,
+      `八字·${dmStem}${dmElCn}/${climateLabel}/${dayLifeStage}`,
       `紫微·疾厄${starsLabel(zwHealth)}`,
-      `星盘·太阳${shortSign(sunQ?.zodiacCn ?? '白羊')}/火星${marsQ?.houseNumber ?? 1}宫`,
+      `星盘·太阳${sunInfo.short}/火星${marsQ?.houseNumber ?? 1}宫`,
     ],
-    leverageAdvice: `顺应「${buildFavorableCue(balanceNeed)}」调候方向，日常多用「${buildRecoveryAction(balanceNeed)}」给身体微调平衡，把高质量睡眠当作第一生产力。`,
-    blindspotWatch:
-      '本维度仅为传统节律与精力续航自查参考（非医疗评估）；最易失分的是“靠意志力透支熬夜”，精力见底前提前减档 20% 远胜事后补觉。',
+    leverageAdvice: `顺应本命「${favCue}」方向调理日常节律：优先用「${recoveryAct}」给体能校准，配合${layer1.geocentric.Sun.isAboveHorizon ? '上午高光时段集中处理重活、傍晚主动降温收心' : '稳住夜间深度睡眠质量、用温和渐进运动拉升日常体能'}。`,
+    blindspotWatch: `${dmInfo.vitalityWatch}（本项仅作传统节律与精力自查参考，非医疗评估）。`,
   };
 
   // ============================================================================
   // 3. 情感能量 (emotion)
   // ============================================================================
   const zwSpouseWarm = hasAnyStar(zwSpouse, ['天同', '太阴', '天相', '天府', '太阳', '贪狼']);
-  const zwSpouseIntensity = hasAnyStar(zwSpouse, ['七杀', '破军', '廉贞', '武曲']);
-  const venusDig = venusQ ? DIGNITY_BONUS[venusQ.dignity] : 0;
+  const zwSpouseIntense = hasAnyStar(zwSpouse, ['七杀', '破军', '廉贞', '武曲']);
   const moonDig = moonQ ? DIGNITY_BONUS[moonQ.dignity] : 0;
   const h57Bodies = countBodiesInHouses(layer2, [5, 7]);
+  const zwSpouseLu = zwSpouse?.natalSiHua.some((t) => t === '化禄' || t === '化科') ?? false;
+  const zwSpouseJi = zwSpouse?.natalSiHua.includes('化忌') ?? false;
+
   const emotionScore = clampScore(
-    61 +
-      harmonyCount * 5 -
-      dayClashCount * 4 +
-      (zwSpouseWarm ? 8 : zwSpouseIntensity ? 3 : 4) +
-      (venusDig + moonDig) * 0.6 +
-      Math.min(7, h57Bodies * 3) +
-      (tenGods.食神 + tenGods.正印 >= 1.5 ? 4 : 0),
+    56 +
+      harmonyCount * 7 -
+      dayClashCount * 8 +
+      (hasTaoHua ? 5 : 0) +
+      (zwSpouseWarm ? 9 : zwSpouseIntense ? 1 : 4) +
+      (zwSpouseLu ? 6 : 0) -
+      (zwSpouseJi ? 6 : 0) +
+      (venusDig + moonDig) * 0.65 +
+      Math.min(9, h57Bodies * 3.5),
   );
+
+  const dayBranchLoveMap: Record<BaZiTenGod, string> = {
+    正财: '日支夫妻宫坐正财，偏重踏实持家与长久生活默契',
+    偏财: '日支坐偏财，欣赏大方活络、能一起拓宽眼界的伴侣',
+    正官: '日支坐正官，看重伴侣的责任担当、人品秩序与长期承诺',
+    七杀: '日支坐七杀，容易被有魄力、气场鲜明的人吸引，磨合期重在收锋互让',
+    正印: '日支坐正印，渴望被温暖照料与精神庇护，重视安心稳定的家氛围',
+    偏印: '日支坐偏印，精神世界独立深邃，需要彼此保留一定独处与思考空间',
+    食神: '日支坐食神，偏爱温和松弛、一起享受美食与生活情调的相处方式',
+    伤官: '日支坐伤官，情感真挚且标准不低，欣赏有才华有锋芒的灵魂搭档',
+    比肩: '日支坐比肩，关系更像平等并肩的挚友战友，忌一方居高临下管控',
+    劫财: '日支坐劫财，互动热烈直率，财务与分工边界讲清会让感情更顺滑',
+  };
+
   const emotionArchetype =
-    moonWestEl === 'water'
-      ? '深情共鸣 · 重安全感'
-      : moonWestEl === 'fire'
-        ? '坦诚炙热 · 重情绪同频'
-        : moonWestEl === 'air'
-          ? '灵魂对话 · 重空间默契'
-          : '长情务实 · 重行动兑现';
+    zwSpouseIntense
+      ? '炙热鲜明 · 重灵魂共振'
+      : moonWestEl === 'water'
+        ? '深情细腻 · 重情感归属'
+        : moonWestEl === 'fire'
+          ? '明朗坦荡 · 重双向热情'
+          : moonWestEl === 'air'
+            ? '精神契合 · 重对话空间'
+            : '长情笃定 · 重日常兑现';
+
   const emotionDim: NatalEnergyDimensionV4 = {
     id: 'emotion',
     titleCn: '情感能量',
@@ -448,49 +856,71 @@ export function computePersonalNatalProfileV4(
     tierLabel: tierOf(emotionScore),
     accentHex: '#df8aa0',
     styleArchetype: emotionArchetype,
-    oneLineReadout: `月亮落「${moonQ?.zodiacCn ?? '巨蟹座'}」、日支夫妻宫藏「${dayBranchGod}」，紫微夫妻宫坐「${starsLabel(zwSpouse)}」；你在亲密关系里既看重真实陪伴，也需要被看见内心最真实的感受。`,
+    oneLineReadout: `${dayBranchLoveMap[dayBranchGod]}；紫微夫妻宫坐「${starsLabel(zwSpouse)}」（${spouseLead.loveTone}），月亮在${moonQ?.zodiacCn ?? '巨蟹座'}——${moonInfo.moonNeed}。`,
     classicalAnchors: [
-      `八字·日支${bazi.pillars.day.branch}(${dayBranchGod})`,
+      `八字·日支${bazi.pillars.day.branch}(${dayBranchGod})${dayClashCount > 0 ? '/日支逢冲' : ''}`,
       `紫微·夫妻${starsLabel(zwSpouse)}`,
-      `星盘·月亮${shortSign(moonQ?.zodiacCn ?? '巨蟹')}/金星${shortSign(venusQ?.zodiacCn ?? '金牛')}`,
+      `星盘·月${moonInfo.short}/金${venusInfo.short}`,
     ],
-    leverageAdvice:
-      moonWestEl === 'air' || moonWestEl === 'earth'
-        ? '你擅长用稳定行动与清晰沟通建立信任，偶尔主动把心里的欣赏和在意直接说出口，会让亲密关系升温很快。'
-        : '你的共情力与感染力极具温度，把“期待对方猜中”换成温和直白的表达需求，最容易收获深厚长久的默契。',
+    leverageAdvice: `金星落${venusQ?.zodiacCn ?? '金牛座'}配月亮${moonInfo.short}：你表达爱意最自然的方式是把「${moonInfo.moonNeed}」主动讲给伴侣听，同时发挥「${spouseLead.loveTone}」特质，用具体约定而非猜测建立深度安全感。`,
     blindspotWatch:
-      dayClashCount > 0 || zwSpouseIntensity
-        ? '亲密关系里容易因标准高或一时情绪上头而硬碰硬；分歧时先暂停 20 分钟降温，再就事论事复盘感受。'
-        : '注意避免为了维持表面和谐而过度迁就、把委屈攒在心里；清晰的个人边界反而是好关系的保护伞。',
+      dayClashCount > 0 || zwSpouseJi
+        ? `原局日支「${bazi.pillars.day.branch}(${dayBranchGod})」逢冲或夫妻宫见化忌，压力大时易把对外界的疲惫转成对最亲近人的挑剔；遇分歧先冷静 30 分钟再谈感受，能避开八成无谓内耗。`
+        : zwSpouseIntense
+          ? `夫妻宫坐「${starsLabel(zwSpouse)}」配月亮${moonInfo.short}，感情里气场偏强、标准偏高，切忌在争执中比谁语气更硬；把锋芒留给外界打拼，在亲密关系里先示弱一句话往往能瞬间破冰。`
+          : moonWestEl === 'water'
+            ? `月亮${moonInfo.short}配日支「${dayBranchGod}」内心极细腻，最怕把没说出口的期待攒成暗自委屈；温和直白地说出“我现在需要你怎样回应”，比等对方猜中轻松十倍。`
+            : moonWestEl === 'air'
+              ? `月亮${moonInfo.short}配「${starsLabel(zwSpouse)}」习惯先讲道理再谈情绪，容易在伴侣需要安慰时不小心切换到分析模式；先接住情绪、再聊解决办法更添默契。`
+              : moonWestEl === 'fire'
+                ? `月亮${moonInfo.short}配日支「${dayBranchGod}」直率热烈，情绪上来时容易脱口而出重话；说气话前先停 3 秒，守住尊重底线就能让热情成为关系的加分项。`
+                : `月亮${moonInfo.short}配「${starsLabel(zwSpouse)}」重实际付出却不爱挂在嘴边，久而久之容易让对方觉得偏冷淡；偶尔用一句肯定或小仪式表达在乎，情感浓度会立刻升温。`,
   };
 
   // ============================================================================
   // 4. 逻辑思维 (logic)
   // ============================================================================
   const resourcePct = pct[resourceEl];
+  const resourceSum = tenGods.正印 + tenGods.偏印;
   const mercDig = mercQ ? DIGNITY_BONUS[mercQ.dignity] : 0;
-  const zwLogicStar = hasAnyStar(zwMing, ['天机', '巨门', '紫微', '天梁', '文昌', '文曲']) ||
+  const zwLogicStar =
+    hasAnyStar(zwMing, ['天机', '巨门', '紫微', '天梁', '文昌', '文曲']) ||
     hasAnyStar(zwFortune, ['天机', '巨门', '文昌', '文曲']);
-  const hasKeNatal = ziwei.natalSiHua.some((h) => h.type === '化科' && (h.natalPalace === '命宫' || h.natalPalace === '福德' || h.natalPalace === '官禄'));
-  const h39Bodies = countBodiesInHouses(layer2, [3, 9]);
-  const logicScore = clampScore(
-    60 +
-      Math.min(14, (tenGods.正印 + tenGods.偏印 + tenGods.伤官 + tenGods.食神) * 3.1) +
-      (mercDig * 0.85) +
-      (getResonanceWeight(resonanceProfiles, 'Mercury') - 1) * 9 +
-      (zwLogicStar ? 8 : 2) +
-      (hasKeNatal ? 5 : 0) +
-      Math.min(6, h39Bodies * 2.5) +
-      (mercQ?.isRetrograde ? 2 : 0), // Mercury Rx = deeper reflective revision
+  const hasKeNatal = ziwei.natalSiHua.some(
+    (h) => h.type === '化科' && (h.natalPalace === '命宫' || h.natalPalace === '福德' || h.natalPalace === '官禄'),
   );
-  const logicArchetype =
-    tenGods.偏印 >= tenGods.正印 && tenGods.偏印 >= 1
-      ? '深潜洞察 · 破壁推演'
-      : tenGods.伤官 + tenGods.食神 >= 2
-        ? '敏锐重构 · 创意表达'
-        : tenGods.正官 + tenGods.七杀 >= 2
-          ? '框架决策 · 秩序拆解'
-          : '条理沉淀 · 系统思考';
+  const h39Bodies = countBodiesInHouses(layer2, [3, 9]);
+
+  const logicScore = clampScore(
+    52 +
+      Math.min(18, (resourceSum + outputSum) * 3.4) +
+      mercDig * 0.95 +
+      (getResonanceWeight(resonanceProfiles, 'Mercury') - 1) * 11 +
+      (zwLogicStar ? 10 : 1) +
+      (hasKeNatal ? 7 : 0) +
+      Math.min(8, h39Bodies * 3) +
+      (mercQ?.isRetrograde ? 3 : 0),
+  );
+
+  let logicArchetype: string;
+  let logicBaziPhrase: string;
+  if (tenGods.偏印 >= tenGods.正印 && tenGods.偏印 >= 1.2) {
+    logicArchetype = '深潜洞察 · 逆向破壁';
+    logicBaziPhrase = '偏印主思辨，习惯怀疑表面定论、从非常规切口看透问题本质';
+  } else if (tenGods.伤官 >= 1.2) {
+    logicArchetype = '锐意重构 · 逻辑破旧';
+    logicBaziPhrase = '伤官透锐气，极擅长挑出旧体系漏洞并重构更高效的新方案';
+  } else if (tenGods.食神 >= 1.2) {
+    logicArchetype = '娓娓拆解 · 化繁为简';
+    logicBaziPhrase = '食神重清晰流畅，擅长把晦涩难懂的道理转译成他人一听就懂的框架';
+  } else if (tenGods.正印 >= 1.2) {
+    logicArchetype = '体系沉淀 · 博学归宗';
+    logicBaziPhrase = '正印重脉络积累，善于吸收经典范式并搭出严谨扎实的知识体系';
+  } else {
+    logicArchetype = '实战推演 · 目标导向';
+    logicBaziPhrase = '思维贴近现实结果，不爱空谈玄虚、更看重方案是否跑得通拿得到结果';
+  }
+
   const logicDim: NatalEnergyDimensionV4 = {
     id: 'logic',
     titleCn: '逻辑思维',
@@ -499,34 +929,32 @@ export function computePersonalNatalProfileV4(
     tierLabel: tierOf(logicScore),
     accentHex: '#7ab3e0',
     styleArchetype: logicArchetype,
-    oneLineReadout: `水星落「${mercQ?.zodiacCn ?? '双子座'}」第 ${mercQ?.houseNumber ?? 3} 宫（${mercQ?.dignityCn ?? '游走'}${mercQ?.isRetrograde ? ' · 逆行深思' : ''}），配合八字「${monthMainGod}」与印食比例（印${resourcePct.toFixed(0)}%/食伤${outputPct.toFixed(0)}%），你倾向于先看透底层逻辑再下判断。`,
+    oneLineReadout: `${logicBaziPhrase}；水星落${mercQ?.zodiacCn ?? '双子座'}第${mercQ?.houseNumber ?? 3}宫（${mercQ?.dignityCn ?? '游走'}${mercQ?.isRetrograde ? '·逆行深思' : ''}）——${mercInfo.mercuryStyle}。`,
     classicalAnchors: [
       `八字·印${resourcePct.toFixed(0)}%/食伤${outputPct.toFixed(0)}%`,
-      `紫微·命宫${starsLabel(zwMing)}`,
-      `星盘·水星${shortSign(mercQ?.zodiacCn ?? '双子')}${mercQ?.houseNumber ?? 3}宫`,
+      `紫微·命${starsLabel(zwMing)}${hasKeNatal ? '/带化科' : ''}`,
+      `星盘·水星${mercInfo.short}${mercQ?.houseNumber ?? 3}宫`,
     ],
-    leverageAdvice:
-      mercQ?.isRetrograde || tenGods.偏印 >= 1
-        ? '极其适合需要深度复盘、冷门研究、模型搭建与长文写作的场景；动笔写框架能把脑海里的海量直觉瞬间变成降维优势。'
-        : '善用结构化清单、思维导图与讲演输出，把你抓重点的速度优势转化为团队里的决策放大器。',
-    blindspotWatch:
-      '思考链路太密时容易陷入“想完所有极端情况才敢动”的分析瘫痪；复杂问题先跑一个 70 分最小试错版本，边跑边修最快。',
+    leverageAdvice: `把「${mercInfo.mercuryStyle}」与「${logicArchetype}」结合进核心产出：${mercQ?.isRetrograde ? '先用纸笔独自整理第一版框架再上会表达，深度复盘与书面提案是你的降维武器。' : '多承担方案拆解、评审把关或专题讲演，把脑中的清晰模型转化为团队共享决策工具。'}`,
+    blindspotWatch: mercInfo.mercuryWatch,
   };
 
   // ============================================================================
   // 5. 核心天赋 (talent)
   // ============================================================================
-  const leadMingStar = ziwei.mingMajorStars.find((s) => ZIWEI_STAR_TRAIT[s]) ?? '紫微';
-  const starTrait = ZIWEI_STAR_TRAIT[leadMingStar]!;
   const sortedElements = (Object.keys(pct) as WuXing[]).sort((a, b) => pct[b] - pct[a]);
   const peakEl = sortedElements[0]!;
-  const talentScore = clampScore(
-    68 +
-      Math.min(12, (topResonance.resonanceWeight - 0.85) * 24) +
-      (ziwei.mingMajorStars.length >= 2 ? 5 : 3) +
-      (ziwei.natalSiHua.some((h) => h.natalPalace === '命宫' || h.natalPalace === ziwei.shenPalaceName) ? 6 : 2) +
-      (pct[peakEl] >= 28 ? 4 : 2),
+  const mingHasSiHua = ziwei.natalSiHua.some(
+    (h) => h.natalPalace === '命宫' || h.natalPalace === ziwei.shenPalaceName,
   );
+  const talentScore = clampScore(
+    61 +
+      Math.min(16, (topResonance.resonanceWeight - 0.8) * 28) +
+      (ziwei.mingMajorStars.filter((s) => s !== '空宫（借对宫）').length >= 2 ? 7 : 3) +
+      (mingHasSiHua ? 8 : 2) +
+      (pct[peakEl] >= 30 ? 6 : 2),
+  );
+
   const talentDim: NatalEnergyDimensionV4 = {
     id: 'talent',
     titleCn: '核心天赋',
@@ -534,16 +962,15 @@ export function computePersonalNatalProfileV4(
     score: talentScore,
     tierLabel: tierOf(talentScore),
     accentHex: '#c8a6f0',
-    styleArchetype: starTrait.talent,
-    oneLineReadout: `紫微「${ziwei.mingMajorStars.join('·')}」守命（身宫落${ziwei.shenPalaceName}），叠加八字「月令${monthMainGod}格」与最强共振星体「${planetCnMap[topResonance.planet]}」：${starTrait.style}。`,
+    styleArchetype: mingLead.talent,
+    oneLineReadout: `${dmStem}${dmElCn}日主（${dmInfo.imagery}）配「月令${monthMainGod}格」，紫微「${starsLabel(zwMing)}」守命、身宫落${ziwei.shenPalaceName}——${mingLead.talentStyle}，叠加本命最强星体共振「${planetCnMap[topResonance.planet]}」。`,
     classicalAnchors: [
-      `八字·月令${monthMainGod}格`,
-      `紫微·${ziwei.mingMajorStars.join('·')}守命`,
+      `八字·${dmStem}${dmElCn}/月令${monthMainGod}`,
+      `紫微·${starsLabel(zwMing)}守命`,
       `星盘·${planetCnMap[topResonance.planet]}共振${topResonance.resonanceWeight.toFixed(2)}×`,
     ],
-    leverageAdvice: `把你的「${starTrait.talent}」长板放在高杠杆主线中反复打磨，优先做那些“别人觉得很累、你却能自然进入心流”的工作模块。`,
-    blindspotWatch:
-      '天赋太顺手的地方往往容易缺乏耐心带教他人或忽略基础流程；把自己的隐性直觉沉淀成可复用模板，影响半径能翻倍。',
+    leverageAdvice: `${mingLead.talentLever}；配合时柱「${hourStemGod}」落点，把这项不费力的天赋当作你的长期个人招牌持续打磨。`,
+    blindspotWatch: mingLead.talentWatch,
   };
 
   // ============================================================================
@@ -554,24 +981,55 @@ export function computePersonalNatalProfileV4(
   const zwCareerQuanKe = zwCareer?.natalSiHua.some((t) => t === '化权' || t === '化科' || t === '化禄') ?? false;
   const h110Bodies = countBodiesInHouses(layer2, [1, 10]);
   const satDig = satQ ? DIGNITY_BONUS[satQ.dignity] : 0;
+
+  const hasShaYin = tenGods.七杀 >= 1 && resourceSum >= 1.2;
+  const hasShiZhiSha = tenGods.食神 >= 1 && tenGods.七杀 >= 1;
+  const hasShangPeiYin = tenGods.伤官 >= 1 && resourceSum >= 1.2;
+  const hasCaiGuan = wealthSum >= 1.2 && (tenGods.正官 >= 1 || tenGods.七杀 >= 1);
+
   const careerScore = clampScore(
-    59 +
-      Math.min(13, (tenGods.正官 + tenGods.七杀) * 3.4 + careerPct * 0.28) +
-      (zwCareerStrong ? 8 : 3) +
-      (zwCareerQuanKe ? 6 : 0) +
-      (satDig * 0.55) +
-      (getResonanceWeight(resonanceProfiles, 'Saturn') - 1) * 6 +
-      (getResonanceWeight(resonanceProfiles, 'Mars') - 1) * 5 +
-      Math.min(7, h110Bodies * 2.5),
+    52 +
+      Math.min(15, (tenGods.正官 + tenGods.七杀) * 3.8 + careerPct * 0.3) +
+      (hasShaYin || hasShiZhiSha || hasShangPeiYin || hasCaiGuan ? 8 : 0) +
+      (zwCareerStrong ? 9 : 2) +
+      (zwCareerQuanKe ? 8 : 0) +
+      satDig * 0.65 +
+      (getResonanceWeight(resonanceProfiles, 'Saturn') - 1) * 7 +
+      Math.min(9, h110Bodies * 3.2),
   );
-  const careerArchetype =
-    tenGods.七杀 > tenGods.正官 && tenGods.七杀 >= 1
-      ? '开荒攻坚 · 独立操盘'
-      : tenGods.正官 >= 1
-        ? '秩序建构 · 稳步晋升'
-        : tenGods.食神 + tenGods.伤官 >= 2
-          ? '专家立身 · 品牌破圈'
-          : '纵深沉淀 · 蓄势厚发';
+
+  let careerArchetype: string;
+  let careerPatternNote: string;
+  let careerLever: string;
+  let careerWatch: string;
+
+  if (hasShaYin) {
+    careerArchetype = '杀印相生 · 越压越稳';
+    careerPatternNote = '原局带「杀印相生」格局，越是棘手复杂的高压考题越能激发你的统御与专业权威';
+    careerLever = `大胆竞聘或承接带管理职责、行业壁垒高的关键岗位，配合紫微官禄「${starsLabel(zwCareer)}」（${careerLead.careerTone}），把经验与资历做成难以替代的护城河。`;
+    careerWatch = `忌在压力之下事必躬亲替下属背锅；定期向上对齐目标权重，把 80% 精力锁死在决定晋升与话语权的硬成果上。`;
+  } else if (hasShiZhiSha) {
+    careerArchetype = '食神制杀 · 巧破硬局';
+    careerPatternNote = '原局带「食神制杀」灵气，擅长用方法论与专业巧劲化解高压难题，危机处常现个人高光';
+    careerLever = `切入高难度问题诊断、产品破局或一线攻坚赛道（${careerLead.careerTone}），用漂亮解法一战立威比按部就班熬资历快得多。`;
+    careerWatch = `防解决了核心难题后对日常枯燥收尾失去耐心；把成功经验固化为标准SOP交由团队承接，才能腾出手攻下一城。`;
+  } else if (hasShangPeiYin) {
+    careerArchetype = '伤官配印 · 专家立身';
+    careerPatternNote = '原局带「伤官配印」才气，既有颠覆旧套路的锐度又有体系学识托底，天生适合做意见领袖或顶级专家';
+    careerLever = `坚持走“稀缺专业IP + 权威作品输出”路线（${careerLead.careerTone}），凭不可替代的专业判断力直接赢得高议价权。`;
+    careerWatch = `职场中忌因一眼看穿低效流程而公开呛声；学会用“建设性替代方案”代替单纯挑刺，阻力会瞬间小一半。`;
+  } else if (hasCaiGuan) {
+    careerArchetype = '财官相生 · 平台借势';
+    careerPatternNote = '原局「财官相生」，商业敏感度与组织规则感平衡良好，在成熟机构或合作平台中上升通道顺畅';
+    careerLever = `善用组织资源、业绩数据与向上管理（${careerLead.careerTone}），把个人专业交付精准对齐到老板/客户的营收指标上。`;
+    careerWatch = `防因顾忌规则过多而错过独立拓盘的窗口；每半年为自己打造 1 项可带走的个人核心资产（人脉、案例或方法论）。`;
+  } else {
+    careerArchetype = tenGods.七杀 >= 1 ? '独立攻坚 · 自主开局' : '纵深沉淀 · 厚积薄发';
+    careerPatternNote = `${dmInfo.careerDrive}，以月柱「${bazi.pillars.month.ganZhi}（${monthMainGod}）」为事业底盘`;
+    careerLever = `紧扣官禄宫「${starsLabel(zwCareer)}」（${careerLead.careerTone}），土星落第${satQ?.houseNumber ?? 10}宫提示“前期慢热、后期稳赢”，死磕 1 条高复利赛道最能拉开身位。`;
+    careerWatch = `忌同时铺开多条互不协同的战线消耗战力；每季度只围绕 1 个真正抬高身价的标志性结果排日程。`;
+  }
+
   const careerDim: NatalEnergyDimensionV4 = {
     id: 'career',
     titleCn: '事业格局',
@@ -580,41 +1038,47 @@ export function computePersonalNatalProfileV4(
     tierLabel: tierOf(careerScore),
     accentHex: '#e39a54',
     styleArchetype: careerArchetype,
-    oneLineReadout: `官禄宫坐「${starsLabel(zwCareer)}」，结合八字月柱「${bazi.pillars.month.ganZhi}（${monthMainGod}）」与土星落第 ${satQ?.houseNumber ?? 10} 宫，你的事业跃迁靠的是“拿得出的硬交付与长期口碑积累”。`,
+    oneLineReadout: `${careerPatternNote}；紫微官禄宫坐「${starsLabel(zwCareer)}」（${careerLead.careerTone}），土星镇守第${satQ?.houseNumber ?? 10}宫。`,
     classicalAnchors: [
       `八字·月柱${bazi.pillars.month.ganZhi}(${monthMainGod})`,
       `紫微·官禄${starsLabel(zwCareer)}`,
       `星盘·土星${satQ?.houseNumber ?? 10}宫/火星${marsQ?.houseNumber ?? 1}宫`,
     ],
-    leverageAdvice:
-      tenGods.七杀 > tenGods.正官
-        ? '适合承接明确结果导向的攻坚项目、独立负责业务线或专业咨询，越有自主决策权越容易打出漂亮战绩。'
-        : '深耕具备长期复利和清晰晋升/专业壁垒的赛道，把阶段性战果定期可视化沉淀，让关键决策者看见你的可靠度。',
-    blindspotWatch:
-      '避免同时铺开超过 2 条互不协同的主线，也别把琐碎杂务当成成就感；每季度只死磕 1 项真正拉高身价的标志性交付。',
+    leverageAdvice: careerLever,
+    blindspotWatch: careerWatch,
   };
 
   // ============================================================================
   // 7. 贵人社交 (social)
   // ============================================================================
-  const hasFuBi = hasAnyStar(zwMing, ['左辅', '右弼']) || hasAnyStar(zwFriends, ['左辅', '右弼']) || hasAnyStar(zwTravel, ['左辅', '右弼']);
+  const hasFuBi =
+    hasAnyStar(zwMing, ['左辅', '右弼']) ||
+    hasAnyStar(zwFriends, ['左辅', '右弼']) ||
+    hasAnyStar(zwTravel, ['左辅', '右弼']);
   const zwSocialActive = hasAnyStar(zwTravel, ['太阳', '贪狼', '天同', '天相', '太阴', '天府']);
   const h711Bodies = countBodiesInHouses(layer2, [7, 11]);
-  const jupDig = jupQ ? DIGNITY_BONUS[jupQ.dignity] : 0;
+
   const socialScore = clampScore(
-    58 +
-      harmonyCount * 5 +
-      (hasFuBi ? 7 : 0) +
-      (zwSocialActive ? 7 : 3) +
-      Math.min(10, (tenGods.正印 + tenGods.比肩 + tenGods.偏财) * 2.5) +
-      (jupDig * 0.55) +
-      Math.min(7, h711Bodies * 2.8),
+    52 +
+      harmonyCount * 7 -
+      totalClashCount * 3 +
+      (hasFuBi ? 9 : 0) +
+      (hasYiMa ? 4 : 0) +
+      (zwSocialActive ? 8 : 2) +
+      Math.min(11, (tenGods.正印 + tenGods.比肩 + tenGods.偏财) * 2.6) +
+      jupDig * 0.6 +
+      Math.min(9, h711Bodies * 3.4),
   );
-  const ascSignCn = ascHouse?.zodiacCn ?? '天蝎座';
+
   const socialArchetype =
-    ascHouse?.westernElement === 'air' || ascHouse?.westernElement === 'fire'
-      ? '破冰链接 · 广域聚能'
-      : '深度筛选 · 贵人精交';
+    hasFuBi
+      ? '辅弼聚势 · 贵人相携'
+      : ascHouse?.westernElement === 'air' || ascHouse?.westernElement === 'fire'
+        ? '破冰链接 · 广域磁场'
+        : hasYiMa
+          ? '远方逢贵 · 跨界同频'
+          : '深度精交 · 信任护航';
+
   const socialDim: NatalEnergyDimensionV4 = {
     id: 'social',
     titleCn: '贵人社交',
@@ -623,40 +1087,50 @@ export function computePersonalNatalProfileV4(
     tierLabel: tierOf(socialScore),
     accentHex: '#67c7c0',
     styleArchetype: socialArchetype,
-    oneLineReadout: `上升星座「${ascSignCn}」定调对外气场，紫微迁移/交友宫见「${starsLabel(zwTravel)} / ${starsLabel(zwFriends)}」${hasFuBi ? '并得辅弼相助' : ''}；你的真实贵人往往来自同频深度协作与专业互认。`,
+    oneLineReadout: `上升「${ascSignCn}」展现「${ascInfo.ascStyle}」，紫微迁移/交友宫见「${starsLabel(zwTravel)} / ${starsLabel(zwFriends)}」${hasFuBi ? '并获左辅/右弼加持' : ''}${hasYiMa ? '，且八字带驿马星动，异地或跨界圈层常藏助力' : ''}。`,
     classicalAnchors: [
-      `八字·年柱${bazi.pillars.year.ganZhi}/${harmonyCount > 0 ? `${harmonyCount}组地支合` : '独立清气'}`,
-      `紫微·迁移${starsLabel(zwTravel)}`,
-      `星盘·上升${shortSign(ascSignCn)}/木星${jupQ?.houseNumber ?? 11}宫`,
+      `八字·年柱${bazi.pillars.year.ganZhi}/${harmonyCount > 0 ? `${harmonyCount}组地支合` : hasYiMa ? '驿马外拓' : '独立清气'}`,
+      `紫微·迁移${starsLabel(zwTravel)}${hasFuBi ? '(辅弼)' : ''}`,
+      `星盘·上升${ascInfo.short}/木星${jupQ?.houseNumber ?? 11}宫`,
     ],
-    leverageAdvice:
-      socialArchetype === '深度筛选 · 贵人精交'
-        ? '不必强迫自己混无效大场，把精力集中在维护 5–8 位高信任度导师、核心拍档与同频挚友，一次深聊胜过百次泛交。'
-        : '善用你天然的外放亲和力做信息枢纽与跨界连接者，定期把优质人脉互相引荐，口碑回流会带来意想不到的好机会。',
+    leverageAdvice: ascInfo.ascStrategy,
     blindspotWatch:
-      '社交消耗往往源于“不好意思拒绝不匹配的人情”；合作前先对齐价值交换与边界，把好意留给真正互相成就的人。',
+      peerSum >= 2.5
+        ? `比劫气盛配上升「${ascInfo.short}」，人脉热络时最怕陷入无效社交与人情攀比；合作前先明确分工与回报，远离只索取情绪和资源的消耗型圈子。`
+        : totalClashCount > 0
+          ? `原局带地支相冲且上升「${ascInfo.short}」，初识时气场较直接容易产生第一印象误解；遇到真正看重的贵人或合作伙伴，先用一份扎实成果递名片最能破冰。`
+          : `上升「${ascInfo.short}」配迁移宫「${starsLabel(zwTravel)}」，有时习惯低调独行、不爱主动开口求助；适度把你的近况与需求同步给信任的前辈挚友，往往一句话就能为你省去半年弯路。`,
   };
 
   // ============================================================================
   // 8. 抗压回血 (resilience)
   // ============================================================================
   const zwFortuneCalm = hasAnyStar(zwFortune, ['天府', '天梁', '天同', '太阴', '紫微', '天相']);
+  const zwFortuneJi = zwFortune?.natalSiHua.includes('化忌') ?? false;
   const h412Bodies = countBodiesInHouses(layer2, [4, 12]);
+
   const resilienceScore = clampScore(
-    61 +
-      balanceBonus +
-      (zwFortuneCalm ? 8 : 3) +
-      Math.min(11, (tenGods.正印 + tenGods.偏印) * 3.2) +
-      (satDig * 0.45) +
-      (dayLifeStage === '养' || dayLifeStage === '长生' || dayLifeStage === '墓' || dayLifeStage === '临官' ? 5 : 1) +
-      Math.min(5, h412Bodies * 2.2),
+    55 +
+      spreadPenalty * 0.8 +
+      (zwFortuneCalm ? 10 : 2) -
+      (zwFortuneJi ? 7 : 0) +
+      Math.min(13, resourceSum * 3.5) +
+      satDig * 0.55 +
+      (dayLifeStage === '养' || dayLifeStage === '长生' || dayLifeStage === '墓' || dayLifeStage === '临官'
+        ? 6
+        : 0) +
+      Math.min(6, h412Bodies * 2.5),
   );
+
   const resilienceArchetype =
-    tenGods.正印 + tenGods.偏印 >= 2
-      ? '内观自愈 · 越稳越强'
-      : balanceNeed.dayMasterStrength === 'strong' || balanceNeed.dayMasterStrength === 'very_strong'
-        ? '硬核承压 · 事后慢卸'
-        : '灵巧化压 · 借景回血';
+    zwFortuneJi
+      ? '高敏深省 · 须设减压阀'
+      : resourceSum >= 2.2
+        ? '内观自愈 · 越稳越强'
+        : balanceNeed.dayMasterStrength === 'strong' || balanceNeed.dayMasterStrength === 'very_strong'
+          ? '硬核承压 · 事后慢卸'
+          : '灵巧化压 · 借景复位';
+
   const resilienceDim: NatalEnergyDimensionV4 = {
     id: 'resilience',
     titleCn: '抗压回血',
@@ -665,15 +1139,19 @@ export function computePersonalNatalProfileV4(
     tierLabel: tierOf(resilienceScore),
     accentHex: '#8d9ce8',
     styleArchetype: resilienceArchetype,
-    oneLineReadout: `紫微福德宫坐「${starsLabel(zwFortune)}」、月亮落「${moonQ?.zodiacCn ?? '巨蟹座'}」，压力来袭时你的内在稳压阀在于「${MOON_RECHARGE_BY_WEST_EL[moonWestEl]}」。`,
+    oneLineReadout: `紫微福德宫坐「${starsLabel(zwFortune)}」——${fortuneLead.innerTone}；月亮落${moonQ?.zodiacCn ?? '巨蟹座'}且命局「${favCue}」，给情绪留出对路出口就能很快满血重启。`,
     classicalAnchors: [
-      `八字·${buildFavorableCue(balanceNeed)}`,
-      `紫微·福德${starsLabel(zwFortune)}`,
-      `星盘·月亮${shortSign(moonQ?.zodiacCn ?? '巨蟹')}/土星${satQ?.houseNumber ?? 12}宫`,
+      `八字·${favCue}`,
+      `紫微·福德${starsLabel(zwFortune)}${zwFortuneJi ? '(忌)' : ''}`,
+      `星盘·月${moonInfo.short}/土星${satQ?.houseNumber ?? 12}宫`,
     ],
-    leverageAdvice: `定制你的专属回血清单：结合本命「${buildFavorableCue(balanceNeed)}」，感到疲惫时优先安排「${buildRecoveryAction(balanceNeed)}」，让神经系统真正落地重启。`,
+    leverageAdvice: `你的专属回血配方：围绕「${favCue}」优先安排「${recoveryAct}」；同时顺应月亮${moonInfo.short}特质——${moonInfo.moonNeed}，每周固定留半天完全不看工作消息。`,
     blindspotWatch:
-      '最容易损耗心理电量的不是事件本身，而是“把未发生的事在脑内预演十遍”；焦虑升高时立刻把担忧写下并只挑 1 件可控小事去落地。',
+      zwFortuneJi
+        ? `福德宫「${starsLabel(zwFortune)}」带化忌提示内心自我要求极高、容易反复咀嚼已经过去的小失误；焦虑抬头时立刻起身离开屏幕走动 15 分钟，打断脑内反刍循环。`
+        : moonWestEl === 'water' || moonWestEl === 'earth'
+          ? `月亮${moonInfo.short}配福德宫「${starsLabel(zwFortune)}」，习惯把压力默默吞进肚子里硬扛，等情绪满溢才突然断电；在电量还剩 30% 时就提前推掉一项非必要事务，比彻底透支后再大修划算得多。`
+          : `月亮${moonInfo.short}配福德宫「${starsLabel(zwFortune)}」，遇压时容易靠刷信息、找人倾诉或临时开启新计划来转移注意，反而越忙越耗；先停下来把当下最棘手 1 件事拆出 15 分钟微步骤，心立刻就定下来。`,
   };
 
   const dimensions: NatalEnergyDimensionV4[] = [
@@ -696,12 +1174,12 @@ export function computePersonalNatalProfileV4(
 
   const identity: NatalIdentityCardV4 = {
     dayMasterLabel: `${dmStem}${dmElCn}日主 · 月令${monthMainGod}格`,
-    strengthAndClimateLabel: `${STRENGTH_CN[balanceNeed.dayMasterStrength]} · ${climateLabel}（${buildFavorableCue(balanceNeed)}）`,
-    ziweiCoreLabel: `${ziwei.mingMajorStars.join('·')}守命 · ${ziwei.bureauName} · 身宫在${ziwei.shenPalaceName}`,
-    westernBigThreeLabel: `${shortSign(sunQ?.zodiacCn ?? '白羊')}日 · ${shortSign(moonQ?.zodiacCn ?? '巨蟹')}月 · ${shortSign(ascSignCn)}升`,
+    strengthAndClimateLabel: `${STRENGTH_CN[balanceNeed.dayMasterStrength]} · ${climateLabel}（${favCue}）`,
+    ziweiCoreLabel: `${starsLabel(zwMing)}守命 · ${ziwei.bureauName} · 身宫在${ziwei.shenPalaceName}`,
+    westernBigThreeLabel: `${sunInfo.short}日 · ${moonInfo.short}月 · ${ascInfo.short}升`,
     personalKuaLabel: `${kua.kuaNumber} 命卦（${kua.group === 'east_four' ? '东四命' : '西四命'}）`,
     birthTrigramLabel: `${wheelAlignment.sunAlignment.solarTermCn} · ${wheelAlignment.sunAlignment.laterHeavenBagua}卦`,
-    oneLineEssence: `你的本命基本盘以「${top1.titleCn}（${top1.styleArchetype}）」与「${top2.titleCn}（${top2.styleArchetype}）」为最强底牌，行事自带「${starTrait.talent}」特质；顺应「${buildFavorableCue(balanceNeed)}」调候节律最能把长板变现。`,
+    oneLineEssence: `${dmStem}${dmElCn}日主自带「${dmInfo.imagery.split('，')[0]}」底色，本命以「${top1.titleCn}（${top1.styleArchetype}）」与「${top2.titleCn}（${top2.styleArchetype}）」为最强王牌；顺应「${favCue}」节律最能把原生天赋转化为现实硕果。`,
   };
 
   return {
@@ -711,6 +1189,6 @@ export function computePersonalNatalProfileV4(
     growthFocusId,
     tag: '[符号隐喻]',
     classicalRef:
-      '合参《渊海子平》四柱十神与寒暖调候、《紫微斗数全书》本命十二宫、古典西洋整宫星盘与《八宅明镜》命卦（仅作自我觉察参考，非宿命论断或医疗/投资建议）',
+      '合参《渊海子平》十天干格局与寒暖调候、《紫微斗数全书》十四主星十二宫、古典西洋整宫星盘与《八宅明镜》命卦（仅作自我觉察参考，非宿命论断或医疗/投资建议）',
   };
 }

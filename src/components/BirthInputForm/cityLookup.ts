@@ -1,5 +1,78 @@
 import type { BirthInput, CityCatalogEntry } from '../../../types/cosmos.schema';
-import { resolveCityByName, searchCities } from '../../data/cities';
+import { CITY_CATALOG, resolveCityByName, searchCities } from '../../data/cities';
+
+export interface CityRegionGroup {
+  regionKey: string;
+  label: string;
+  isChina: boolean;
+  cities: CityCatalogEntry[];
+}
+
+export function getDaysInMonth(year: number, month: number): number {
+  const safeMonth = Math.max(1, Math.min(12, Math.floor(month)));
+  return new Date(Date.UTC(year, safeMonth, 0)).getUTCDate();
+}
+
+export function regionKeyOfCity(city: CityCatalogEntry): string {
+  if (city.countryCn === '中国') {
+    return city.provinceCn || '中国其他';
+  }
+  return `海外 · ${city.countryCn}`;
+}
+
+let cachedRegionGroups: CityRegionGroup[] | null = null;
+
+export function getCityRegionGroups(): readonly CityRegionGroup[] {
+  if (cachedRegionGroups) return cachedRegionGroups;
+  const map = new Map<string, CityRegionGroup>();
+  for (const city of CITY_CATALOG) {
+    const key = regionKeyOfCity(city);
+    let group = map.get(key);
+    if (!group) {
+      group = {
+        regionKey: key,
+        label: key,
+        isChina: city.countryCn === '中国',
+        cities: [],
+      };
+      map.set(key, group);
+    }
+    group.cities.push(city);
+  }
+  cachedRegionGroups = [...map.values()];
+  return cachedRegionGroups;
+}
+
+export function findCityById(id: string): CityCatalogEntry | null {
+  return CITY_CATALOG.find((c) => c.id === id) ?? null;
+}
+
+export const HOUR_SHICHEN_OPTIONS: ReadonlyArray<{ value: number; label: string }> = [
+  { value: 0, label: '00时 · 早子' },
+  { value: 1, label: '01时 · 丑时' },
+  { value: 2, label: '02时 · 丑时' },
+  { value: 3, label: '03时 · 寅时' },
+  { value: 4, label: '04时 · 寅时' },
+  { value: 5, label: '05时 · 卯时' },
+  { value: 6, label: '06时 · 卯时' },
+  { value: 7, label: '07时 · 辰时' },
+  { value: 8, label: '08时 · 辰时' },
+  { value: 9, label: '09时 · 巳时' },
+  { value: 10, label: '10时 · 巳时' },
+  { value: 11, label: '11时 · 午时' },
+  { value: 12, label: '12时 · 午时' },
+  { value: 13, label: '13时 · 未时' },
+  { value: 14, label: '14时 · 未时' },
+  { value: 15, label: '15时 · 申时' },
+  { value: 16, label: '16时 · 申时' },
+  { value: 17, label: '17时 · 酉时' },
+  { value: 18, label: '18时 · 酉时' },
+  { value: 19, label: '19时 · 戌时' },
+  { value: 20, label: '20时 · 戌时' },
+  { value: 21, label: '21时 · 亥时' },
+  { value: 22, label: '22时 · 亥时' },
+  { value: 23, label: '23时 · 晚子' },
+];
 
 export interface BirthLocationResolution {
   matchedCity: CityCatalogEntry | null;

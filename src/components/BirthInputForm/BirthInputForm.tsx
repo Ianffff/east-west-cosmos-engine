@@ -12,18 +12,27 @@ import {
   type BirthPreset,
 } from '../../ui/cosmosClient';
 import {
+  HOUR_SHICHEN_OPTIONS,
   INITIAL_SUGGESTION_INDEX,
   applyCityToBirthInput,
+  findCityById,
   formatCityDisplayName,
   formatCityMatchHint,
   formatCoordPair,
+  getCityRegionGroups,
+  getDaysInMonth,
   prepareBirthInputForSubmit,
   queryCitySuggestions,
+  regionKeyOfCity,
   resolveBirthLocationInput,
   resolveLocationEnterAction,
   stepSuggestionIndex,
 } from './cityLookup';
 import './BirthInputForm.css';
+
+const YEAR_OPTIONS: readonly number[] = Array.from({ length: 201 }, (_, i) => 1900 + i);
+const MONTH_OPTIONS: readonly number[] = Array.from({ length: 12 }, (_, i) => i + 1);
+const MINUTE_OPTIONS: readonly number[] = Array.from({ length: 60 }, (_, i) => i);
 
 interface BirthInputFormProps {
   value: BirthInput;
@@ -68,6 +77,7 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
     return coordsDifferFromCity(value, res.matchedCity);
   });
   const [locationTextDirty, setLocationTextDirty] = useState<boolean>(false);
+  const [cityInputMode, setCityInputMode] = useState<'picker' | 'search'>('picker');
   const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
   const [showPresets, setShowPresets] = useState<boolean>(false);
   const [submitPhase, setSubmitPhase] = useState<'idle' | 'calibrating' | 'done'>('idle');
@@ -149,6 +159,55 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
     !hasManualGeoOverride && Boolean(trimmedLocation) && matchedCity === null;
   const effectiveTzLabel =
     draft.ianaTimezoneOverride?.trim() || layer1?.time.ianaTimezone || '按坐标自动反查';
+
+  const regionGroups = useMemo(() => getCityRegionGroups(), []);
+  const chinaRegions = useMemo(() => regionGroups.filter((g) => g.isChina), [regionGroups]);
+  const overseasRegions = useMemo(() => regionGroups.filter((g) => !g.isChina), [regionGroups]);
+
+  const activeRegionKey = useMemo(() => {
+    if (matchedCity) return regionKeyOfCity(matchedCity);
+    return regionGroups[0]?.regionKey ?? '北京市';
+  }, [matchedCity, regionGroups]);
+
+  const activeRegionCities = useMemo(() => {
+    return regionGroups.find((g) => g.regionKey === activeRegionKey)?.cities ?? regionGroups[0]?.cities ?? [];
+  }, [regionGroups, activeRegionKey]);
+
+  const dayOptions = useMemo(() => {
+    const count = getDaysInMonth(draft.year, draft.month);
+    return Array.from({ length: count }, (_, i) => i + 1);
+  }, [draft.year, draft.month]);
+
+  const updateDateSelectField = (
+    key: 'year' | 'month' | 'day' | 'hour' | 'minute',
+    raw: string,
+  ) => {
+    const num = Number(raw);
+    if (!Number.isFinite(num)) return;
+    setDraft((prev) => {
+      const next = { ...prev, [key]: num };
+      if (key === 'year' || key === 'month') {
+        const maxDay = getDaysInMonth(next.year, next.month);
+        if (next.day > maxDay) next.day = maxDay;
+      }
+      return next;
+    });
+  };
+
+  const handleRegionSelectChange = (nextRegionKey: string) => {
+    const group = regionGroups.find((g) => g.regionKey === nextRegionKey);
+    const firstCity = group?.cities[0];
+    if (firstCity) {
+      commitCitySelection(firstCity);
+    }
+  };
+
+  const handleCitySelectChange = (cityId: string) => {
+    const found = findCityById(cityId);
+    if (found) {
+      commitCitySelection(found);
+    }
+  };
 
   const updateNumberField = (
     key: 'year' | 'month' | 'day' | 'hour' | 'minute' | 'second' | 'latitude' | 'longitude',
@@ -359,146 +418,214 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
         {/* Primary Minimalist Birth Input Form */}
         <form onSubmit={handleSubmit} className="birth-form-wrap">
           <div className="birth-primary-grid">
-            {/* Date & Clock Time */}
+            {/* Date & Clock Time (Pure Native Wheel Pickers — Zero Manual Typing on Mobile) */}
             <div className="birth-datetime-group">
               <div className="obs-field">
                 <label htmlFor="birth-year">
                   <span>公历年</span>
                 </label>
-                <input
+                <select
                   id="birth-year"
-                  type="number"
-                  className="obs-input"
-                  min={1900}
-                  max={2100}
+                  className="obs-select"
                   value={draft.year}
-                  onChange={(e) => updateNumberField('year', e.target.value)}
-                />
+                  onChange={(e) => updateDateSelectField('year', e.target.value)}
+                >
+                  {YEAR_OPTIONS.map((yr) => (
+                    <option key={yr} value={yr}>
+                      {yr}年
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="obs-field">
                 <label htmlFor="birth-month">
                   <span>月</span>
                 </label>
-                <input
+                <select
                   id="birth-month"
-                  type="number"
-                  className="obs-input"
-                  min={1}
-                  max={12}
+                  className="obs-select"
                   value={draft.month}
-                  onChange={(e) => updateNumberField('month', e.target.value)}
-                />
+                  onChange={(e) => updateDateSelectField('month', e.target.value)}
+                >
+                  {MONTH_OPTIONS.map((m) => (
+                    <option key={m} value={m}>
+                      {m}月
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="obs-field">
                 <label htmlFor="birth-day">
                   <span>日</span>
                 </label>
-                <input
+                <select
                   id="birth-day"
-                  type="number"
-                  className="obs-input"
-                  min={1}
-                  max={31}
-                  value={draft.day}
-                  onChange={(e) => updateNumberField('day', e.target.value)}
-                />
+                  className="obs-select"
+                  value={Math.min(draft.day, dayOptions.length)}
+                  onChange={(e) => updateDateSelectField('day', e.target.value)}
+                >
+                  {dayOptions.map((d) => (
+                    <option key={d} value={d}>
+                      {d}日
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="obs-field">
                 <label htmlFor="birth-hour">
-                  <span>时</span>
+                  <span>时辰</span>
                 </label>
-                <input
+                <select
                   id="birth-hour"
-                  type="number"
-                  className="obs-input"
-                  min={0}
-                  max={23}
+                  className="obs-select"
                   value={draft.hour}
-                  onChange={(e) => updateNumberField('hour', e.target.value)}
-                />
+                  onChange={(e) => updateDateSelectField('hour', e.target.value)}
+                >
+                  {HOUR_SHICHEN_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="obs-field">
                 <label htmlFor="birth-minute">
                   <span>分</span>
                 </label>
-                <input
+                <select
                   id="birth-minute"
-                  type="number"
-                  className="obs-input"
-                  min={0}
-                  max={59}
+                  className="obs-select"
                   value={draft.minute}
-                  onChange={(e) => updateNumberField('minute', e.target.value)}
-                />
+                  onChange={(e) => updateDateSelectField('minute', e.target.value)}
+                >
+                  {MINUTE_OPTIONS.map((mm) => (
+                    <option key={mm} value={mm}>
+                      {String(mm).padStart(2, '0')}分
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
-            {/* Smart City Search + Auto-fill Coordinates */}
+            {/* Birthplace Picker (Default Pure 2-Dropdown Region + City Selection, Optional Keyword Search) */}
             <div className="obs-field city-search-field" ref={locationWrapRef}>
               <label htmlFor="birth-location">
                 <span>出生地点</span>
-                <span className="coord-inline-badge mono">
-                  {formatCoordPair(draft.latitude, draft.longitude)}
+                <span className="city-label-right">
+                  <span className="coord-inline-badge mono">
+                    {formatCoordPair(draft.latitude, draft.longitude)}
+                  </span>
+                  <button
+                    type="button"
+                    className="city-mode-switch-btn"
+                    onClick={() =>
+                      setCityInputMode((m) => (m === 'picker' ? 'search' : 'picker'))
+                    }
+                  >
+                    {cityInputMode === 'picker' ? '搜索' : '下拉选'}
+                  </button>
                 </span>
               </label>
-              <div className="city-combobox-wrap">
-                <input
-                  id="birth-location"
-                  type="text"
-                  role="combobox"
-                  aria-expanded={showSuggestions && suggestions.length > 0}
-                  aria-autocomplete="list"
-                  aria-controls="city-suggestions-list"
-                  autoComplete="off"
-                  className="obs-input text-mode"
-                  value={draft.locationName ?? ''}
-                  placeholder="输入城市名，如：辽宁省沈阳市、上海、悉尼、London"
-                  onFocus={() => {
-                    setShowSuggestions(true);
-                    setActiveSuggestionIdx(INITIAL_SUGGESTION_INDEX);
-                  }}
-                  onBlur={handleLocationBlur}
-                  onKeyDown={handleLocationKeyDown}
-                  onChange={(e) => handleLocationChange(e.target.value)}
-                />
 
-                {showSuggestions && suggestions.length > 0 && (
-                  <ul
-                    id="city-suggestions-list"
-                    className="city-suggestions-dropdown"
-                    role="listbox"
-                    aria-label="匹配城市候选"
+              {cityInputMode === 'picker' ? (
+                <div className="city-picker-duo">
+                  <select
+                    id="birth-region"
+                    aria-label="出生省份或国家地区"
+                    className="obs-select"
+                    value={activeRegionKey}
+                    onChange={(e) => handleRegionSelectChange(e.target.value)}
                   >
-                    {suggestions.map((city, idx) => (
-                      <li
-                        key={city.id}
-                        role="option"
-                        aria-selected={idx === activeSuggestionIdx}
-                        className={`city-suggestion-item ${idx === activeSuggestionIdx ? 'active' : ''}`}
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          commitCitySelection(city);
-                        }}
-                      >
-                        <div className="city-suggestion-main">
-                          <strong>{city.nameCn}</strong>
-                          <span className="city-suggestion-region">
-                            {city.provinceCn ? `${city.provinceCn} · ` : ''}
-                            {city.countryCn}
-                          </span>
-                        </div>
-                        <span className="city-suggestion-coords mono">
-                          {formatCoordPair(city.latitude, city.longitude)}
-                        </span>
-                      </li>
+                    <optgroup label="中国省份与直辖市">
+                      {chinaRegions.map((g) => (
+                        <option key={g.regionKey} value={g.regionKey}>
+                          {g.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="海外与全球城市">
+                      {overseasRegions.map((g) => (
+                        <option key={g.regionKey} value={g.regionKey}>
+                          {g.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
+
+                  <select
+                    id="birth-location"
+                    aria-label="出生城市"
+                    className="obs-select"
+                    value={matchedCity?.id ?? activeRegionCities[0]?.id ?? ''}
+                    onChange={(e) => handleCitySelectChange(e.target.value)}
+                  >
+                    {activeRegionCities.map((city) => (
+                      <option key={city.id} value={city.id}>
+                        {city.nameCn}
+                      </option>
                     ))}
-                  </ul>
-                )}
-              </div>
+                  </select>
+                </div>
+              ) : (
+                <div className="city-combobox-wrap">
+                  <input
+                    id="birth-location"
+                    type="text"
+                    role="combobox"
+                    aria-expanded={showSuggestions && suggestions.length > 0}
+                    aria-autocomplete="list"
+                    aria-controls="city-suggestions-list"
+                    autoComplete="off"
+                    className="obs-input text-mode"
+                    value={draft.locationName ?? ''}
+                    placeholder="输入城市名，如：辽宁省沈阳市、上海、悉尼"
+                    onFocus={() => {
+                      setShowSuggestions(true);
+                      setActiveSuggestionIdx(INITIAL_SUGGESTION_INDEX);
+                    }}
+                    onBlur={handleLocationBlur}
+                    onKeyDown={handleLocationKeyDown}
+                    onChange={(e) => handleLocationChange(e.target.value)}
+                  />
+
+                  {showSuggestions && suggestions.length > 0 && (
+                    <ul
+                      id="city-suggestions-list"
+                      className="city-suggestions-dropdown"
+                      role="listbox"
+                      aria-label="匹配城市候选"
+                    >
+                      {suggestions.map((city, idx) => (
+                        <li
+                          key={city.id}
+                          role="option"
+                          aria-selected={idx === activeSuggestionIdx}
+                          className={`city-suggestion-item ${idx === activeSuggestionIdx ? 'active' : ''}`}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            commitCitySelection(city);
+                          }}
+                        >
+                          <div className="city-suggestion-main">
+                            <strong>{city.nameCn}</strong>
+                            <span className="city-suggestion-region">
+                              {city.provinceCn ? `${city.provinceCn} · ` : ''}
+                              {city.countryCn}
+                            </span>
+                          </div>
+                          <span className="city-suggestion-coords mono">
+                            {formatCoordPair(city.latitude, city.longitude)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
 
               {hasManualGeoOverride ? (
                 <span className="city-match-hint manual" role="status">

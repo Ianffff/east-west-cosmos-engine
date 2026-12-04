@@ -192,6 +192,9 @@ const PanoramaConvergenceBlock: React.FC<{
           </div>
           <div className="rhythm-conv-headline">★ {primary.headline}</div>
           <p className="rhythm-conv-takeaway">{primary.oneLineTakeaway}</p>
+          <div className="rhythm-conv-votes-mobile-summary">
+            同频脉络：{primary.votes.map((v) => v.channelCn).join(' · ')}
+          </div>
           <div className="rhythm-conv-votes" aria-label="同频印证学科列表">
             {primary.votes.map((v) => (
               <button
@@ -258,6 +261,7 @@ const DisciplineProofStrip: React.FC<{
   activeTab: DisciplineTab;
   onSelectTab: (tab: DisciplineTab) => void;
 }> = ({ synthesis, ziweiChart, activeTab, onSelectTab }) => {
+  const [showExtraClusters, setShowExtraClusters] = useState<boolean>(false);
   const { baziDynamics, ziweiOverlay, westernOverlay, baguaSummary, xuankongOverlay, convergence } =
     synthesis;
   const annLu = ziweiOverlay.annualSiHua[0];
@@ -268,6 +272,12 @@ const DisciplineProofStrip: React.FC<{
   const hex = baguaSummary.sovereignHexagram;
   const clusters = convergence?.overlapClusters ?? [];
   const coreClusterCount = clusters.length;
+  const visibleClusters = showExtraClusters ? clusters : clusters.slice(0, 1);
+  const extraClusters = clusters.slice(1);
+
+  useEffect(() => {
+    setShowExtraClusters(false);
+  }, [baziDynamics.periodTenGods.liuyueLabel, westernOverlay.natalHouseNumber, coreClusterCount]);
 
   const pills: Array<{ id: DisciplineTab; title: string; sub: string; isConsensus?: boolean }> = [
     {
@@ -353,7 +363,7 @@ const DisciplineProofStrip: React.FC<{
 
           {clusters.length > 0 ? (
             <div className="rhythm-overlap-clusters">
-              {clusters.map((cluster) => (
+              {visibleClusters.map((cluster) => (
                 <div
                   key={cluster.domain}
                   className={`rhythm-overlap-card tier-${cluster.tier} ${CONVERGENCE_STATE_CLASS[cluster.state]}`}
@@ -402,6 +412,19 @@ const DisciplineProofStrip: React.FC<{
                   </div>
                 </div>
               ))}
+
+              {extraClusters.length > 0 && (
+                <button
+                  type="button"
+                  className="rhythm-extra-clusters-btn"
+                  aria-expanded={showExtraClusters}
+                  onClick={() => setShowExtraClusters((v) => !v)}
+                >
+                  {showExtraClusters
+                    ? '▾ 收起其余跨派呼应'
+                    : `▸ 查看另外 ${extraClusters.length} 处跨派重叠（${extraClusters.map((c) => c.domainCn).join(' · ')}）`}
+                </button>
+              )}
             </div>
           ) : (
             <div className="rhythm-dispersed-grid">
@@ -714,6 +737,8 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
   const [planetFilter, setPlanetFilter] = useState<FivePlanetId | 'ALL'>('ALL');
   const waveSvgRef = useRef<SVGSVGElement | null>(null);
   const peakButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const stickyPillRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const heroCardRef = useRef<HTMLElement | null>(null);
   const disciplineWrapRef = useRef<HTMLDivElement | null>(null);
 
   const selectDisciplineTab = (tab: DisciplineTab) => {
@@ -770,7 +795,25 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
         label: '平稳蓄能日',
       };
 
-  const selectWindow = (winId: string) => {
+  const activeWinIndex = activeWin
+    ? rhythm.windows.findIndex((w) => w.id === activeWin.id)
+    : -1;
+  const prevWin =
+    rhythm.windows.length > 1
+      ? rhythm.windows[
+          activeWinIndex > 0 ? activeWinIndex - 1 : rhythm.windows.length - 1
+        ] ?? null
+      : null;
+  const nextWin =
+    rhythm.windows.length > 1
+      ? rhythm.windows[
+          activeWinIndex >= 0 && activeWinIndex < rhythm.windows.length - 1
+            ? activeWinIndex + 1
+            : 0
+        ] ?? null
+      : null;
+
+  const selectWindow = (winId: string, scrollToHero = false) => {
     const target = rhythm.windows.find((w) => w.id === winId);
     if (!target) return;
     const peakIdx = clamp(
@@ -780,9 +823,19 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
     );
     setActiveDayIndex(peakIdx);
     setEvidenceOpen(false);
+    setActiveDisciplineTab('consensus');
     const btn = peakButtonRefs.current.get(winId);
     if (btn && typeof btn.scrollIntoView === 'function') {
       btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+    const stickyBtn = stickyPillRefs.current.get(winId);
+    if (stickyBtn && typeof stickyBtn.scrollIntoView === 'function') {
+      stickyBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+    if (scrollToHero && typeof window !== 'undefined') {
+      window.requestAnimationFrame(() => {
+        heroCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
     }
   };
 
@@ -1211,8 +1264,43 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
           </div>
         </div>
 
+        {/* 1.5 Sticky Compact Month-Window Quick Switcher (Zero Back-Scrolling on Mobile!) */}
+        {rhythm.windows.length > 1 && (
+          <nav
+            className="rhythm-sticky-window-bar"
+            aria-label="快捷切换核心共振窗口"
+          >
+            <span className="rhythm-sticky-label">快切窗口</span>
+            <div className="rhythm-sticky-pills">
+              {rhythm.windows.map((win) => {
+                const isAct = activeWin?.id === win.id;
+                const theme = ARCHETYPE_THEME[win.archetype];
+                return (
+                  <button
+                    key={`sticky-${win.id}`}
+                    ref={(el) => {
+                      if (el) stickyPillRefs.current.set(win.id, el);
+                      else stickyPillRefs.current.delete(win.id);
+                    }}
+                    type="button"
+                    aria-pressed={isAct}
+                    className={`rhythm-sticky-pill ${isAct ? 'active' : ''}`}
+                    style={{ '--pill-accent': theme.accent } as React.CSSProperties}
+                    onClick={() => selectWindow(win.id, true)}
+                  >
+                    <span className="rhythm-sticky-dot" aria-hidden="true" />
+                    <span className="mono">{win.shortSpanLabel}</span>
+                    {win.isAnnualPeak && <span className="rhythm-sticky-star">★</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        )}
+
         {/* 2. RESULT-FIRST STYLE A ACTION HERO CARD (80% Visual Weight on Results & Actions) */}
         <article
+          ref={heroCardRef}
           className="rhythm-action-hero"
           style={
             {
@@ -1337,6 +1425,31 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                   </div>
                 )}
               </div>
+
+              {/* Bottom Prev / Next Window Pager (Instant Thumb Switch After Reading!) */}
+              {rhythm.windows.length > 1 && prevWin && nextWin && (
+                <div className="rhythm-window-pager" aria-label="上下窗口快捷切换">
+                  <button
+                    type="button"
+                    className="rhythm-pager-btn"
+                    onClick={() => selectWindow(prevWin.id, true)}
+                  >
+                    <span className="rhythm-pager-dir">← 上一窗口</span>
+                    <span className="rhythm-pager-span mono">{prevWin.shortSpanLabel}</span>
+                  </button>
+                  <span className="rhythm-pager-pos mono">
+                    {activeWinIndex + 1} / {rhythm.windows.length}
+                  </span>
+                  <button
+                    type="button"
+                    className="rhythm-pager-btn align-right"
+                    onClick={() => selectWindow(nextWin.id, true)}
+                  >
+                    <span className="rhythm-pager-dir">下一窗口 →</span>
+                    <span className="rhythm-pager-span mono">{nextWin.shortSpanLabel}</span>
+                  </button>
+                </div>
+              )}
             </>
           ) : (
             /* Quiet-Day Card with Direct Jump to Next Peak */
