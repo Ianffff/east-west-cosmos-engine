@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#1b2534" />
+      <stop offset="52%" stop-color="#10151e" />
+      <stop offset="100%" stop-color="#090b0f" />
+    </radialGradient>
+    <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff4d6" />
+      <stop offset="32%" stop-color="#e8c37a" stop-opacity="0.92" />
+      <stop offset="68%" stop-color="#64bfa8" stop-opacity="0.38" />
+      <stop offset="100%" stop-color="#64bfa8" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="bronzeRing" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f0d399" />
+      <stop offset="50%" stop-color="#c9a261" />
+      <stop offset="100%" stop-color="#8c6d3b" />
+    </linearGradient>
+    <linearGradient id="auroraSilk" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#58b9a3" stop-opacity="0.9" />
+      <stop offset="50%" stop-color="#e6c37d" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#7faad9" stop-opacity="0.85" />
+    </linearGradient>
+  </defs>
+
+  <!-- Deep Obsidian Observatory Canvas -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGlow)" />
+
+  <!-- Subtle Hairline Framing Ring -->
+  <circle cx="256" cy="256" r="206" fill="none" stroke="url(#bronzeRing)" stroke-opacity="0.34" stroke-width="2.5" />
+  <circle cx="256" cy="256" r="176" fill="none" stroke="url(#bronzeRing)" stroke-opacity="0.72" stroke-width="3.5" />
+
+  <!-- Cardinal Equinox/Solstice Ticks (N/S/E/W) -->
+  <g stroke="#e6c687" stroke-width="3.5" stroke-linecap="round" opacity="0.85">
+    <line x1="256" y1="56" x2="256" y2="86" />
+    <line x1="256" y1="426" x2="256" y2="456" />
+    <line x1="56" y1="256" x2="86" y2="256" />
+    <line x1="426" y1="256" x2="456" y2="256" />
+  </g>
+
+  <!-- Tilted Celestial Armillary Ellipses -->
+  <ellipse cx="256" cy="256" rx="162" ry="66" transform="rotate(-28 256 256)" fill="none" stroke="url(#auroraSilk)" stroke-width="5" opacity="0.88" />
+  <ellipse cx="256" cy="256" rx="162" ry="66" transform="rotate(32 256 256)" fill="none" stroke="url(#bronzeRing)" stroke-width="3.5" opacity="0.78" />
+  <circle cx="256" cy="256" r="108" fill="none" stroke="#8cb6e0" stroke-opacity="0.36" stroke-width="2" stroke-dasharray="6 8" />
+
+  <!-- Luminous Life-Fire Core -->
+  <circle cx="256" cy="256" r="92" fill="url(#coreGlow)" />
+
+  <!-- 4-Point Astrolabe Star Center -->
+  <path d="M256 196 L270 242 L316 256 L270 270 L256 316 L242 270 L196 256 L242 242 Z" fill="#fbf2dc" />
+  <circle cx="256" cy="256" r="14" fill="#d9ad60" />
+
+  <!-- Orbiting Classical Planets -->
+  <circle cx="384" cy="188" r="10.5" fill="#64bfa8" />
+  <circle cx="384" cy="188" r="16" fill="#64bfa8" opacity="0.22" />
+  <circle cx="132" cy="322" r="9" fill="#f0c879" />
+  <circle cx="132" cy="322" r="14.5" fill="#f0c879" opacity="0.24" />
+  <circle cx="348" cy="346" r="7" fill="#8cb6e0" />
+</svg>

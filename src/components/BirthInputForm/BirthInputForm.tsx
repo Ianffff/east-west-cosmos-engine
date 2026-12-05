@@ -11,6 +11,7 @@ import {
   formatSignedMinutes,
   type BirthPreset,
 } from '../../ui/cosmosClient';
+import { formatProfileChipMeta, type SavedBirthProfile } from '../../ui/savedProfiles';
 import {
   HOUR_SHICHEN_OPTIONS,
   INITIAL_SUGGESTION_INDEX,
@@ -45,6 +46,12 @@ interface BirthInputFormProps {
   onExplicitGenerate?: () => void;
   /** Optional short chart summary (e.g. BaZi four pillars) shown in generation confirmation toast */
   generatedSummary?: string;
+  /** Locally saved birth profiles stored strictly in browser localStorage */
+  savedProfiles?: SavedBirthProfile[];
+  activeSavedProfileId?: string | null;
+  onSelectSavedProfile?: (profile: SavedBirthProfile) => void;
+  onSaveCurrentProfile?: (label: string, input: BirthInput) => void;
+  onDeleteSavedProfile?: (id: string) => void;
 }
 
 function coordsDifferFromCity(input: BirthInput, city: CityCatalogEntry | null): boolean {
@@ -65,6 +72,11 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   onApply,
   onExplicitGenerate,
   generatedSummary,
+  savedProfiles = [],
+  activeSavedProfileId = null,
+  onSelectSavedProfile,
+  onSaveCurrentProfile,
+  onDeleteSavedProfile,
 }) => {
   const [draft, setDraft] = useState<BirthInput>(value);
   const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
@@ -81,6 +93,9 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   const [cityInputMode, setCityInputMode] = useState<'picker' | 'search'>('picker');
   const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
   const [showPresets, setShowPresets] = useState<boolean>(false);
+  const [showSavedProfiles, setShowSavedProfiles] = useState<boolean>(false);
+  const [profileNickname, setProfileNickname] = useState<string>('');
+  const [profileSavedFlash, setProfileSavedFlash] = useState<boolean>(false);
   const [submitPhase, setSubmitPhase] = useState<'idle' | 'calibrating' | 'done'>('idle');
   const [coordDraftText, setCoordDraftText] = useState<{
     latitude: string;
@@ -463,6 +478,39 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
     setDraft((prev) => ({ ...prev, ambiguousTimePreference }));
   };
 
+  const handleSaveProfileClick = () => {
+    if (!onSaveCurrentProfile) return;
+    const prepared = prepareBirthInputForSubmit(draftRef.current, {
+      hasManualGeoOverride: hasManualGeoOverrideRef.current,
+      locationTextDirty: locationTextDirtyRef.current,
+    });
+    onSaveCurrentProfile(profileNickname, prepared.nextInput);
+    setProfileNickname('');
+    setProfileSavedFlash(true);
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => setProfileSavedFlash(false), 2000);
+    }
+  };
+
+  const handleLoadSavedProfile = (profile: SavedBirthProfile) => {
+    clearBlurTimer();
+    const next: BirthInput = { ...profile.input };
+    setDraft(next);
+    setCoordDraftText({
+      latitude: String(next.latitude),
+      longitude: String(next.longitude),
+      second: String(next.second ?? 0),
+    });
+    const res = resolveBirthLocationInput(next, next.locationName ?? '');
+    const manual = coordsDifferFromCity(next, res.matchedCity);
+    setHasManualGeoOverride(manual);
+    setMatchedCity(manual ? null : res.matchedCity);
+    setLocationTextDirty(false);
+    setShowSuggestions(false);
+    onSelectSavedProfile?.(profile);
+    triggerGenerationFeedback(next);
+  };
+
   const time = layer1?.time;
   const horizon = layer1?.horizon;
 
@@ -476,8 +524,24 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           <button
             type="button"
+            className={`obs-btn obs-btn-ghost ${showSavedProfiles ? 'active-ghost' : ''}`}
+            onClick={() => {
+              setShowSavedProfiles((v) => !v);
+              setShowPresets(false);
+            }}
+            aria-expanded={showSavedProfiles}
+          >
+            {showSavedProfiles
+              ? '收起我的档案'
+              : `我的档案${savedProfiles.length > 0 ? ` (${savedProfiles.length})` : ''}`}
+          </button>
+          <button
+            type="button"
             className={`obs-btn obs-btn-ghost ${showPresets ? 'active-ghost' : ''}`}
-            onClick={() => setShowPresets((v) => !v)}
+            onClick={() => {
+              setShowPresets((v) => !v);
+              setShowSavedProfiles(false);
+            }}
             aria-expanded={showPresets}
           >
             {showPresets
@@ -488,6 +552,102 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
       </div>
 
       <div className="obs-panel-body birth-form-wrap">
+        {/* Compact 1-Tap Local Saved Profiles Quick Switcher (Shows automatically once user saves >= 1 profile) */}
+        {savedProfiles.length > 0 && !showSavedProfiles && (
+          <div className="saved-profiles-quickbar" aria-label="本机已保存生辰档案快捷切换">
+            <span className="saved-quick-label">本机档案</span>
+            <div className="saved-quick-pills">
+              {savedProfiles.map((prof) => (
+                <button
+                  key={prof.id}
+                  type="button"
+                  className={`saved-quick-pill ${activeSavedProfileId === prof.id ? 'active' : ''}`}
+                  onClick={() => handleLoadSavedProfile(prof)}
+                  title={formatProfileChipMeta(prof.input)}
+                >
+                  <strong>{prof.label}</strong>
+                  <span className="mono">{formatProfileChipMeta(prof.input)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Collapsible Local Saved Profiles Manager (100% browser localStorage, zero server upload) */}
+        {showSavedProfiles && (
+          <div className="saved-profiles-drawer">
+            <div className="saved-drawer-head">
+              <span className="preset-label">我的常用生辰档案（仅存于本机浏览器 · 绝不上传）</span>
+              <span className="saved-drawer-count mono">{savedProfiles.length} / 20</span>
+            </div>
+
+            <div className="saved-add-row">
+              <div className="saved-quick-tags" role="group" aria-label="快捷昵称标签">
+                {(['我自己', '伴侣', '家人', '朋友'] as const).map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    className={`saved-tag-btn ${profileNickname === tag ? 'active' : ''}`}
+                    onClick={() => setProfileNickname(tag)}
+                  >
+                    {tag}
+                  </button>
+                ))}
+              </div>
+              <div className="saved-input-action">
+                <input
+                  type="text"
+                  maxLength={24}
+                  className="obs-input saved-nick-input"
+                  value={profileNickname}
+                  placeholder="起个昵称（留空自动按生日命名）"
+                  onChange={(e) => setProfileNickname(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className={`obs-btn saved-save-btn ${profileSavedFlash ? 'is-saved' : ''}`}
+                  onClick={handleSaveProfileClick}
+                >
+                  {profileSavedFlash ? '✓ 已存至本机' : '★ 保存当前生辰'}
+                </button>
+              </div>
+            </div>
+
+            {savedProfiles.length > 0 ? (
+              <div className="saved-cards-list">
+                {savedProfiles.map((prof) => (
+                  <div
+                    key={prof.id}
+                    className={`saved-profile-chip ${activeSavedProfileId === prof.id ? 'active' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      className="saved-profile-load"
+                      onClick={() => handleLoadSavedProfile(prof)}
+                    >
+                      <strong>{prof.label}</strong>
+                      <span className="mono">{formatProfileChipMeta(prof.input)}</span>
+                    </button>
+                    {onDeleteSavedProfile && (
+                      <button
+                        type="button"
+                        className="saved-profile-del"
+                        aria-label={`删除档案 ${prof.label}`}
+                        onClick={() => onDeleteSavedProfile(prof.id)}
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="saved-empty-hint">
+                还没有保存过档案：选好生辰与城市后点上方「保存当前生辰」，下次切换自己、伴侣或家人只需点一下。
+              </p>
+            )}
+          </div>
+        )}
         {/* Optional Preset Strip */}
         {showPresets && (
           <div className="preset-section">

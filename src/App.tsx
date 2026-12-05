@@ -10,6 +10,14 @@ import {
   type CosmosClientBundle,
   type TransitWindowMode,
 } from './ui/cosmosClient';
+import {
+  deleteBirthProfile,
+  getBrowserLocalStorage,
+  loadSavedProfiles,
+  saveBirthProfile,
+  type SavedBirthProfile,
+} from './ui/savedProfiles';
+import { buildShareableCosmosSummary, copyTextToClipboard } from './ui/shareSummary';
 
 const DEFAULT_PRESET = BIRTH_PRESETS[0]!;
 
@@ -33,6 +41,19 @@ export const App: React.FC = () => {
   const [showFootnotes, setShowFootnotes] = useState<boolean>(false);
   const [generationNonce, setGenerationNonce] = useState<number>(0);
   const [pendingGenerateCount, setPendingGenerateCount] = useState<number>(0);
+  const [savedProfiles, setSavedProfiles] = useState<SavedBirthProfile[]>([]);
+  const [activeSavedProfileId, setActiveSavedProfileId] = useState<string | null>(null);
+  const [shareCopyStatus, setShareCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const shareTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setSavedProfiles(loadSavedProfiles(getBrowserLocalStorage()));
+    return () => {
+      if (shareTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(shareTimerRef.current);
+      }
+    };
+  }, []);
 
   const computation = useMemo<{ bundle: CosmosClientBundle | null; error: string | null }>(() => {
     try {
@@ -72,6 +93,45 @@ export const App: React.FC = () => {
   const handleApplyInput = (nextInput: BirthInput, presetId: string | null) => {
     setBirthInput(nextInput);
     setActivePresetId(presetId);
+    setActiveSavedProfileId(null);
+  };
+
+  const handleSelectSavedProfile = (profile: SavedBirthProfile) => {
+    setBirthInput({ ...profile.input });
+    setActivePresetId(null);
+    setActiveSavedProfileId(profile.id);
+    setPendingGenerateCount((c) => c + 1);
+  };
+
+  const handleSaveCurrentProfile = (label: string, inputToSave: BirthInput) => {
+    const next = saveBirthProfile(savedProfiles, label, inputToSave, getBrowserLocalStorage());
+    setSavedProfiles(next);
+    setActiveSavedProfileId(next[0]?.id ?? null);
+  };
+
+  const handleDeleteSavedProfile = (id: string) => {
+    const next = deleteBirthProfile(savedProfiles, id, getBrowserLocalStorage());
+    setSavedProfiles(next);
+    if (activeSavedProfileId === id) {
+      setActiveSavedProfileId(null);
+    }
+  };
+
+  const handleCopyShareSummary = async () => {
+    if (!activeBundle) return;
+    const currentUrl =
+      typeof window !== 'undefined' && window.location?.origin
+        ? `${window.location.origin}${window.location.pathname}`
+        : undefined;
+    const summary = buildShareableCosmosSummary(activeBundle, { shareUrl: currentUrl });
+    const ok = await copyTextToClipboard(summary);
+    setShareCopyStatus(ok ? 'copied' : 'failed');
+    if (typeof window !== 'undefined') {
+      if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
+      shareTimerRef.current = window.setTimeout(() => {
+        setShareCopyStatus('idle');
+      }, 2800);
+    }
   };
 
   const handleExplicitGenerate = () => {
@@ -88,6 +148,19 @@ export const App: React.FC = () => {
             以真实天象为尺，映照独一无二的生命之火与年度关键节律
           </p>
         </div>
+        {activeBundle && (
+          <button
+            type="button"
+            className={`cosmos-share-btn ${shareCopyStatus === 'copied' ? 'is-copied' : ''}`}
+            onClick={handleCopyShareSummary}
+          >
+            {shareCopyStatus === 'copied'
+              ? '✓ 已复制摘要'
+              : shareCopyStatus === 'failed'
+                ? '复制失败请重试'
+                : '✦ 复制图谱摘要'}
+          </button>
+        )}
       </header>
 
       {/* Sticky 3-Act Navigation Bar (Direct child of .cosmos-app so sticky works smoothly on mobile) */}
@@ -143,6 +216,11 @@ export const App: React.FC = () => {
             onApply={handleApplyInput}
             onExplicitGenerate={handleExplicitGenerate}
             generatedSummary={generatedSummary}
+            savedProfiles={savedProfiles}
+            activeSavedProfileId={activeSavedProfileId}
+            onSelectSavedProfile={handleSelectSavedProfile}
+            onSaveCurrentProfile={handleSaveCurrentProfile}
+            onDeleteSavedProfile={handleDeleteSavedProfile}
           />
 
           {activeBundle && (
@@ -235,6 +313,29 @@ export const App: React.FC = () => {
       )}
 
       <footer className="cosmos-footer">
+        <div className="cosmos-footer-trust-card">
+          <div className="cosmos-footer-trust-rows">
+            <div className="cosmos-trust-item">
+              <span className="cosmos-trust-badge">纯本地离线计算</span>
+              <span>你的生辰与城市档案仅存于当前设备浏览器本地，绝不上传至任何服务器。</span>
+            </div>
+            <div className="cosmos-trust-item">
+              <span className="cosmos-trust-badge">添加到主屏幕</span>
+              <span>手机浏览器点「分享 → 添加到主屏幕」或「添加到桌面」，即可全屏免地址栏使用。</span>
+            </div>
+          </div>
+          {activeBundle && (
+            <button
+              type="button"
+              className={`cosmos-share-btn ${shareCopyStatus === 'copied' ? 'is-copied' : ''}`}
+              onClick={handleCopyShareSummary}
+            >
+              {shareCopyStatus === 'copied'
+                ? '✓ 已复制，可粘贴发微信 / 小红书'
+                : '✦ 一键复制图谱摘要发给朋友'}
+            </button>
+          )}
+        </div>
         <span>乾坤星穹 · 观测天象、对照历法、关照内心，一切选择始终归于你自己的理性与行动。</span>
         <span>物理观测与文化隐喻严格分层 · 不提供宿命论断、医疗或投资建议</span>
       </footer>

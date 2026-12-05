@@ -1,0 +1,26 @@
+{
+  "name": "乾坤星穹 · 个人宇宙全息时空引擎",
+  "short_name": "乾坤星穹",
+  "description": "纯本地精密天文历法 × 东方八字紫微玄空八卦 × 西方占星五脉合参时空引擎",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b0d10",
+  "theme_color": "#0b0d10",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
