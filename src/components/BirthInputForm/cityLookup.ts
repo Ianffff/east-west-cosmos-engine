@@ -116,7 +116,10 @@ export function formatCoordPair(latitude: number, longitude: number, decimals = 
 export function formatCityDisplayName(city: CityCatalogEntry): string {
   if (city.countryCn === '中国') {
     if (city.provinceCn && !city.provinceCn.startsWith(city.nameCn)) {
-      return `${city.provinceCn} · ${city.nameCn}市`;
+      const hasAdminSuffix =
+        /(?:盟|地区|林区|自治州|市|县)$/.test(city.nameCn) ||
+        (city.nameCn.length >= 3 && city.nameCn.endsWith('州'));
+      return `${city.provinceCn} · ${hasAdminSuffix ? city.nameCn : `${city.nameCn}市`}`;
     }
     return `中国 · ${city.nameCn}`;
   }
