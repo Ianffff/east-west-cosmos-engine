@@ -699,7 +699,7 @@
 
 .cosmos-generate-toast {
   position: fixed;
-  top: max(14px, env(safe-area-inset-top));
+  bottom: max(18px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   z-index: 950;
@@ -715,7 +715,8 @@
   border: 1px solid rgba(114, 224, 192, 0.78);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.72), 0 0 28px rgba(100, 191, 168, 0.28);
   overflow: hidden;
-  animation: cosmos-toast-drop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  animation: cosmos-toast-rise 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .cosmos-generate-toast.is-error {
@@ -760,6 +761,7 @@
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
+  pointer-events: auto;
   font-size: 14px;
   padding: 6px 8px;
   border-radius: 6px;
@@ -797,10 +799,10 @@
   }
 }
 
-@keyframes cosmos-toast-drop {
+@keyframes cosmos-toast-rise {
   from {
     opacity: 0;
-    transform: translate(-50%, -14px);
+    transform: translate(-50%, 14px);
   }
   to {
     opacity: 1;

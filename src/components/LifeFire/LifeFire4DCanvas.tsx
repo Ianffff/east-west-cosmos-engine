@@ -238,7 +238,7 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
     resizeObserver?.observe(frame);
 
     const onPointerDown = (e: PointerEvent) => {
-      if (e.pointerType === 'touch' && !touchRotateRef.current) return;
+      if (!touchRotateRef.current) return;
       dragging = true;
       yawVel = 0;
       pitchVel = 0;
@@ -251,7 +251,7 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      if (!dragging || !lastPtr) return;
+      if (!dragging || !lastPtr || !touchRotateRef.current) return;
       const dx = (e.clientX - lastPtr.x) * 0.0075;
       const dy = (e.clientY - lastPtr.y) * 0.0075;
       userYaw += dx;

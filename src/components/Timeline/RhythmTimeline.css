@@ -339,6 +339,48 @@
   border: 1px solid rgba(201, 166, 107, 0.3);
 }
 
+.rhythm-care-pill {
+  font-size: 11.5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: #93e4cc;
+  background: rgba(100, 191, 168, 0.15);
+  border: 1px solid rgba(100, 191, 168, 0.44);
+}
+
+.rhythm-prebirth-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rhythm-prebirth-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.72;
+  color: #e6dfd0;
+}
+
+.rhythm-prebirth-astro {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--layer1-border);
+  background: var(--layer1-bg);
+}
+
+.rhythm-prebirth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.rhythm-prebirth-btn {
+  border-color: rgba(214, 174, 102, 0.56);
+  background: rgba(214, 174, 102, 0.16);
+  color: #faefd8;
+}
+
 .rhythm-card-title {
   margin: 0;
   font-size: 22px;

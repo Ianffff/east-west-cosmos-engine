@@ -33,15 +33,16 @@
   overflow: hidden;
   border: 1px solid var(--border-bronze);
   background: radial-gradient(circle at 50% 48%, #101725 0%, #070a10 64%, #04060a 100%);
-  cursor: grab;
+  cursor: default;
   touch-action: pan-y;
 }
 
 .lifefire-stage-frame.touch-rotate-on {
+  cursor: grab;
   touch-action: none;
 }
 
-.lifefire-stage-frame:active {
+.lifefire-stage-frame.touch-rotate-on:active {
   cursor: grabbing;
 }
 

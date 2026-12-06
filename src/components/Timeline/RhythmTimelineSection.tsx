@@ -384,7 +384,15 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
         <div className="rhythm-wave-stage">
           <div className="rhythm-wave-top">
             <span className="rhythm-wave-count">
-              {rangeSpanTitle}共筛出 <strong>{rhythm.windows.length} 个核心共振窗口期</strong>
+              {rhythm.observationGuard?.lifeStage === 'pre_birth' ? (
+                <>
+                  {rangeSpanTitle}早于出生日期 · <strong>仅展示纯粹天象背景（不生成个人建议）</strong>
+                </>
+              ) : (
+                <>
+                  {rangeSpanTitle}共筛出 <strong>{rhythm.windows.length} 个核心共振窗口期</strong>
+                </>
+              )}
             </span>
             <div className="rhythm-legend">
               {(['expansion', 'breakthrough', 'calibration_recharge', 'consolidation_review'] as const).map(
@@ -724,7 +732,52 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
           }
           aria-label="核心窗口行动建议卡"
         >
-          {activeWin ? (
+          {dayProbe.lifeStage === 'pre_birth' ? (
+            /* Pre-Birth Calendar Guard Card (Pure Astronomy Only — Zero Personal Action Advice) */
+            <div className="rhythm-prebirth-card" role="status">
+              <div className="rhythm-card-head">
+                <div className="rhythm-card-title-col">
+                  <div className="rhythm-card-badges">
+                    <span className="rhythm-span-pill mono">{dayProbe.probeDateLabel}</span>
+                    <span className="rhythm-kind-pill">未到出生日 · 纯天象模式</span>
+                  </div>
+                  <h4 className="serif rhythm-card-title">{dayProbe.quietHeadline}</h4>
+                </div>
+              </div>
+
+              <p className="rhythm-prebirth-desc">
+                {dayProbe.preBirthNotice ??
+                  rhythm.observationGuard?.noticeText ??
+                  dayProbe.quietVerdict}
+              </p>
+
+              <div className="rhythm-ev-row rhythm-prebirth-astro">
+                <span className="source-tag-pill source-tag-physical">
+                  {dayProbe.quietPhysicalEvidence.tag}
+                </span>
+                <span>{dayProbe.quietPhysicalEvidence.text}</span>
+              </div>
+
+              <div className="rhythm-prebirth-actions">
+                <button
+                  type="button"
+                  className="obs-btn rhythm-prebirth-btn"
+                  onClick={() => onChangeTransitMode('birth_year')}
+                >
+                  切换至「出生首年」查看
+                </button>
+                {dayProbe.nextWindow && (
+                  <button
+                    type="button"
+                    className="obs-btn obs-btn-ghost"
+                    onClick={() => selectWindow(dayProbe.nextWindow!.id, true)}
+                  >
+                    跳转至出生后首个窗口 →
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : activeWin ? (
             <>
               <div className="rhythm-card-head">
                 <div className="rhythm-card-title-col">
@@ -732,6 +785,9 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                     <span className="rhythm-span-pill mono">{activeWin.fullSpanLabel}</span>
                     <span className="rhythm-kind-pill">{activeWin.kindLabel}</span>
                     <span className="rhythm-bagua-pill">{activeWin.baguaPostureLabel}</span>
+                    {activeWin.lifeStage === 'infant_child' && (
+                      <span className="rhythm-care-pill">照护与成长节律</span>
+                    )}
                   </div>
                   <h4 className="serif rhythm-card-title">{activeWin.headline}</h4>
                 </div>
@@ -884,8 +940,13 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                 <div className="rhythm-card-title-col">
                   <div className="rhythm-card-badges">
                     <span className="rhythm-span-pill mono">{dayProbe.probeDateLabel}</span>
-                    <span className="rhythm-kind-pill">平稳蓄能日</span>
+                    <span className="rhythm-kind-pill">
+                      {dayProbe.lifeStage === 'infant_child' ? '安稳养护日' : '平稳蓄能日'}
+                    </span>
                     <span className="rhythm-bagua-pill">{dayProbe.baguaPostureLabel}</span>
+                    {dayProbe.lifeStage === 'infant_child' && (
+                      <span className="rhythm-care-pill">照护与成长节律</span>
+                    )}
                   </div>
                   <h4 className="serif rhythm-card-title">{dayProbe.quietHeadline}</h4>
                 </div>
