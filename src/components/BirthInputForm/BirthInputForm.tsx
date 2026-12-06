@@ -183,10 +183,10 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
     }, 260);
     const tResetBtn = window.setTimeout(() => {
       setSubmitPhase('idle');
-    }, 2800);
+    }, 3200);
     const tHideToast = window.setTimeout(() => {
       setToastVisible(false);
-    }, 4000);
+    }, 5500);
     feedbackTimersRef.current = [tDone, tResetBtn, tHideToast];
   };
 
@@ -930,7 +930,7 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
 
             {/* Gender + Primary Submit */}
             <div className="birth-gender-submit">
-              <div className="obs-field">
+              <div className="obs-field birth-gender-field">
                 <span className="field-caption">性别（大运顺逆）</span>
                 <div className="seg-group" role="radiogroup" aria-label="性别">
                   <button
@@ -975,31 +975,6 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
               </button>
             </div>
           </div>
-
-          {/* Unmistakable Inline Confirmation Banner Right After Clicking Generate */}
-          {toastVisible && !errorMessage && (
-            <div key={toastNonce} className="birth-generated-banner" role="status" aria-live="polite">
-              <div className="birth-gen-banner-main">
-                <span className="birth-gen-badge">✦ 星穹图谱已生成</span>
-                <span className="birth-gen-summary">
-                  {toastHeadline}
-                  {generatedSummary ? ` · ${generatedSummary}` : ''}
-                </span>
-              </div>
-              <a
-                href="#solar-3d-stage"
-                className="birth-gen-jump"
-                onClick={(e) => {
-                  e.preventDefault();
-                  document
-                    .getElementById('solar-3d-stage')
-                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }}
-              >
-                查看 3D 星穹 ↓
-              </a>
-            </div>
-          )}
 
           {/* Contextual Gentle Notice for Late Zi Hour / DST Fold */}
           {needsCalendarAttention && !showAdvanced && (
@@ -1174,82 +1149,103 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
           </div>
         )}
 
-        {/* Physical Time Telemetry Strip */}
+        {/* Collapsed Physical Time Telemetry Summary (4 engineering cards tucked behind progressive disclosure) */}
         {time && horizon && (
-          <div className="evidence-strip" aria-label="出生时刻天文校准实证">
-            <div className="evidence-strip-header">
-              <div className="evidence-strip-title">
+          <details className="evidence-strip evidence-details" aria-label="出生时刻天文校准实证">
+            <summary className="evidence-summary-bar">
+              <div className="evidence-summary-main">
                 <span className="layer-badge layer-badge-1">[物理观测]</span>
-                <span>
-                  {layer1?.input.locationName?.trim() || '出生观测点'} · 时间与地平校准
+                <span className="evidence-summary-text">
+                  已按 {layer1?.input.locationName?.trim() || '出生地'} 真太阳时（
+                  {time.trueSolarTime.isoLocalLike.slice(11, 16)}）自动校准
+                  {time.isDst
+                    ? ` · ${time.dstOffsetMinutes > 0 ? `自动扣除 ${layer1.input.year} 夏令时` : `已还原 ${layer1.input.year} 夏令时偏移`}`
+                    : ' · 标准时间'}
+                  {horizon.isPolarCircle ? ' · 高纬极圈整宫制' : ''}
                 </span>
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                {time.isDst ? (
-                  <span className="dst-active-pill">
-                    历史夏令时已生效 · 偏移 {time.dstOffsetMinutes >= 0 ? '+' : ''}
-                    {time.dstOffsetMinutes} 分钟（{time.dstOffsetMinutes > 0 ? '已自动扣除' : '已还原'}）
+              <span className="evidence-summary-cta">
+                <span>查看真太阳时与历法校准明细</span>
+                <span className="evidence-summary-chevron" aria-hidden="true">
+                  ▸
+                </span>
+              </span>
+            </summary>
+
+            <div className="evidence-details-body">
+              <div className="evidence-strip-header">
+                <div className="evidence-strip-title">
+                  <span>
+                    {layer1?.input.locationName?.trim() || '出生观测点'} · 时间与地平校准实证
                   </span>
-                ) : (
-                  <span className="dst-inactive-pill">标准时间（无夏令时偏移）</span>
-                )}
-                {horizon.isPolarCircle && (
-                  <span className="pill-tag pill-cobalt">高纬极圈 · 采用整宫制稳定分宫</span>
-                )}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {time.isDst ? (
+                    <span className="dst-active-pill">
+                      历史夏令时已生效 · 偏移 {time.dstOffsetMinutes >= 0 ? '+' : ''}
+                      {time.dstOffsetMinutes} 分钟（{time.dstOffsetMinutes > 0 ? '已自动扣除' : '已还原'}）
+                    </span>
+                  ) : (
+                    <span className="dst-inactive-pill">标准时间（无夏令时偏移）</span>
+                  )}
+                  {horizon.isPolarCircle && (
+                    <span className="pill-tag pill-cobalt">高纬极圈 · 采用整宫制稳定分宫</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="evidence-metrics-grid">
+                <div className="evidence-cell">
+                  <div className="evidence-cell-label">
+                    <span>当地时区与民用时</span>
+                  </div>
+                  <div className="evidence-cell-value" title={time.ianaTimezone}>
+                    {time.ianaTimezone}
+                  </div>
+                  <div className="evidence-cell-sub" title={time.civilLocalIso}>
+                    {time.civilLocalIso}
+                  </div>
+                </div>
+
+                <div className="evidence-cell">
+                  <div className="evidence-cell-label">
+                    <span>世界协调时 (UTC)</span>
+                  </div>
+                  <div className="evidence-cell-value" title={time.utcIso}>
+                    {time.utcIso}
+                  </div>
+                  <div className="evidence-cell-sub">星历坐标与节气交节统一锚点</div>
+                </div>
+
+                <div className="evidence-cell tst-cell">
+                  <div className="evidence-cell-label">
+                    <span>真太阳时</span>
+                    <span className="tst-scope-badge">仅用于八字</span>
+                  </div>
+                  <div className="evidence-cell-value">
+                    {time.trueSolarTime.isoLocalLike.replace('T', ' ')}
+                  </div>
+                  <div className="evidence-cell-sub">
+                    较钟表时 {formatSignedMinutes(time.trueSolarTime.deltaFromCivilMinutes)} · 均时差{' '}
+                    {formatSignedMinutes(time.trueSolarTime.equationOfTimeMinutes)}
+                  </div>
+                </div>
+
+                <div className="evidence-cell">
+                  <div className="evidence-cell-label">
+                    <span>观测坐标</span>
+                    <span>{horizon.hemisphere === 'southern' ? '南半球' : '北半球'}</span>
+                  </div>
+                  <div className="evidence-cell-value">
+                    {formatCoordPair(layer1.input.latitude, layer1.input.longitude)}
+                  </div>
+                  <div className="evidence-cell-sub">
+                    上升点 {horizon.ascendantLonDeg.toFixed(1)}° · 天顶 {horizon.midheavenLonDeg.toFixed(1)}°
+                  </div>
+                </div>
               </div>
             </div>
-
-            <div className="evidence-metrics-grid">
-              <div className="evidence-cell">
-                <div className="evidence-cell-label">
-                  <span>当地时区与民用时</span>
-                </div>
-                <div className="evidence-cell-value" title={time.ianaTimezone}>
-                  {time.ianaTimezone}
-                </div>
-                <div className="evidence-cell-sub" title={time.civilLocalIso}>
-                  {time.civilLocalIso}
-                </div>
-              </div>
-
-              <div className="evidence-cell">
-                <div className="evidence-cell-label">
-                  <span>世界协调时 (UTC)</span>
-                </div>
-                <div className="evidence-cell-value" title={time.utcIso}>
-                  {time.utcIso}
-                </div>
-                <div className="evidence-cell-sub">星历坐标与节气交节统一锚点</div>
-              </div>
-
-              <div className="evidence-cell tst-cell">
-                <div className="evidence-cell-label">
-                  <span>真太阳时</span>
-                  <span className="tst-scope-badge">仅用于八字</span>
-                </div>
-                <div className="evidence-cell-value">
-                  {time.trueSolarTime.isoLocalLike.replace('T', ' ')}
-                </div>
-                <div className="evidence-cell-sub">
-                  较钟表时 {formatSignedMinutes(time.trueSolarTime.deltaFromCivilMinutes)} · 均时差{' '}
-                  {formatSignedMinutes(time.trueSolarTime.equationOfTimeMinutes)}
-                </div>
-              </div>
-
-              <div className="evidence-cell">
-                <div className="evidence-cell-label">
-                  <span>观测坐标</span>
-                  <span>{horizon.hemisphere === 'southern' ? '南半球' : '北半球'}</span>
-                </div>
-                <div className="evidence-cell-value">
-                  {formatCoordPair(layer1.input.latitude, layer1.input.longitude)}
-                </div>
-                <div className="evidence-cell-sub">
-                  上升点 {horizon.ascendantLonDeg.toFixed(1)}° · 天顶 {horizon.midheavenLonDeg.toFixed(1)}°
-                </div>
-              </div>
-            </div>
-          </div>
+          </details>
         )}
       </div>
       {/* Floating Top-Center Observatory Confirmation Toast (Always Visible on Desktop & Phone) */}
@@ -1264,7 +1260,7 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
             {errorMessage ? '⚠' : '✦'}
           </span>
           <div className="cosmos-toast-copy">
-            <strong>{errorMessage ? '星穹参数需核对' : '星穹图谱已重新推演'}</strong>
+            <strong>{errorMessage ? '星穹参数需核对' : '已为你重塑专属出生星穹与年度节律'}</strong>
             <span>
               {errorMessage
                 ? errorMessage

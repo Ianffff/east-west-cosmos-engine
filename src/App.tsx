@@ -151,14 +151,26 @@ export const App: React.FC = () => {
         {activeBundle && (
           <button
             type="button"
-            className={`cosmos-share-btn ${shareCopyStatus === 'copied' ? 'is-copied' : ''}`}
+            className={`cosmos-share-btn cosmos-header-share-btn ${shareCopyStatus === 'copied' ? 'is-copied' : ''}`}
             onClick={handleCopyShareSummary}
+            aria-label="复制图谱摘要"
           >
-            {shareCopyStatus === 'copied'
-              ? '✓ 已复制摘要'
-              : shareCopyStatus === 'failed'
-                ? '复制失败请重试'
-                : '✦ 复制图谱摘要'}
+            {shareCopyStatus === 'copied' ? (
+              <>
+                <span className="share-label-desktop">✓ 已复制摘要</span>
+                <span className="share-label-mobile">✓ 已复制</span>
+              </>
+            ) : shareCopyStatus === 'failed' ? (
+              <>
+                <span className="share-label-desktop">复制失败请重试</span>
+                <span className="share-label-mobile">重试</span>
+              </>
+            ) : (
+              <>
+                <span className="share-label-desktop">✦ 复制图谱摘要</span>
+                <span className="share-label-mobile">↗ 分享</span>
+              </>
+            )}
           </button>
         )}
       </header>

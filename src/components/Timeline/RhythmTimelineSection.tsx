@@ -658,6 +658,11 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
               max={totalDays}
               step={1}
               value={safeDayIndex}
+              style={
+                {
+                  '--range-pct': `${((safeDayIndex / Math.max(1, totalDays)) * 100).toFixed(1)}%`,
+                } as React.CSSProperties
+              }
               onChange={(e) => setActiveDayIndex(Number(e.target.value))}
             />
             <span className="rhythm-day-badge mono">{formatUtcDateOnly(probeUtcIso)}</span>
@@ -670,6 +675,13 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
             className="rhythm-sticky-window-bar"
             aria-label="快捷切换核心共振窗口"
           >
+            <a
+              href="#act-1"
+              className="rhythm-sticky-nav-jump"
+              aria-label="返回顶部三幕导航"
+            >
+              ↑ 顶
+            </a>
             <span className="rhythm-sticky-label">快切窗口</span>
             <div ref={stickyPillsRef} className="rhythm-sticky-pills">
               {rhythm.windows.map((win) => {

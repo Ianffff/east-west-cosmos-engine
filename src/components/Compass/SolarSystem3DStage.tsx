@@ -45,14 +45,18 @@ export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({
     const scrollTimer = window.setTimeout(() => {
       const el = stageRootRef.current;
       if (!el) return;
-      const isNarrow = window.innerWidth <= 768;
-      if (typeof el.scrollIntoView === 'function') {
-        el.scrollIntoView({ behavior: 'smooth', block: isNarrow ? 'start' : 'nearest' });
+      const topOffset = window.innerWidth <= 768 ? 60 : 16;
+      const rect = el.getBoundingClientRect();
+      const targetTop = Math.max(0, Math.round(rect.top + window.scrollY - topOffset));
+      if (typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: targetTop, behavior: 'smooth' });
+      } else if (typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
-    }, 240);
+    }, 40);
     const clearPulseTimer = window.setTimeout(() => {
       setJustUpdatedPulse(false);
-    }, 1800);
+    }, 2400);
     return () => {
       window.clearTimeout(scrollTimer);
       window.clearTimeout(clearPulseTimer);
@@ -98,6 +102,8 @@ export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({
   const sliderMin = sliderScale === 'hours' ? -72 : -180;
   const sliderMax = sliderScale === 'hours' ? 72 : 180;
   const sliderValue = sliderScale === 'hours' ? offsetHours : offsetHours / 24;
+  const clampedSliderValue = Math.max(sliderMin, Math.min(sliderMax, sliderValue));
+  const sliderRangePct = (((clampedSliderValue - sliderMin) / (sliderMax - sliderMin)) * 100).toFixed(1);
 
   const formatOffsetLabel = (): string => {
     if (Math.abs(offsetHours) < 0.01) return '出生瞬间 (T + 0)';
@@ -230,7 +236,8 @@ export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({
                 min={sliderMin}
                 max={sliderMax}
                 step={sliderScale === 'hours' ? 0.5 : 1}
-                value={Math.max(sliderMin, Math.min(sliderMax, sliderValue))}
+                value={clampedSliderValue}
+                style={{ '--range-pct': `${sliderRangePct}%` } as React.CSSProperties}
                 onChange={(e) => {
                   const v = Number(e.target.value);
                   setOffsetHours(sliderScale === 'hours' ? v : v * 24);

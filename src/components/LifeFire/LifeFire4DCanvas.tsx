@@ -686,7 +686,16 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
       />
 
       <div className="lifefire-hud-tl">
-        <span className="lifefire-fp-pill mono">✦ 唯一拓扑指纹 · {signature.fingerprintCode}</span>
+        <span
+          className="lifefire-fp-pill mono"
+          title={`唯一拓扑指纹 · ${signature.fingerprintCode}`}
+        >
+          <span className="lifefire-fp-label">✦ 唯一拓扑指纹</span>
+          <span className="lifefire-fp-sep" aria-hidden="true">
+            ·
+          </span>
+          <span className="lifefire-fp-code">{signature.fingerprintCode}</span>
+        </span>
         <span className="lifefire-aspect-note">
           星阵相位：{signature.aspectHarmonyCount} 和谐 · {signature.aspectTensionCount} 张力
         </span>
@@ -705,8 +714,26 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
         {touchRotateEnabled ? '✓ 恢复页面滑动' : '🖐 开启拖拽旋转'}
       </button>
 
-      <div className="lifefire-hud-btm">
-        桌面端直接拖拽旋转四维视角 · 全曲线丝滑流形 · 每一团生命之火皆为宇宙唯一
+      <div className="lifefire-hud-btm" role="status" aria-live="polite">
+        {touchRotateEnabled ? (
+          <>
+            <span className="lifefire-hint-desktop">
+              已开启拖拽旋转 · 拖动画面探索四维流形（再次点击右上角恢复页面滑动）
+            </span>
+            <span className="lifefire-hint-mobile">
+              已开启拖拽 · 拖动旋转四维视角
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="lifefire-hint-desktop">
+              点击右上角开启拖拽旋转四维视角 · 全曲线丝滑流形 · 每一团生命之火皆为宇宙唯一
+            </span>
+            <span className="lifefire-hint-mobile">
+              点右上角开启拖拽旋转 · 每一团生命之火皆为唯一
+            </span>
+          </>
+        )}
       </div>
     </div>
   );

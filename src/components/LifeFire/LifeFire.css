@@ -65,9 +65,10 @@
 .lifefire-fp-pill {
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   font-size: 11px;
   color: #f0d7a3;
-  background: rgba(8, 11, 17, 0.74);
+  background: rgba(8, 11, 17, 0.78);
   border: 1px solid rgba(214, 178, 116, 0.34);
   border-radius: 999px;
   padding: 3px 10px;
@@ -76,6 +77,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.lifefire-hint-mobile {
+  display: none;
 }
 
 .lifefire-aspect-note {
@@ -555,6 +560,27 @@
   }
   .lifefire-hud-tl {
     max-width: calc(100% - 148px);
+  }
+  .lifefire-fp-sep,
+  .lifefire-fp-code {
+    display: none;
+  }
+  .lifefire-hud-btm {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.38;
+    border-radius: 12px;
+    padding: 5px 10px;
+    width: calc(100% - 20px);
+    max-width: calc(100% - 20px);
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .lifefire-hint-desktop {
+    display: none;
+  }
+  .lifefire-hint-mobile {
+    display: inline;
   }
   .lifefire-summary-grid {
     grid-template-columns: minmax(0, 1fr);
