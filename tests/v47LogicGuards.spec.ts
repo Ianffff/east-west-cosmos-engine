@@ -4,10 +4,12 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { RhythmTimelineSection } from '../src/components/Timeline/RhythmTimelineSection';
+import { DisciplineProofStrip } from '../src/components/Timeline/DisciplineProofPanels';
 import * as cityLookup from '../src/components/BirthInputForm/cityLookup';
 import { computeRhythmTimelineV3, evaluateDayV3 } from '../src/engine/rhythmV3Engine';
 import { buildCosmosSnapshot } from '../src/engine/snapshot';
 import { BIRTH_PRESETS, computeCosmosClientBundle } from '../src/ui/cosmosClient';
+import { buildShareableCosmosSummary } from '../src/ui/shareSummary';
 import type { BirthInput, RhythmWindowV3 } from '../types/cosmos.schema';
 
 const ROOT = path.resolve(__dirname, '..');
@@ -338,5 +340,175 @@ describe('V4.7 Appended V4.6 P0 Residuals (Toast Click-Through & LifeFire Drag L
     const frameBlock = lifeFireCss.match(/\.lifefire-stage-frame\s*\{[\s\S]*?\}/)?.[0] ?? '';
     expect(frameBlock).not.toMatch(/cursor:\s*grab/);
     expect(lifeFireCss).toMatch(/\.lifefire-stage-frame\.touch-rotate-on\s*\{[\s\S]*?cursor:\s*grab/);
+  });
+});
+
+const FORBIDDEN_DEEP_INFANT_RE =
+  /核心工作|深度阅读|提案沟通|办公|工位|在跑事务|事业平台|事业推进|事业格局|主业|职场|副业|客户|合作方|签约|合同|契约|报价|谈妥|变现|现金流|加班|项目|交付|工作流|绩效|汇报|商业|赛道|重资产|人情单|谈判|核心事务|书面共识|口头默契|核心文档|接单|分成|晋升|权威建立|战线|止损|大刀阔斧|开疆|资产沉淀|公关|统筹全局|市场需求|把标准写清楚/;
+
+describe('V4.7.1 Hardening: Close P1-1 Timezone/Rename Bypasses, P1-2 Expanded Drawer Leaks & Mobile Anchor Margin', () => {
+  it('P1-1 bypass A & B: blocks timezone-only edit on unmatched city and blocks renaming after manual coords without re-confirming', () => {
+    const cambridgeWithBeijingCoordsAndLondonTz: BirthInput = {
+      ...BEIJING_1988.input,
+      locationName: '英国剑桥',
+      latitude: 39.9042,
+      longitude: 116.4074,
+      ianaTimezoneOverride: 'Europe/London',
+    };
+
+    // Bypass A: user ONLY changed timezone to Europe/London while keeping Beijing coords -> MUST BLOCK
+    const tzOnlyBlocked = cityLookup.validateBirthLocationForSubmit(
+      cambridgeWithBeijingCoordsAndLondonTz,
+      {
+        hasManualGeoOverride: true,
+        hasManualCoordsConfirmed: false,
+        manualCoordsBoundLocation: null,
+        locationTextDirty: true,
+      },
+    );
+    expect(tzOnlyBlocked.canSubmit).toBe(false);
+    expect(tzOnlyBlocked.issueKind).toBe('unmatched_city');
+
+    // Bypass B: user confirmed manual coords for 英国剑桥, then renamed location to 美国马萨诸塞州剑桥 without re-confirming -> MUST BLOCK
+    const renamedAfterManual: BirthInput = {
+      ...BEIJING_1988.input,
+      locationName: '美国马萨诸塞州剑桥',
+      latitude: 52.2053,
+      longitude: 0.1218,
+      ianaTimezoneOverride: 'Europe/London',
+    };
+    const renameBlocked = cityLookup.validateBirthLocationForSubmit(renamedAfterManual, {
+      hasManualGeoOverride: true,
+      hasManualCoordsConfirmed: true,
+      manualCoordsBoundLocation: '英国剑桥',
+      locationTextDirty: true,
+    });
+    expect(renameBlocked.canSubmit).toBe(false);
+    expect(renameBlocked.issueKind).toBe('unmatched_city');
+
+    // Once user explicitly confirms coords bound to 美国马萨诸塞州剑桥 -> MUST ALLOW
+    const reconfirmed = cityLookup.validateBirthLocationForSubmit(
+      { ...renamedAfterManual, latitude: 42.3736, longitude: -71.1097, ianaTimezoneOverride: 'America/New_York' },
+      {
+        hasManualGeoOverride: true,
+        hasManualCoordsConfirmed: true,
+        manualCoordsBoundLocation: '美国马萨诸塞州剑桥',
+        locationTextDirty: false,
+      },
+    );
+    expect(reconfirmed.canSubmit).toBe(true);
+
+    // BirthInputForm must track manualCoordsBoundLocation and NOT let handleTimezoneOverrideChange confirm coords
+    const formSrc = fs.readFileSync(
+      path.join(ROOT, 'src/components/BirthInputForm/BirthInputForm.tsx'),
+      'utf8',
+    );
+    expect(formSrc).toContain('manualCoordsBoundLocation');
+    const tzHandler =
+      formSrc.match(/const handleTimezoneOverrideChange[\s\S]*?\};/)?.[0] ?? '';
+    expect(tzHandler).not.toContain('setHasManualGeoOverride(true)');
+  });
+
+  it('P1-2 leak A: hides personal DaYun cycles, start age, and natal aspects inside expanded details drawer when observation precedes birth', () => {
+    const scenarios: Array<{ label: string; input: BirthInput; refIso: string }> = [
+      {
+        label: 'future-2090',
+        input: { ...BEIJING_1988.input, year: 2090, month: 7, day: 15 },
+        refIso: REF_2026,
+      },
+      {
+        label: 'past-1980-for-1988-birth',
+        input: BEIJING_1988.input,
+        refIso: '1980-01-01T00:00:00.000Z',
+      },
+    ];
+
+    for (const sc of scenarios) {
+      const bundle = computeCosmosClientBundle(sc.input, {
+        referenceUtcIso: sc.refIso,
+        transitMode: 'reference_year',
+      });
+      const expandedHtml = renderToStaticMarkup(
+        createElement(RhythmTimelineSection, {
+          snapshot: bundle.snapshot,
+          rhythm: bundle.rhythmV3,
+          referenceUtcIso: bundle.referenceUtcIso,
+          transitMode: bundle.transitMode,
+          defaultShowFullDetails: true,
+          onChangeReferenceDate: () => {},
+          onChangeTransitMode: () => {},
+        }),
+      );
+      expect(expandedHtml, `${sc.label} leaked start age`).not.toContain('起运：');
+      expect(expandedHtml, `${sc.label} leaked DaYun cycles grid`).not.toContain('dayun-cycles-grid');
+      expect(expandedHtml, `${sc.label} leaked DaYun direction`).not.toContain('排运方向');
+      expect(expandedHtml, `${sc.label} leaked personal natal aspects tab`).not.toMatch(/相位 \(\d+\)/);
+      expect(expandedHtml, `${sc.label} missing pre-birth pure astronomy notice`).toContain('早于出生日期');
+    }
+  });
+
+  it('P1-2 leak B: eliminates ALL workplace/career/written-consensus leaks across ALL 5 expanded discipline panels (incl. LuoShu 9 palaces & BaZi Ten Gods) and share summary in birth_year & child modes', () => {
+    const infantBundles = [
+      computeCosmosClientBundle(BEIJING_1988.input, {
+        referenceUtcIso: REF_2026,
+        transitMode: 'birth_year',
+      }),
+      computeCosmosClientBundle(HANGZHOU_1978.input, {
+        referenceUtcIso: REF_2026,
+        transitMode: 'birth_year',
+      }),
+      computeCosmosClientBundle(TROMSO_2024.input, {
+        referenceUtcIso: REF_2026,
+        transitMode: 'reference_year',
+      }),
+    ];
+
+    const tabs = ['bazi', 'ziwei', 'astro', 'xuankong', 'bagua'] as const;
+
+    for (const bundle of infantBundles) {
+      expect(bundle.rhythmV3.windows.length).toBeGreaterThanOrEqual(3);
+      for (const win of bundle.rhythmV3.windows) {
+        const syn = win.synthesisV35!;
+        // 1. Check ALL 9 palaces of XuanKong LuoShu grid (every palace, not just default selected!)
+        for (const cell of syn.xuankongOverlay?.palaces ?? []) {
+          expect(cell.actionNote, `XuanKong palace ${cell.directionCn} leaked workplace copy`).not.toMatch(
+            FORBIDDEN_DEEP_INFANT_RE,
+          );
+          expect(cell.symbolicNote, `XuanKong symbolicNote ${cell.directionCn} leaked workplace copy`).not.toMatch(
+            FORBIDDEN_DEEP_INFANT_RE,
+          );
+        }
+        expect(syn.xuankongOverlay?.hemisphereNote ?? '').not.toMatch(FORBIDDEN_DEEP_INFANT_RE);
+
+        // 2. Check ALL 5 expanded DisciplineProofStrip tabs rendered via SSR
+        for (const tab of tabs) {
+          const tabHtml = renderToStaticMarkup(
+            createElement(DisciplineProofStrip, {
+              synthesis: syn,
+              ziweiChart: bundle.rhythmV3.ziweiChart,
+              activeTab: tab,
+              onToggleTab: () => {},
+            }),
+          );
+          const visible = tabHtml.replace(/<[^>]*>/g, ' ');
+          expect(visible, `Window ${win.shortSpanLabel} tab "${tab}" leaked workplace copy`).not.toMatch(
+            FORBIDDEN_DEEP_INFANT_RE,
+          );
+        }
+      }
+
+      // 3. Share summary for infant must also avoid workplace jargon
+      const shareText = buildShareableCosmosSummary(bundle);
+      expect(shareText).not.toMatch(FORBIDDEN_DEEP_INFANT_RE);
+    }
+  });
+
+  it('mobile anchor tweak: gives .cosmos-act >= 70px scroll-margin-top on mobile so first click clears the 57px sticky nav', () => {
+    const globalCss = fs.readFileSync(path.join(ROOT, 'src/styles/global.css'), 'utf8');
+    const mobileBlock = globalCss.slice(globalCss.indexOf('@media (max-width: 768px)'));
+    const actRule = mobileBlock.match(/\.cosmos-act\s*\{[\s\S]*?\}/)?.[0] ?? '';
+    const marginMatch = actRule.match(/scroll-margin-top:\s*(\d+)px/);
+    expect(marginMatch, 'mobile .cosmos-act must define scroll-margin-top in px').not.toBeNull();
+    expect(Number(marginMatch![1])).toBeGreaterThanOrEqual(70);
   });
 });

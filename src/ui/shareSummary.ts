@@ -4,6 +4,17 @@ export interface ShareSummaryOptions {
   shareUrl?: string;
 }
 
+const NURTURING_DIM_SUMMARY_TITLE: Readonly<Record<string, string>> = {
+  career: '成长潜质',
+  wealth: '日常滋养',
+  vitality: '体能底气',
+  emotion: '情绪敏感度',
+  logic: '感知思考',
+  talent: '原生禀赋',
+  social: '亲友缘分',
+  resilience: '身心恢复力',
+};
+
 /**
  * Formats a concise, calm, WeChat & Xiaohongshu-ready text summary of the user's cosmos portrait.
  * Strictly upholds non-fatalistic, non-medical, non-investment, zero-code-jargon boundaries.
@@ -14,6 +25,8 @@ export function buildShareableCosmosSummary(
 ): string {
   const { lifeFireV3, natalProfileV4, rhythmV3 } = bundle;
   const { identity, dimensions, topStrengthIds } = natalProfileV4;
+  const lifeStage = rhythmV3.observationGuard?.lifeStage ?? 'adult';
+  const isNurturing = lifeStage === 'infant_child';
 
   const topDims = topStrengthIds
     .map((id) => dimensions.find((d) => d.id === id))
@@ -21,7 +34,14 @@ export function buildShareableCosmosSummary(
   const topStrengthLine =
     topDims.length > 0
       ? topDims
-          .map((d, idx) => `${idx === 0 ? '①' : '②'} ${d.titleCn} ${d.score}分（${d.styleArchetype}）`)
+          .map((d, idx) => {
+            const prefix = idx === 0 ? '①' : '②';
+            if (isNurturing) {
+              const safeTitle = NURTURING_DIM_SUMMARY_TITLE[d.id] ?? d.titleCn;
+              return `${prefix} ${safeTitle} ${d.score}分`;
+            }
+            return `${prefix} ${d.titleCn} ${d.score}分（${d.styleArchetype}）`;
+          })
           .join(' · ')
       : '';
 
@@ -36,12 +56,16 @@ export function buildShareableCosmosSummary(
   ];
 
   if (topStrengthLine) {
-    lines.push(`【核心长板】${topStrengthLine}`);
+    lines.push(`${isNurturing ? '【原生禀赋亮点】' : '【核心长板】'}${topStrengthLine}`);
   }
 
-  if (peakWindow) {
+  if (lifeStage === 'pre_birth') {
     lines.push(
-      `【年度最强窗口】${peakWindow.fullSpanLabel} · ${peakWindow.hookTitle}（共振 ${peakWindow.personalRelevanceScore}/100）`,
+      `【观测区间提示】${rhythmV3.observationGuard?.noticeTitle ?? '所选观测区间早于出生日期（尚未出生）'}`,
+    );
+  } else if (peakWindow) {
+    lines.push(
+      `${isNurturing ? '【成长照护窗口】' : '【年度最强窗口】'}${peakWindow.fullSpanLabel} · ${peakWindow.hookTitle}（共振 ${peakWindow.personalRelevanceScore}/100）`,
     );
     if (peakFocus) {
       lines.push(`【多脉同频聚焦】${peakFocus.headline}（${peakFocus.stateLabel}）`);

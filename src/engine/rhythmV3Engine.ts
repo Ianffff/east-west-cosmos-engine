@@ -1259,6 +1259,17 @@ const BAGUA_CLASSICAL_IMAGE: Record<LaterHeavenBaguaId, string> = {
   艮: '《说卦传》「成言乎艮」——山止知节，终始之枢，贵在主动做减法与收束聚焦',
 };
 
+const NURTURING_BAGUA_CLASSICAL_IMAGE: Record<LaterHeavenBaguaId, string> = {
+  震: '《说卦传》「帝出乎震」——雷动春生，万象始发，适合白天温和见光与生机舒展',
+  巽: '《说卦传》「齐乎巽」——风行无隙，柔顺渐入，贵在顺应孩子状态轻柔引导',
+  离: '《说卦传》「相见乎离」——火明中天，温煦清朗，贵在明朗互动同时注意防暑降噪',
+  坤: '《说卦传》「致役乎坤」——地厚载物，温润承托，贵在夯实吃睡规律与安稳照料',
+  兑: '《说卦传》「说言乎兑」——泽润相悦，和乐融融，贵在亲子笑语与温和陪伴',
+  乾: '《说卦传》「战乎乾」——天行健毅，清朗有序，贵在建立温和稳定的日常作息',
+  坎: '《说卦传》「劳乎坎」——水行潜藏，静深蓄养，贵在守护安睡与减少外界惊扰',
+  艮: '《说卦传》「成言乎艮」——山止知节，终始之枢，贵在主动留白与守住安静休整',
+};
+
 const DIGNITY_CN_MAP: Record<DignityStatus, string> = {
   domicile: '入庙（本位有力）',
   exaltation: '曜升（气势高扬）',
@@ -1340,29 +1351,38 @@ function buildMultiDisciplineSynthesisV35(params: {
       ? null
       : (eventBaZi.dayun.cycles.find((c) => c.index === ct.currentDayunIndex) ?? null);
 
-  const baziDynamics = computeBaZiPeriodDynamics(eventBaZi, balanceNeed, {
-    activeDayun,
-    liunian: {
-      year: ct.liunian.year,
-      stem: ct.liunian.stem,
-      branch: ct.liunian.branch,
-      ganZhi: ct.liunian.ganZhi,
+  const baziDynamics = computeBaZiPeriodDynamics(
+    eventBaZi,
+    balanceNeed,
+    {
+      activeDayun,
+      liunian: {
+        year: ct.liunian.year,
+        stem: ct.liunian.stem,
+        branch: ct.liunian.branch,
+        ganZhi: ct.liunian.ganZhi,
+      },
+      liuyue: {
+        stem: ct.liuyue.stem,
+        branch: ct.liuyue.branch,
+        ganZhi: ct.liuyue.ganZhi,
+        solarTermName: ct.liuyue.solarTermName,
+      },
     },
-    liuyue: {
-      stem: ct.liuyue.stem,
-      branch: ct.liuyue.branch,
-      ganZhi: ct.liuyue.ganZhi,
-      solarTermName: ct.liuyue.solarTermName,
+    lifeStage,
+  );
+
+  const ziweiOverlay = computeZiWeiTransitOverlay(
+    ziweiChart,
+    {
+      liunian: { stem: ct.liunian.stem, branch: ct.liunian.branch, ganZhi: ct.liunian.ganZhi },
+      liuyue: { stem: ct.liuyue.stem, branch: ct.liuyue.branch, ganZhi: ct.liuyue.ganZhi },
     },
-  });
+    lifeStage,
+  );
 
-  const ziweiOverlay = computeZiWeiTransitOverlay(ziweiChart, {
-    liunian: { stem: ct.liunian.stem, branch: ct.liunian.branch, ganZhi: ct.liunian.ganZhi },
-    liuyue: { stem: ct.liuyue.stem, branch: ct.liuyue.branch, ganZhi: ct.liuyue.ganZhi },
-  });
-
-  const sovereignHexagram = resolveSovereignHexagram(ct.liuyue.branch);
-  const xuankongOverlay = computeXuanKongOverlay(eventBaZi, balanceNeed, layer1.input);
+  const sovereignHexagram = resolveSovereignHexagram(ct.liuyue.branch, lifeStage);
+  const xuankongOverlay = computeXuanKongOverlay(eventBaZi, balanceNeed, layer1.input, lifeStage);
   const stagePhrase = formatLifeStageForProse(baziDynamics.periodTenGods.liuyueLifeStage);
   const dayMasterBaselineLabel = `${baziDynamics.natalPatternLabel} · 流月十二长生「${stagePhrase}」`;
 
@@ -1375,6 +1395,7 @@ function buildMultiDisciplineSynthesisV35(params: {
     baguaPrimary,
     easternStance: stance,
     balanceNeed,
+    lifeStage,
   });
   const baseConvergence = computeMultiDisciplineConvergence(rawVotes, dayMasterBaselineLabel);
   const convergence =
@@ -1436,7 +1457,7 @@ function buildMultiDisciplineSynthesisV35(params: {
       trigram: baguaPrimary,
       postureLabel: baguaSpec.label,
       seasonalNote: `${ct.liuyue.solarTermName}当令 · ${sovereignHexagram.unicode} ${sovereignHexagram.nameCn}（${sovereignHexagram.phaseLabel}） · 本命${CLIMATE_CN[balanceNeed.seasonalClimate]}调候`,
-      classicalImage: `${BAGUA_CLASSICAL_IMAGE[baguaPrimary]}；消息卦提示：${sovereignHexagram.turningNote}`,
+      classicalImage: `${(lifeStage === 'infant_child' ? NURTURING_BAGUA_CLASSICAL_IMAGE : BAGUA_CLASSICAL_IMAGE)[baguaPrimary]}；消息卦提示：${sovereignHexagram.turningNote}`,
       sovereignHexagram,
     },
     xuankongOverlay,

@@ -174,6 +174,13 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
     () => evaluateRhythmDayV3(snapshot, rhythm, probeUtcIso),
     [snapshot, rhythm, probeUtcIso],
   );
+  const isPreBirth = dayProbe.lifeStage === 'pre_birth';
+
+  useEffect(() => {
+    if (isPreBirth && westernTab === 'aspects') {
+      setWesternTab('retrogrades');
+    }
+  }, [isPreBirth, westernTab]);
 
   const activeWin = dayProbe.matchedWindow;
   const activeSynthesis = dayProbe.synthesisV35 ?? activeWin?.synthesisV35;
@@ -1122,82 +1129,96 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
             aria-expanded={showFullDetails}
             onClick={() => setShowFullDetails((v) => !v)}
           >
-            {showFullDetails
-              ? '▾ 收起完整十年大运与原始天文明细'
-              : `▸ 展开完整十年大运与原始天文明细（全部十年大运 · ${transits.retrogrades.length} 段逆行 · ${transits.ingresses.length} 次换座 · ${transits.aspects.length} 次相位）`}
+            {isPreBirth
+              ? showFullDetails
+                ? '▾ 收起纯天文行运明细'
+                : `▸ 展开纯天文行运明细（${transits.retrogrades.length} 段逆行 · ${transits.ingresses.length} 次换座 · 出生前不展示个人大运）`
+              : showFullDetails
+                ? '▾ 收起完整十年大运与原始天文明细'
+                : `▸ 展开完整十年大运与原始天文明细（全部十年大运 · ${transits.retrogrades.length} 段逆行 · ${transits.ingresses.length} 次换座 · ${transits.aspects.length} 次相位）`}
           </button>
 
           {showFullDetails && (
             <div className="rhythm-details-grid">
-              {/* Eastern 10-Year DaYun Cycles 1:1 Synced to Probed Date */}
+              {/* Eastern 10-Year DaYun Cycles 1:1 Synced to Probed Date (Strictly blocked before birth!) */}
               <div className="rhythm-detail-panel">
                 <div className="rhythm-detail-head">
-                  <strong>东方历法 · 十年大运与岁运</strong>
+                  <strong>{isPreBirth ? '东方历法 · 观测区间提示' : '东方历法 · 十年大运与岁运'}</strong>
                   <span className="pill-tag pill-bronze">
                     当前探测日期：{dayProbe.probeDateLabel}
                   </span>
                 </div>
 
-                <div className="rhythm-dayun-hero">
-                  <div className="rhythm-dayun-meta">
-                    <span>排运方向：{dayun.isForward ? '顺排' : '逆排'}</span>
-                    <span className="mono">
-                      起运：{dayun.startAgeYears}岁 {dayun.startAgeMonths}月 {dayun.startAgeDays}天
-                    </span>
-                  </div>
-                  {activeDayun ? (
-                    <>
-                      <div className="rhythm-dayun-current">
-                        <strong className="serif">当前十年大运：{activeDayun.ganZhi}</strong>
-                        <span className="mono">
-                          {activeDayun.startYear}–{activeDayun.endYear}（已行{' '}
-                          {(activeDayunProgress * 100).toFixed(1)}%）
-                        </span>
-                      </div>
-                      <div className="dayun-progress-track">
-                        <div
-                          className="dayun-progress-fill"
-                          style={{ width: `${clamp(activeDayunProgress * 100, 0, 100)}%` }}
-                        />
-                      </div>
-                    </>
-                  ) : (
+                {isPreBirth ? (
+                  <div className="rhythm-dayun-hero">
                     <div className="rhythm-dayun-pre">
-                      当前探测日期早于交运日期，处于起运前阶段。
+                      所选观测日期（{dayProbe.probeDateLabel}）早于出生日期，个人起运岁数、十年大运排盘与本命相位推演尚未开启；此处仅展示太阳系行星逆行与换座等纯粹天文记录。
                     </div>
-                  )}
-                  <div className="rhythm-dayun-pillars">
-                    <span>流年：{liunian.ganZhi}年（{liunian.year}）</span>
-                    <span>流月：{liuyue.ganZhi}月（{liuyue.solarTermName}）</span>
-                    <span>当令卦势：{dayProbe.baguaPostureLabel}</span>
                   </div>
-                </div>
-
-                <div className="dayun-cycles-grid">
-                  {dayun.cycles.map((cycle) => {
-                    const isAct = activeDayun !== null && activeDayun.index === cycle.index;
-                    return (
-                      <div
-                        key={cycle.index}
-                        className={`dayun-cycle-card ${isAct ? 'active' : ''}`}
-                      >
-                        <span className="dayun-cycle-gz">{cycle.ganZhi}</span>
-                        <span className="dayun-cycle-age">
-                          {cycle.startAge}–{cycle.endAge}岁
-                        </span>
-                        <span className="dayun-cycle-age">
-                          {cycle.startYear}–{cycle.endYear}
+                ) : (
+                  <>
+                    <div className="rhythm-dayun-hero">
+                      <div className="rhythm-dayun-meta">
+                        <span>排运方向：{dayun.isForward ? '顺排' : '逆排'}</span>
+                        <span className="mono">
+                          起运：{dayun.startAgeYears}岁 {dayun.startAgeMonths}月 {dayun.startAgeDays}天
                         </span>
                       </div>
-                    );
-                  })}
-                </div>
+                      {activeDayun ? (
+                        <>
+                          <div className="rhythm-dayun-current">
+                            <strong className="serif">当前十年大运：{activeDayun.ganZhi}</strong>
+                            <span className="mono">
+                              {activeDayun.startYear}–{activeDayun.endYear}（已行{' '}
+                              {(activeDayunProgress * 100).toFixed(1)}%）
+                            </span>
+                          </div>
+                          <div className="dayun-progress-track">
+                            <div
+                              className="dayun-progress-fill"
+                              style={{ width: `${clamp(activeDayunProgress * 100, 0, 100)}%` }}
+                            />
+                          </div>
+                        </>
+                      ) : (
+                        <div className="rhythm-dayun-pre">
+                          当前探测日期早于交运日期，处于起运前阶段。
+                        </div>
+                      )}
+                      <div className="rhythm-dayun-pillars">
+                        <span>流年：{liunian.ganZhi}年（{liunian.year}）</span>
+                        <span>流月：{liuyue.ganZhi}月（{liuyue.solarTermName}）</span>
+                        <span>当令卦势：{dayProbe.baguaPostureLabel}</span>
+                      </div>
+                    </div>
+
+                    <div className="dayun-cycles-grid">
+                      {dayun.cycles.map((cycle) => {
+                        const isAct = activeDayun !== null && activeDayun.index === cycle.index;
+                        return (
+                          <div
+                            key={cycle.index}
+                            className={`dayun-cycle-card ${isAct ? 'active' : ''}`}
+                          >
+                            <span className="dayun-cycle-gz">{cycle.ganZhi}</span>
+                            <span className="dayun-cycle-age">
+                              {cycle.startAge}–{cycle.endAge}岁
+                            </span>
+                            <span className="dayun-cycle-age">
+                              {cycle.startYear}–{cycle.endYear}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Western Raw Transit Lists */}
               <div className="rhythm-detail-panel">
                 <div className="rhythm-detail-head">
-                  <strong>西方天文 · 完整行运记录</strong>
+                  <strong>{isPreBirth ? '西方天文 · 纯粹行运记录' : '西方天文 · 完整行运记录'}</strong>
                   <div className="seg-group" role="tablist" aria-label="西方明细切换">
                     <button
                       type="button"
@@ -1217,15 +1238,17 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                     >
                       换座 ({filteredIngresses.length})
                     </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={westernTab === 'aspects'}
-                      className={`seg-btn ${westernTab === 'aspects' ? 'active' : ''}`}
-                      onClick={() => setWesternTab('aspects')}
-                    >
-                      相位 ({filteredAspects.length})
-                    </button>
+                    {!isPreBirth && (
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={westernTab === 'aspects'}
+                        className={`seg-btn ${westernTab === 'aspects' ? 'active' : ''}`}
+                        onClick={() => setWesternTab('aspects')}
+                      >
+                        相位 ({filteredAspects.length})
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1291,7 +1314,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                       })
                     ))}
 
-                  {westernTab === 'aspects' &&
+                  {!isPreBirth && westernTab === 'aspects' &&
                     (filteredAspects.length === 0 ? (
                       <div className="rhythm-raw-empty">当前筛选条件下该年度无精确本命相位。</div>
                     ) : (

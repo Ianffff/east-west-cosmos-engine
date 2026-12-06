@@ -99,6 +99,10 @@ export interface BirthLocationResolution {
 export interface SubmitPreparationOptions {
   hasManualGeoOverride: boolean;
   locationTextDirty: boolean;
+  /** V4.7.1: true only when user explicitly edited/confirmed lat/lon (timezone-only edit does NOT confirm coords) */
+  hasManualCoordsConfirmed?: boolean;
+  /** V4.7.1: exact trimmed locationName that the manual coordinates were confirmed for */
+  manualCoordsBoundLocation?: string | null;
 }
 
 export interface SubmitPreparationResult {
@@ -262,6 +266,38 @@ export function validateBirthLocationForSubmit(
 ): SubmitLocationValidationResult {
   const prepared = prepareBirthInputForSubmit(draft, options);
   const trimmedLocation = prepared.nextInput.locationName?.trim() ?? '';
+  const catalogMatch = trimmedLocation ? resolveCityByName(trimmedLocation) : null;
+
+  const hasConfirmedCoords =
+    options.hasManualCoordsConfirmed !== undefined
+      ? options.hasManualCoordsConfirmed
+      : options.hasManualGeoOverride;
+  const boundLocation = options.manualCoordsBoundLocation;
+  const coordsBoundToCurrentName =
+    boundLocation === undefined
+      ? hasConfirmedCoords
+      : hasConfirmedCoords &&
+        boundLocation !== null &&
+        boundLocation.trim() === trimmedLocation;
+
+  if (Boolean(trimmedLocation) && !catalogMatch && !coordsBoundToCurrentName) {
+    const isRenameMismatch =
+      typeof boundLocation === 'string' &&
+      boundLocation.trim().length > 0 &&
+      boundLocation.trim() !== trimmedLocation;
+    return {
+      canSubmit: false,
+      issueKind: 'unmatched_city',
+      blockReason: isRenameMismatch
+        ? `地名已变更为「${trimmedLocation}」（原手填经纬度仅确认用于「${boundLocation.trim()}」），已阻止继续沿用旧坐标（${formatCoordPair(draft.latitude, draft.longitude)}）。请从候选列表选择匹配城市，或在下方「高级历法校准」重新填写该地经纬度。`
+        : `未在离线城市库中匹配到「${trimmedLocation}」，已阻止沿用当前旧坐标（${formatCoordPair(draft.latitude, draft.longitude)}）生成错误地名图谱（仅修改时区不能替代经纬度校准）。请从候选列表选择匹配城市，或展开下方「高级历法校准」手动填写该地经纬度。`,
+      prepared: {
+        ...prepared,
+        matchedCity: null,
+        unmatchedLocation: true,
+      },
+    };
+  }
 
   if (prepared.unmatchedLocation) {
     return {

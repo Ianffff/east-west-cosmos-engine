@@ -7,6 +7,7 @@ import type {
   BaZiPillarTenGodSummary,
   BaZiTenGod,
   DaYunCycle,
+  RhythmLifeStageV47,
   SovereignHexagramV4,
   WuXing,
 } from '../../types/cosmos.schema';
@@ -109,6 +110,14 @@ const STEM_COMBINES: Readonly<Record<string, { label: string; elementCn: string;
   壬丁: { label: '丁壬合木', elementCn: '木', tone: '灵感与条理互相点亮，利于构思新方案与长期成长' },
   戊癸: { label: '戊癸合火', elementCn: '火', tone: '厚积薄发、唤醒行动力，把酝酿已久的构想推向台前' },
   癸戊: { label: '戊癸合火', elementCn: '火', tone: '厚积薄发、唤醒行动力，把酝酿已久的构想推向台前' },
+};
+
+const NURTURING_STEM_COMBINE_TONE: Readonly<Record<string, string>> = {
+  甲己合土: '把零散节拍收束为安稳规律的日常作息',
+  乙庚合金: '以柔克刚，适合用温柔坚定的方式建立起居小习惯',
+  丙辛合水: '既有暖意又不失从容，利于轻松安抚与亲子呼应',
+  丁壬合木: '好奇心与专注力互相点亮，利于绘本共读与温和启蒙',
+  戊癸合火: '厚积舒展、活力渐生，适合白天适龄户外见光与轻柔互动',
 };
 
 const BRANCH_ELEMENT: Readonly<Record<string, WuXing>> = {
@@ -244,8 +253,31 @@ const SOVEREIGN_HEXAGRAMS: Readonly<Record<string, SovereignHexagramV4>> = {
   },
 };
 
-export function resolveSovereignHexagram(branch: string): SovereignHexagramV4 {
-  return SOVEREIGN_HEXAGRAMS[branch] ?? SOVEREIGN_HEXAGRAMS['寅']!;
+const NURTURING_SOVEREIGN_TURNING_NOTES: Readonly<Record<string, string>> = {
+  子: '冬至寒极而一阳初生，适合温润静养、守住充足睡眠，忌折腾透支。',
+  丑: '暖意缓步上行，适合温和巩固日常吃睡规律与起居小习惯。',
+  寅: '立春天地交泰、生发顺畅，利于上午温和户外见光与自然舒展。',
+  卯: '生机充沛外放，白天可安排轻松互动与活动，傍晚注意及时安静收尾。',
+  辰: '生机步入活跃期，顺着孩子精气神温和启蒙，同时避开过度刺激。',
+  巳: '外界阳气步入全年高峰，白天注意清凉补水，谨防闷热烦躁与晚睡。',
+  午: '盛夏热势偏高而内在渐转收敛，午间重防暑静休，预留充足午睡余量。',
+  未: '盛夏炎燥渐转沉淀，适合精简外出安排、回归清凉安静的居家照护。',
+  申: '秋初气机内收，重在调理饮食温润与早晚防凉，以安稳护底为先。',
+  酉: '仲秋气清澄明，利于照护者观察孩子作息信号、温和校准每日节律。',
+  戌: '晚秋收敛存精，精简繁杂玩具与外出串门，守住最安心的吃睡底座。',
+  亥: '冬藏归元蓄能，重在保暖安睡与静谧陪伴，为下一轮长高成长蓄力。',
+};
+
+export function resolveSovereignHexagram(
+  branch: string,
+  lifeStage: RhythmLifeStageV47 = 'adult',
+): SovereignHexagramV4 {
+  const base = SOVEREIGN_HEXAGRAMS[branch] ?? SOVEREIGN_HEXAGRAMS['寅']!;
+  if (lifeStage !== 'infant_child') return base;
+  return {
+    ...base,
+    turningNote: NURTURING_SOVEREIGN_TURNING_NOTES[base.branch] ?? base.turningNote,
+  };
 }
 
 const SIX_CLASHES: Readonly<Record<string, string>> = {
@@ -320,6 +352,19 @@ const TEN_GOD_ARCHETYPE: Record<BaZiTenGod, { keyword: string; actionCue: string
   正印: { keyword: '贵人护持与蓄能沉淀', actionCue: '善用学习、师长经验与后勤支持为自己充电托底' },
 };
 
+const NURTURING_TEN_GOD_ARCHETYPE: Record<BaZiTenGod, { keyword: string; actionCue: string }> = {
+  比肩: { keyword: '自主探索与同伴玩耍', actionCue: '尊重孩子小小自主意愿，在安全陪伴中自在探索' },
+  劫财: { keyword: '精力活跃与情绪张力', actionCue: '白天适度活动放电，情绪上来时温柔接住不硬顶' },
+  食神: { keyword: '舒展愉悦与温润食寝', actionCue: '顺应好胃口与轻松情绪，享受温馨的吃睡与玩耍时光' },
+  伤官: { keyword: '好奇好动与灵动表达', actionCue: '耐心回应孩子的新鲜好奇心，傍晚提前柔和收心助眠' },
+  偏财: { keyword: '感官灵动与自然好奇', actionCue: '多带孩子感受自然光线、微风声音等轻盈新体验' },
+  正财: { keyword: '规律起居与日常滋养', actionCue: '守住固定的进食、午睡与晚安节奏，稳步长身体' },
+  七杀: { keyword: '敏感易疲与作息考验', actionCue: '精简外出与陌生刺激，先护住完整睡眠与情绪安全感' },
+  正官: { keyword: '温和秩序与习惯养成', actionCue: '用轻柔稳定的生活仪式帮孩子自然建立作息规律' },
+  偏印: { keyword: '安静内敛与细腻感知', actionCue: '给孩子留足安静独处玩耍与轻音乐留白，少打断' },
+  正印: { keyword: '亲人呵护与安稳滋养', actionCue: '多给温暖怀抱与熟悉亲人陪伴，身心底气最充盈' },
+};
+
 const PILLAR_DOMAINS: ReadonlyArray<{
   key: 'year' | 'month' | 'day' | 'hour';
   cn: string;
@@ -329,6 +374,17 @@ const PILLAR_DOMAINS: ReadonlyArray<{
   { key: 'month', cn: '月柱', domain: '事业平台与核心格局' },
   { key: 'day', cn: '日柱', domain: '自我内核与亲密关系' },
   { key: 'hour', cn: '时柱', domain: '创意输出与长远规划' },
+];
+
+const NURTURING_PILLAR_DOMAINS: ReadonlyArray<{
+  key: 'year' | 'month' | 'day' | 'hour';
+  cn: string;
+  domain: string;
+}> = [
+  { key: 'year', cn: '年柱', domain: '长辈根基与家族氛围' },
+  { key: 'month', cn: '月柱', domain: '家庭氛围与成长根基' },
+  { key: 'day', cn: '日柱', domain: '自我内核与身心安全感' },
+  { key: 'hour', cn: '时柱', domain: '好奇萌芽与成长延展' },
 ];
 
 export function deriveTenGod(dayMaster: string, targetStem: string): BaZiTenGod {
@@ -373,6 +429,7 @@ function detectTenGodCombo(
   a: BaZiTenGod,
   b: BaZiTenGod,
   sourceLabel: string,
+  isNurturing = false,
 ): BaZiInteractionHit | null {
   const set = new Set<BaZiTenGod>([a, b]);
   const has = (x: BaZiTenGod, y: BaZiTenGod) => set.has(x) && set.has(y);
@@ -383,9 +440,11 @@ function detectTenGodCombo(
       label: '食神制杀',
       sourceLabel,
       affectedPillar: '全局气机',
-      affectedDomain: '难题攻坚与方法论破局',
+      affectedDomain: isNurturing ? '情绪安抚与顺势引导' : '难题攻坚与方法论破局',
       tone: 'catalyst',
-      plainMeaning: '以专业巧思化解外部高压，越是棘手的硬任务越容易拿出漂亮解法。',
+      plainMeaning: isNurturing
+        ? '孩子偶有小紧张或易敏感时，用舒缓歌声、温热饮食与耐心怀抱最能轻松化解。'
+        : '以专业巧思化解外部高压，越是棘手的硬任务越容易拿出漂亮解法。',
     };
   }
   if (has('七杀', '正印') || has('七杀', '偏印')) {
@@ -394,9 +453,11 @@ function detectTenGodCombo(
       label: '杀印相生',
       sourceLabel,
       affectedPillar: '全局气机',
-      affectedDomain: '抗压成长与权威建立',
+      affectedDomain: isNurturing ? '安全感护持与适应成长' : '抗压成长与权威建立',
       tone: 'flow',
-      plainMeaning: '把眼前的考核压力转化为系统思考与专业背书，稳住节奏反而能放大话语权。',
+      plainMeaning: isNurturing
+        ? '面对换季或环境小变化，亲人温柔稳定的陪伴能迅速把紧张感转化为踏实安全感。'
+        : '把眼前的考核压力转化为系统思考与专业背书，稳住节奏反而能放大话语权。',
     };
   }
   if (has('正财', '正官') || has('偏财', '正官') || has('偏财', '七杀') || has('正财', '七杀')) {
@@ -406,10 +467,13 @@ function detectTenGodCombo(
       label,
       sourceLabel,
       affectedPillar: '全局气机',
-      affectedDomain: '现实资源与责任兑现',
+      affectedDomain: isNurturing ? '日常起居与作息规律' : '现实资源与责任兑现',
       tone: set.has('七杀') ? 'catalyst' : 'flow',
-      plainMeaning:
-        label === '财滋七杀'
+      plainMeaning: isNurturing
+        ? label === '财滋七杀'
+          ? '外界安排偏多时孩子更容易疲惫，照护者先看精气神再精简外出，比贪多更安稳。'
+          : '规律的饮食滋养与温和生活仪式形成良性循环，孩子更容易吃香睡稳、稳步成长。'
+        : label === '财滋七杀'
           ? '外部机会带着更高标准与担子而来，先评估自身承载余量再精准接单，比贪多更稳。'
           : '务实投入与职责口碑形成正向循环，推进合作与成果落地更容易获得认可。',
     };
@@ -420,9 +484,11 @@ function detectTenGodCombo(
       label: '食伤生财',
       sourceLabel,
       affectedPillar: '全局气机',
-      affectedDomain: '创意变现与主动开拓',
+      affectedDomain: isNurturing ? '好奇玩乐与日常滋养' : '创意变现与主动开拓',
       tone: 'flow',
-      plainMeaning: '想法、技能与市场需求顺畅接轨，适合把脑海里的好点子做成可交付成果。',
+      plainMeaning: isNurturing
+        ? '孩子胃口、心情与好奇探索顺畅衔接，适合通过绘本共读与轻松玩耍自然滋养成长。'
+        : '想法、技能与市场需求顺畅接轨，适合把脑海里的好点子做成可交付成果。',
     };
   }
   if (has('伤官', '正官')) {
@@ -431,9 +497,11 @@ function detectTenGodCombo(
       label: '伤官见官',
       sourceLabel,
       affectedPillar: '全局气机',
-      affectedDomain: '规则摩擦与表达分寸',
+      affectedDomain: isNurturing ? '小脾气与温和规则引导' : '规则摩擦与表达分寸',
       tone: 'tension',
-      plainMeaning: '内心想打破常规的冲动与既有规矩产生碰撞，建议用建设性提案代替正面硬顶。',
+      plainMeaning: isNurturing
+        ? '孩子好奇活跃、不太喜欢被生硬束缚，照护者用趣味游戏代替生硬催促更能顺畅配合。'
+        : '内心想打破常规的冲动与既有规矩产生碰撞，建议用建设性提案代替正面硬顶。',
     };
   }
   if (has('偏印', '食神')) {
@@ -442,9 +510,11 @@ function detectTenGodCombo(
       label: '枭印夺食',
       sourceLabel,
       affectedPillar: '全局气机',
-      affectedDomain: '思虑内耗与节拍恢复',
+      affectedDomain: isNurturing ? '饮食睡眠与情绪舒缓' : '思虑内耗与节拍恢复',
       tone: 'tension',
-      plainMeaning: '容易想得太多而压抑了原本舒展的执行手感，先做一件轻快小事就能重新找回流动感。',
+      plainMeaning: isNurturing
+        ? '外界刺激偏多时容易胃口略降或入睡变慢，回归安静怀抱与熟悉轻音乐就能找回舒展感。'
+        : '容易想得太多而压抑了原本舒展的执行手感，先做一件轻快小事就能重新找回流动感。',
     };
   }
   if (has('劫财', '正财') || has('劫财', '偏财') || has('比肩', '偏财')) {
@@ -453,9 +523,11 @@ function detectTenGodCombo(
       label: '比劫分财',
       sourceLabel,
       affectedPillar: '全局气机',
-      affectedDomain: '协作分配与资源守护',
+      affectedDomain: isNurturing ? '照护分工与体力守护' : '协作分配与资源守护',
       tone: 'tension',
-      plainMeaning: '团队协作与开销波动并存，重要合作先说清分成与权责，避免隐性消耗。',
+      plainMeaning: isNurturing
+        ? '日常看护与家务琐事并存，家人间提前商量好轮休与照顾分工，避免照护者过度疲惫。'
+        : '团队协作与开销波动并存，重要合作先说清分成与权责，避免隐性消耗。',
     };
   }
   if (has('正官', '正印')) {
@@ -464,9 +536,11 @@ function detectTenGodCombo(
       label: '官印相生',
       sourceLabel,
       affectedPillar: '全局气机',
-      affectedDomain: '口碑积累与稳步晋升',
+      affectedDomain: isNurturing ? '温和习惯与安心陪伴' : '口碑积累与稳步晋升',
       tone: 'flow',
-      plainMeaning: '按部就班做好分内之事便能赢得信任与支持，适合稳固长期平台。',
+      plainMeaning: isNurturing
+        ? '按部就班守住固定吃睡与安睡仪式，孩子在熟悉温暖的照护中自然养出踏实好状态。'
+        : '按部就班做好分内之事便能赢得信任与支持，适合稳固长期平台。',
     };
   }
   return null;
@@ -482,11 +556,15 @@ export function computeBaZiPeriodDynamics(
   bazi: BaZiChart,
   balanceNeed: BalanceNeedProfile,
   period: BaZiPeriodInput,
+  lifeStage: RhythmLifeStageV47 = 'adult',
 ): BaZiPeriodDynamicsV35 {
+  const isNurturing = lifeStage === 'infant_child';
   const dm = bazi.dayMaster.stem;
   const dmElement = bazi.dayMaster.element;
+  const pillarDomains = isNurturing ? NURTURING_PILLAR_DOMAINS : PILLAR_DOMAINS;
+  const tenGodArchetype = isNurturing ? NURTURING_TEN_GOD_ARCHETYPE : TEN_GOD_ARCHETYPE;
 
-  const natalPillars: BaZiPillarTenGodSummary[] = PILLAR_DOMAINS.map(({ key, cn, domain }) => {
+  const natalPillars: BaZiPillarTenGodSummary[] = pillarDomains.map(({ key, cn, domain }) => {
     const p = bazi.pillars[key];
     return {
       pillarKey: key,
@@ -536,7 +614,7 @@ export function computeBaZiPeriodDynamics(
   comboPairs.push([liuyueStemGod, monthGod, `流月${period.liuyue.ganZhi} × 原局月令`]);
 
   for (const [gA, gB, src] of comboPairs) {
-    const combo = detectTenGodCombo(gA, gB, src);
+    const combo = detectTenGodCombo(gA, gB, src, isNurturing);
     if (combo) {
       pushUnique(`combo:${combo.label}`, combo);
     }
@@ -556,6 +634,9 @@ export function computeBaZiPeriodDynamics(
       const natalStem = np.ganZhi[0] ?? '';
       const comb = STEM_COMBINES[`${ps.stem}${natalStem}`];
       if (comb) {
+        const combTone = isNurturing
+          ? (NURTURING_STEM_COMBINE_TONE[comb.label] ?? comb.tone)
+          : comb.tone;
         pushUnique(`stemcomb:${comb.label}:${np.pillarKey}`, {
           kind: 'stem_combine',
           label: `${ps.label}与${np.pillarCn}${comb.label}`,
@@ -563,7 +644,7 @@ export function computeBaZiPeriodDynamics(
           affectedPillar: `${np.pillarCn}（${np.ganZhi}）`,
           affectedDomain: np.domainLabel,
           tone: 'flow',
-          plainMeaning: `引动${np.domainLabel}，${comb.tone}。`,
+          plainMeaning: `引动${np.domainLabel}，${combTone}。`,
         });
       }
     }
@@ -596,11 +677,17 @@ export function computeBaZiPeriodDynamics(
           : shakesFavorable
             ? `${pb.label}引动${np.pillarCn}${clash}（冲喜承压）`
             : `${pb.label}引动${np.pillarCn}${clash}`;
-        const clashMeaning = removesUnfavorable
-          ? `${np.domainLabel}原有滞重阻力出现松动，适合主动打破僵局、果断清理低效负担，反而是顺势解套的破局窗。`
-          : shakesFavorable
-            ? `${np.domainLabel}的核心支撑出现阶段波动，重要承诺与节奏安排宜提前留足安全垫，以稳盘护底为先。`
-            : `${np.domainLabel}迎来变化与重新洗牌的契机，主动调整布局比被动硬扛更从容。`;
+        const clashMeaning = isNurturing
+          ? removesUnfavorable
+            ? `${np.domainLabel}原有闷滞感出现松动，适合微调日常作息、多透气见光，孩子精气神更容易舒展。`
+            : shakesFavorable
+              ? `${np.domainLabel}的稳定节律略显波动，日常吃睡与外出安排宜留足缓冲，以安稳护底为先。`
+              : `${np.domainLabel}迎来成长阶段的小变化，顺应孩子状态温和调整起居节奏更从容。`
+          : removesUnfavorable
+            ? `${np.domainLabel}原有滞重阻力出现松动，适合主动打破僵局、果断清理低效负担，反而是顺势解套的破局窗。`
+            : shakesFavorable
+              ? `${np.domainLabel}的核心支撑出现阶段波动，重要承诺与节奏安排宜提前留足安全垫，以稳盘护底为先。`
+              : `${np.domainLabel}迎来变化与重新洗牌的契机，主动调整布局比被动硬扛更从容。`;
         pushUnique(`clash:${clash}:${np.pillarKey}`, {
           kind: 'branch_clash',
           label: clashTag,
@@ -620,7 +707,9 @@ export function computeBaZiPeriodDynamics(
           affectedPillar: `${np.pillarCn}（${np.ganZhi}）`,
           affectedDomain: np.domainLabel,
           tone: 'flow',
-          plainMeaning: `${np.domainLabel}获得温和牵引与缓冲，适合通过协作和资源整合落地推进。`,
+          plainMeaning: isNurturing
+            ? `${np.domainLabel}获得温和牵引与安抚，适合家人默契配合、稳步守护规律作息。`
+            : `${np.domainLabel}获得温和牵引与缓冲，适合通过协作和资源整合落地推进。`,
         });
       }
       const chuanHarm = SIX_HARMS[pair];
@@ -632,7 +721,9 @@ export function computeBaZiPeriodDynamics(
           affectedPillar: `${np.pillarCn}（${np.ganZhi}）`,
           affectedDomain: np.domainLabel,
           tone: 'tension',
-          plainMeaning: `${np.domainLabel}易出现隐性摩擦或期待落差，提前把口头默契落成书面共识能大幅减少内耗。`,
+          plainMeaning: isNurturing
+            ? `${np.domainLabel}易出现细微情绪敏感或照护步调小温差，家人之间柔声沟通、统一作息节奏最安稳。`
+            : `${np.domainLabel}易出现隐性摩擦或期待落差，提前把口头默契落成书面共识能大幅减少内耗。`,
         });
       }
       const punish = PUNISHMENTS[pair];
@@ -644,7 +735,9 @@ export function computeBaZiPeriodDynamics(
           affectedPillar: `${np.pillarCn}（${np.ganZhi}）`,
           affectedDomain: np.domainLabel,
           tone: 'tension',
-          plainMeaning: `${np.domainLabel}容易出现细节反复或自我较劲，把标准写清楚能省去大量内耗。`,
+          plainMeaning: isNurturing
+            ? `${np.domainLabel}容易出现小情绪反复或作息微扰，照护者放慢语速、保持稳定耐心即可自然平复。`
+            : `${np.domainLabel}容易出现细节反复或自我较劲，把标准写清楚能省去大量内耗。`,
         });
       }
     }
@@ -675,9 +768,13 @@ export function computeBaZiPeriodDynamics(
       const exactSourceLabel = `${matchedSources.join(' / ') || period.liuyue.ganZhi} × 原局`;
 
       if (combined.size === 3) {
-        const plainMeaning = isUnfav
-          ? `岁运与原局三支齐聚合成${grp.label}，偏忌的${grp.elementCn}行势能骤增，切忌顺情绪冲动加码，先把节奏降速并留足冷却缓冲。`
-          : `岁运与原局三支齐聚合成${grp.label}，${grp.elementCn}行势能明显放大，适合顺势整合关键主线。`;
+        const plainMeaning = isNurturing
+          ? isUnfav
+            ? `岁运与原局三支齐聚合成${grp.label}，偏忌的${grp.elementCn}行势能骤增，近期宜减少奔波与强刺激，把节奏放慢、多给安静睡眠缓冲。`
+            : `岁运与原局三支齐聚合成${grp.label}，${grp.elementCn}行势能明显舒展，适合顺势巩固健康起居与愉快陪伴。`
+          : isUnfav
+            ? `岁运与原局三支齐聚合成${grp.label}，偏忌的${grp.elementCn}行势能骤增，切忌顺情绪冲动加码，先把节奏降速并留足冷却缓冲。`
+            : `岁运与原局三支齐聚合成${grp.label}，${grp.elementCn}行势能明显放大，适合顺势整合关键主线。`;
         pushUnique(`triple:full:${grp.label}`, {
           kind: 'branch_triple',
           label: `岁运合原局成${grp.label}`,
@@ -689,9 +786,13 @@ export function computeBaZiPeriodDynamics(
         });
       } else if (combined.size === 2 && combined.has(grp.branches[1])) {
         const pairStr = [...combined].join('');
-        const plainMeaning = isUnfav
-          ? `${pairStr}半合引动偏忌的${grp.elementCn}行之气，容易放大焦躁与过载惯性，宜主动降温减噪、收住战线。`
-          : `${pairStr}半合引动${grp.elementCn}行之气，把原本分散的念头向同一方向收拢。`;
+        const plainMeaning = isNurturing
+          ? isUnfav
+            ? `${pairStr}半合引动偏忌的${grp.elementCn}行之气，容易让孩子略显烦躁易倦，宜主动降噪、精简外出与早睡休养。`
+            : `${pairStr}半合引动${grp.elementCn}行之气，利于自然凝聚舒展的好状态与规律节律。`
+          : isUnfav
+            ? `${pairStr}半合引动偏忌的${grp.elementCn}行之气，容易放大焦躁与过载惯性，宜主动降温减噪、收住战线。`
+            : `${pairStr}半合引动${grp.elementCn}行之气，把原本分散的念头向同一方向收拢。`;
         pushUnique(`triple:half:${grp.label}`, {
           kind: 'branch_triple',
           label: `岁运与原局「${pairStr}」半合${grp.elementCn}局`,
@@ -723,21 +824,27 @@ export function computeBaZiPeriodDynamics(
     ? `当前行至「${period.activeDayun.ganZhi}大运」（天干透${dayunStemGod}、地支藏${dayunBranchGod}），`
     : '当前处于起运前后的原生蓄势阶段，';
 
-  const lnSpec = TEN_GOD_ARCHETYPE[liunianStemGod];
-  const lySpec = TEN_GOD_ARCHETYPE[liuyueStemGod];
+  const lnSpec = tenGodArchetype[liunianStemGod];
+  const lySpec = tenGodArchetype[liuyueStemGod];
   const favNames = balanceNeed.favorableElements.map((e) => ELEMENT_CN[e]).join('、');
   const stagePhrase = formatLifeStageForProse(liuyueLifeStage);
 
   const hitLead = topHits[0]
-    ? `此时尤为关键的是「${topHits[0].label}」——直接触动你的${topHits[0].affectedDomain}：${topHits[0].plainMeaning}`
-    : `此阶段岁运与原局各柱气机平稳衔接，重点在于把${lySpec.keyword}落到实处。`;
+    ? isNurturing
+      ? `此时尤为关键的是「${topHits[0].label}」——触动${topHits[0].affectedDomain}：${topHits[0].plainMeaning}`
+      : `此时尤为关键的是「${topHits[0].label}」——直接触动你的${topHits[0].affectedDomain}：${topHits[0].plainMeaning}`
+    : isNurturing
+      ? `此阶段岁运与原局各柱气机平稳衔接，顺着${lySpec.keyword}的温和节奏守护日常吃睡即可。`
+      : `此阶段岁运与原局各柱气机平稳衔接，重点在于把${lySpec.keyword}落到实处。`;
 
   const secondHitClause = topHits[1]
-    ? `同时叠加「${topHits[1].label}」，进一步提示你在${topHits[1].affectedDomain}上保持主动觉察。`
+    ? isNurturing
+      ? `同时叠加「${topHits[1].label}」，提醒照护者在${topHits[1].affectedDomain}上多留一份温和留意。`
+      : `同时叠加「${topHits[1].label}」，进一步提示你在${topHits[1].affectedDomain}上保持主动觉察。`
     : '';
 
   const flowNarrative = [
-    `你的原局以${natalPatternLabel}立底，调候与平衡偏喜${favNames || '中和调润'}。`,
+    `${isNurturing ? '本命原局' : '你的原局'}以${natalPatternLabel}立底，调候与平衡偏喜${favNames || '中和调润'}。`,
     `${dyPart}叠入${period.liunian.year}「${period.liunian.ganZhi}流年」（${liunianStemGod}主事，主${lnSpec.keyword}）与「${period.liuyue.ganZhi}流月」（${liuyueStemGod}当令，日主行至十二长生·${stagePhrase}，主${lySpec.keyword}）。`,
     hitLead,
     secondHitClause,
