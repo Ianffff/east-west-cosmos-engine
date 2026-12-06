@@ -316,6 +316,20 @@
   gap: 11px;
 }
 
+.lifefire-poster-cta {
+  margin-left: auto;
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 12px;
+  border-color: rgba(210, 174, 112, 0.52);
+  background: rgba(210, 174, 112, 0.14);
+  color: #f6e7c8;
+}
+
+.lifefire-poster-cta:hover {
+  background: rgba(210, 174, 112, 0.24);
+}
+
 .natal-dim-card {
   display: flex;
   flex-direction: column;

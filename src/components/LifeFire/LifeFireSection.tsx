@@ -19,6 +19,7 @@ interface LifeFireSectionProps {
   lifeFire: LifeFireSignatureV3;
   natalProfile?: PersonalNatalProfileV4;
   currentFieldPercentages: Record<WuXing, number> | null;
+  onOpenPoster?: () => void;
 }
 
 export const LifeFireSection: React.FC<LifeFireSectionProps> = ({
@@ -26,6 +27,7 @@ export const LifeFireSection: React.FC<LifeFireSectionProps> = ({
   lifeFire,
   natalProfile,
   currentFieldPercentages,
+  onOpenPoster,
 }) => {
   const [showDetails, setShowDetails] = useState<boolean>(false);
   const { bazi, quantification, resonanceProfiles, balanceNeed, wheelAlignment } = snapshot.layer2;
@@ -51,6 +53,15 @@ export const LifeFireSection: React.FC<LifeFireSectionProps> = ({
             <div className="lifefire-title-row">
               <h4 className="serif lifefire-name">{lifeFire.title}</h4>
               <span className="pill-tag pill-celadon">{lifeFire.temperamentTag}</span>
+              {onOpenPoster && (
+                <button
+                  type="button"
+                  className="obs-btn lifefire-poster-cta"
+                  onClick={onOpenPoster}
+                >
+                  ✦ 生成 9:16 生命之火海报
+                </button>
+              )}
             </div>
             <p className="lifefire-desc">{lifeFire.poeticDescription}</p>
           </div>

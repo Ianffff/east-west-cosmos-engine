@@ -197,7 +197,7 @@ export const UnifiedFocusStrip: React.FC<{
                 {primary.stateLabel}
               </span>
             </div>
-            <span className="rhythm-conv-score mono">收敛 {primary.score}/99</span>
+            <span className="rhythm-conv-score mono">多脉共识度 {primary.score}%</span>
           </div>
 
           <div className="rhythm-conv-headline">★ {primary.headline}</div>
@@ -383,15 +383,20 @@ export const DisciplineProofStrip: React.FC<{
           </div>
           {baziDynamics.interactions.length > 0 && (
             <div className="rhythm-interactions-list">
-              {baziDynamics.interactions.map((hit, idx) => (
-                <div key={`${hit.label}-${idx}`} className={`rhythm-hit-row tone-${hit.tone}`}>
-                  <span className="rhythm-hit-badge">{hit.label}</span>
-                  <span>
-                    <strong>{hit.affectedDomain}：</strong>
-                    {hit.plainMeaning}
-                  </span>
-                </div>
-              ))}
+              {baziDynamics.interactions.map((hit, idx) => {
+                const cleanMeaning = hit.plainMeaning.startsWith(hit.affectedDomain)
+                  ? hit.plainMeaning.slice(hit.affectedDomain.length).replace(/^[：:，,、\s]+/, '')
+                  : hit.plainMeaning;
+                return (
+                  <div key={`${hit.label}-${idx}`} className={`rhythm-hit-row tone-${hit.tone}`}>
+                    <span className="rhythm-hit-badge">{hit.label}</span>
+                    <span>
+                      <strong>{hit.affectedDomain}：</strong>
+                      {cleanMeaning}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           )}
           <p className="rhythm-disc-prose">{baziDynamics.flowNarrative}</p>

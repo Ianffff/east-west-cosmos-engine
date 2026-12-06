@@ -494,6 +494,42 @@
 .avoid-block .rhythm-act-title { color: #f0b56a; }
 .energy-block .rhythm-act-title { color: #8ec0e8; }
 
+.rhythm-panorama-details {
+  margin-top: 2px;
+  border-radius: 9px;
+  border: 1px dashed rgba(142, 192, 232, 0.28);
+  background: rgba(111, 167, 214, 0.05);
+}
+
+.rhythm-panorama-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #a9d0ee;
+  user-select: none;
+}
+
+.rhythm-panorama-summary::-webkit-details-marker {
+  display: none;
+}
+
+.rhythm-panorama-details[open] .rhythm-panorama-summary {
+  border-bottom: 1px dashed rgba(142, 192, 232, 0.2);
+}
+
+.rhythm-panorama-details .rhythm-summary-panorama {
+  border: none;
+  background: transparent;
+  padding: 10px 12px;
+}
+
 .rhythm-act-list {
   list-style: none;
   margin: 0;

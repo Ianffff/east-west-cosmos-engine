@@ -137,21 +137,28 @@ export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({
     >
       <div className="obs-panel-header solar-stage-header">
         <div className="solar-stage-heading">
-          <h3 className="obs-panel-title">
-            <span>3D 太阳系星穹仪</span>
-            <span className="layer-badge layer-badge-1">[物理观测]</span>
-            <span className="layer-badge layer-badge-2">[符号隐喻]</span>
-            {justUpdatedPulse && (
-              <span className="solar-updated-pill" role="status">
+          <div className="solar-stage-title-row">
+            <h3 className="obs-panel-title">
+              <span>3D 太阳系星穹仪</span>
+              <span className="layer-badge layer-badge-1">[物理观测]</span>
+              <span className="layer-badge layer-badge-2">[符号隐喻]</span>
+            </h3>
+            <div className="solar-updated-slot" aria-live="polite">
+              <span
+                className={`solar-updated-pill ${justUpdatedPulse ? 'is-visible' : ''}`}
+                role="status"
+                aria-hidden={!justUpdatedPulse}
+              >
                 ✦ 星穹已重绘
               </span>
-            )}
-          </h3>
-          {/* Compact 1-line macro era tag */}
+            </div>
+          </div>
+          {/* Compact 1-line macro era tag strictly anchored to the 3D instrument's displayed epoch */}
           <div className="era-inline-tag">
-            <span>时代坐标：{macroEraContext.sanyuanJiuyun.currentLabel}</span>
-            <span aria-hidden="true">·</span>
-            <span>{macroEraContext.jupiterSaturnEra.label}</span>
+            <span>推演时刻时代坐标：{macroEraContext.sanyuanJiuyun.currentLabel} · {macroEraContext.jupiterSaturnEra.label}</span>
+            {macroEraContext.sanyuanJiuyun.currentPeriodNumber !== 9 && (
+              <span className="era-present-ref">当下现实大元运：下元九运（离火运 · 2024–2043）</span>
+            )}
           </div>
         </div>
       </div>
@@ -161,7 +168,7 @@ export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({
         <div className="solar-canvas-panel">
           <div className="solar-stage-meta-bar">
             <span>
-              <strong>3D 太阳系日心全景：</strong>以炽热太阳为原点，九大行星按真实倾角轨道运行（冥王星 17.1° 倾角配黄纬垂线），外圈套置 23.44° 天赤道、黄道十二宫、二分二至与后天八卦刻度
+              <strong>3D 太阳系日心全景：</strong>以炽热太阳为原点，八大行星及矮行星冥王星按真实倾角轨道运行（冥王星 17.1° 倾角配黄纬垂线），外圈套置 23.44° 天赤道、黄道十二宫、二分二至与后天八卦刻度
             </span>
           </div>
 
@@ -274,8 +281,21 @@ export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({
             </div>
 
             <div className="solar-body-quick-pills" aria-label="快速聚焦星体">
-              {(['Sun', 'Earth', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Pluto'] as const).map(
-                (body) => {
+              {(
+                [
+                  'Sun',
+                  'Earth',
+                  'Moon',
+                  'Mercury',
+                  'Venus',
+                  'Mars',
+                  'Jupiter',
+                  'Saturn',
+                  'Uranus',
+                  'Neptune',
+                  'Pluto',
+                ] as const
+              ).map((body) => {
                   const m = BODY_DISPLAY_META[body];
                   return (
                     <button

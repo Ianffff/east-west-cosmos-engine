@@ -133,6 +133,31 @@ body {
   display: none;
 }
 
+.cosmos-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.cosmos-footer-share-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cosmos-poster-btn {
+  border-color: rgba(214, 178, 116, 0.56);
+  background: linear-gradient(180deg, rgba(214, 178, 116, 0.18) 0%, rgba(190, 148, 78, 0.1) 100%);
+  color: #f6e7c8;
+}
+
+.stale-chart-banner {
+  border-color: rgba(226, 157, 78, 0.52);
+  background: rgba(226, 157, 78, 0.12);
+}
+
 .cosmos-footer-trust-card {
   width: 100%;
   display: flex;
@@ -857,6 +882,21 @@ body {
 
   .share-label-mobile {
     display: inline;
+  }
+
+  .cosmos-header-actions .cosmos-header-share-btn {
+    display: none;
+  }
+
+  .cosmos-header-actions .cosmos-poster-btn {
+    width: auto;
+    min-height: 40px;
+    padding: 0 11px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #e6cca0;
+    border-color: rgba(210, 174, 112, 0.42);
+    background: rgba(210, 174, 112, 0.08);
   }
 
   .cosmos-header-share-btn {

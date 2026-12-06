@@ -1143,20 +1143,20 @@ function buildEnergyTip(
   }
 
   if (isHotDryAntiWood) {
-    return '盛夏炎燥格局重在“降温与留白”：每天固定 30 分钟彻底离开屏幕与消息流，通过规律补水、清淡饮食和早睡给精力降噪。';
+    return '降温降噪优先：每天固定 30 分钟彻底远离屏幕与消息流，清淡补水、早点入睡最提神。';
   }
   if (balance.seasonalClimate === 'cold_wet' || balance.seasonalClimate === 'cold_dry') {
     return stance === 'strained'
-      ? '寒凉调候底色遇到承压节律时，优先保证白天户外见光与温热规律饮食，把重要谈判排在精力最暖的上午或午后。'
-      : '用适度体能活动与面对面交流激活状态，把整块高专注时间留给最核心的 1 项产出。';
+      ? '寒凉格局遇承压期，白天多晒太阳与温热饮食，把关键沟通排在精力最暖的上午或午后。'
+      : '用轻度体能活动与面对面交流激活状态，把整块高专注时段留给最核心的 1 项产出。';
   }
   if (stance === 'strained') {
-    return '主动为日程预留 20% 空白缓冲，先删掉一项临时加塞的低价值消耗，晚上 11 点前停屏让大脑彻底复位。';
+    return '把睡眠和恢复放在效率前面：晚上 11 点前停屏收尾，睡足觉再做下一轮关键判断。';
   }
   if (bagua === '艮' || bagua === '坎') {
-    return '把注意力收束到单一主线，用“固定起止时间 + 单任务番茄钟”代替多线程切换，精力恢复最快。';
+    return '单线程推进最省心：用固定起止时间专注 1 件事，比来回切换更能快速恢复掌控感。';
   }
-  return '把 70% 精力投向这几天杠杆最高的那一件事，白天推进连接，傍晚留 15 分钟写下复盘要点。';
+  return '把七成心力押在杠杆最高的那 1 件事上，白天推进连接，傍晚花 10 分钟写下关键复盘。';
 }
 
 function buildWindowVerdict(
@@ -1172,24 +1172,24 @@ function buildWindowVerdict(
     const domain = NURTURING_PLANET_COPY[cand.planet].domain;
     const posture = NURTURING_BAGUA_POSTURES[bagua];
     if (stance === 'favorable') {
-      return `这 ${durationDays} 天围绕${domain}的成长节律较为舒展，逢「${posture.label}」，适合照护者顺势${posture.shortCue}，在安稳愉悦的陪伴中自然滋养。`;
+      return `这 ${durationDays} 天围绕${domain}的成长节律较为舒展，适合照护者顺势${posture.shortCue}，在安稳愉悦的陪伴中自然滋养。`;
     }
     if (stance === 'strained') {
-      return `这 ${durationDays} 天外界节律对${domain}与本命${climateWord}底色略偏敏感；顺应「${posture.label}」放慢节奏、多给安静留白与充足睡眠，孩子更踏实舒心。`;
+      return `这 ${durationDays} 天外界节律对${domain}与本命${climateWord}底色略偏敏感，放慢节奏、多给安静留白与充足睡眠，孩子更踏实舒心。`;
     }
-    return `这 ${durationDays} 天重点落在${domain}，当下节律取「${posture.label}」之势——照护者把握「${posture.shortCue}」的温和节奏，守好日常起居即可。`;
+    return `这 ${durationDays} 天重点落在${domain}，照护者把握「${posture.shortCue}」的温和节奏，守好日常起居即可。`;
   }
 
   const domain = PLANET_COPY[cand.planet].domain;
   const posture = BAGUA_POSTURES[bagua];
 
   if (stance === 'favorable') {
-    return `这 ${durationDays} 天你的${domain}与当下岁运顺势共振，又逢「${posture.label}」，特别适合${posture.shortCue}——趁阻力最小把准备好的事直接推向落地。`;
+    return `这 ${durationDays} 天你的${domain}顺势起飞，正宜「${posture.shortCue}」——趁阻力最小，把准备好的事直接推向结果。`;
   }
   if (stance === 'strained') {
-    return `这 ${durationDays} 天围绕${domain}的外部拉扯感偏强，且当下岁运对本命${climateWord}底色略显过载；顺应「${posture.label}」先稳节奏、先做减法，比硬顶加速更省力。`;
+    return `这 ${durationDays} 天${domain}外部牵扯略多，本命${climateWord}底色易过载——先做减法稳住节奏，比硬顶加速更省力。`;
   }
-  return `这 ${durationDays} 天焦点落在${domain}，当下节律取「${posture.label}」之势——把握好「${posture.shortCue}」的寸劲，把精力集中到最关键的一步即可见效。`;
+  return `这 ${durationDays} 天重心落在${domain}，拿捏好「${posture.shortCue}」的火候，把精力集中在最关键的一步就能出效果。`;
 }
 
 function buildClimateAction(
@@ -1226,7 +1226,7 @@ function buildClimateAction(
       : '当下整体承接力顺畅，适合把准备充分的方案拿出来做一次小范围落地。';
   }
   if (stance === 'strained') {
-    return '当下并行事务容易互相挤占精力，优先砍掉一项边缘杂务，为关键决策留出二次核对空间。';
+    return '重要判断前先安排 15 分钟安静独处或书面二次核对，让节奏重新回到自己掌控。';
   }
   return '先锁定当下最能改变局面的那 1 个现实条件，验证清楚后再决定投入多大精力。';
 }
@@ -1239,7 +1239,7 @@ const NATAL_HOUSE_META: Readonly<
   3: { title: '第三宫（兄弟宫 · 沟通学习）', arena: '表达写作、日常沟通与短程协作', actionAngle: '用清晰书面纪要与高频轻量对齐推动信息流转' },
   4: { title: '第四宫（田宅宫 · 内在根基）', arena: '家庭归属、居住空间与心理安全感', actionAngle: '先安顿好后方生活秩序与情绪底座，再向外发力' },
   5: { title: '第五宫（子女宫 · 创意热爱）', arena: '创作表达、个人热爱与亮点展示', actionAngle: '把打磨中的创意作品推到阳光下试水，享受创造心流' },
-  6: { title: '第六宫（奴仆宫 · 日常秩序）', arena: '工作流优化、细节交付与身心作息', actionAngle: '砍掉流程里的隐性耗损，把作息和待办梳理到丝滑运转' },
+  6: { title: '第六宫（奴仆宫 · 日常秩序）', arena: '工作流优化、细节交付与身心作息', actionAngle: '把每日作息、饮水与待办流程梳理成固定节拍，减少临时切换带来的精力分散' },
   7: { title: '第七宫（夫妻宫 · 伴侣契约）', arena: '亲密关系、重要合伙与公开协议', actionAngle: '与关键搭档或伴侣坦诚核对彼此预期，白纸黑字定好共识' },
   8: { title: '第八宫（疾厄宫 · 深度转化）', arena: '深层资源整合、共享财务与旧模式重塑', actionAngle: '正视复杂承诺里的隐性条款，果断清理消耗精力的旧包袱' },
   9: { title: '第九宫（迁移宫 · 视野远行）', arena: '格局升级、跨界进修与长远航向', actionAngle: '跳出眼下琐碎拉高视角，通过深度阅读或跨界对话打开新思路' },
@@ -1271,11 +1271,11 @@ const NURTURING_BAGUA_CLASSICAL_IMAGE: Record<LaterHeavenBaguaId, string> = {
 };
 
 const DIGNITY_CN_MAP: Record<DignityStatus, string> = {
-  domicile: '入庙（本位有力）',
-  exaltation: '曜升（气势高扬）',
-  peregrine: '游走（随势而动）',
-  detriment: '失势（需借巧劲）',
-  fall: '落陷（宜收锋蓄力）',
+  domicile: '入庙 · 本位有力',
+  exaltation: '曜升 · 气势高扬',
+  peregrine: '游走 · 随势而动',
+  detriment: '失势 · 需借巧劲',
+  fall: '落陷 · 宜收锋蓄力',
 };
 
 function resolveWesternHouseOverlay(
@@ -1543,13 +1543,11 @@ function synthesizeWindow(
   const xkPref = synthesisV35.xuankongOverlay?.preferredPalaces[0];
   const xkQuiet = synthesisV35.xuankongOverlay?.quietPalaces[0];
 
-  const personalizedDo1 = primaryFocus
-    ? isNurturing
-      ? `照护聚焦「${primaryFocus.domainCn}」：${primaryFocus.oneLineTakeaway}`
-      : `聚焦多脉重点「${primaryFocus.domainCn}」：${primaryFocus.oneLineTakeaway}`
-    : isNurturing
-      ? `照护重点（${houseMeta.arena}）：${houseMeta.actionAngle}。`
-      : `聚焦本命第 ${westernOverlay.natalHouseNumber} 宫（${houseMeta.arena}）：${houseMeta.actionAngle}。`;
+  const personalizedDo1 = isNurturing
+    ? primaryFocus
+      ? `照护聚焦「${primaryFocus.domainCn}」：围绕${houseMeta.arena}，${houseMeta.actionAngle}。`
+      : `照护重点（${houseMeta.arena}）：${houseMeta.actionAngle}。`
+    : `落实本命第 ${westernOverlay.natalHouseNumber} 宫（${houseMeta.arena}）：${houseMeta.actionAngle}。`;
   const personalizedDo2 = isNurturing
     ? `成长节律陪伴：${pCopy.doCore[cand.dynamics]}`
     : monLu

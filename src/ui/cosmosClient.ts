@@ -235,6 +235,84 @@ export const BIRTH_PRESETS: readonly BirthPreset[] = [
   },
 ];
 
+/**
+ * Everyday C-end friendly demo examples (zero QA engineering tags like DST -60m / TST -195m / 极昼).
+ * Technical boundary regression fixtures (`BIRTH_PRESETS`) remain intact for Advanced Calibration & tests.
+ */
+export const PUBLIC_DEMO_PRESETS: readonly BirthPreset[] = [
+  {
+    id: 'beijing-1988-dst',
+    label: '北京 · 盛夏午后',
+    badge: '默认示例',
+    description: '1988 年盛夏北京示例生辰，直观体验 3D 星穹、四维生命之火与全年节奏窗口。',
+    input: BIRTH_PRESETS[0]!.input,
+  },
+  {
+    id: 'chengdu-1995-shichen',
+    label: '成都 · 早春暖阳',
+    badge: '西南示例',
+    description: '1995 年早春成都示例，体验西南地区真太阳时校准与立春换岁节律。',
+    input: BIRTH_PRESETS[2]!.input,
+  },
+  {
+    id: 'hangzhou-1978-fire-dry',
+    label: '杭州 · 仲夏晴昼',
+    badge: '江南示例',
+    description: '1978 年仲夏江南示例，展示明朗盛夏格局下的降温留白与节奏安排。',
+    input: BIRTH_PRESETS[6]!.input,
+  },
+  {
+    id: 'sydney-2001-southern',
+    label: '悉尼 · 南半晴冬',
+    badge: '海外示例',
+    description: '2001 年南半球悉尼示例，体验跨半球时区与南北季节翻转后的时空节律。',
+    input: BIRTH_PRESETS[3]!.input,
+  },
+];
+
+/**
+ * Translates Gate-1 English RangeError messages (e.g. DST spring-forward nonexistent wall times
+ * such as 1988-04-17 02:30 Asia/Shanghai) into clear, actionable Chinese guidance.
+ */
+export function formatCosmosErrorMessageCn(err: unknown, input?: BirthInput): string {
+  const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  const pad2 = (n: number) => String(Math.max(0, Math.floor(n))).padStart(2, '0');
+  const stamp = input
+    ? `${input.year}-${pad2(input.month)}-${pad2(input.day)} ${pad2(input.hour)}:${pad2(input.minute)}`
+    : '';
+
+  const nonexistentMatch = raw.match(/Invalid or nonexistent birth civil time in (.+)/i);
+  if (nonexistentMatch) {
+    const tz = nonexistentMatch[1]?.trim() || input?.ianaTimezoneOverride || '当地时区';
+    const nextHourHint = input ? `${pad2((input.hour + 1) % 24)}:${pad2(input.minute)}` : '拨快后的钟表时刻';
+    return `所选当地时刻${stamp ? `（${stamp} · ${tz}）` : `（${tz}）`}在历法中不存在——常见于历史夏令时开始拨快 1 小时的“跳时”空档，或当月无该日期。请核对出生时刻（例如确认是否为拨快后的 ${nextHourHint}）后重新生成。`;
+  }
+
+  if (/Birthplace coordinates must be within/i.test(raw)) {
+    return '手动填写的地理经纬度超出有效范围（纬度须在 -90° ~ +90°，经度须在 -180° ~ +180°），请在下方「高级历法校准」中核对后重试。';
+  }
+
+  const badTzMatch = raw.match(/Invalid IANA time zone:\s*(.+)/i);
+  if (badTzMatch) {
+    const tz = badTzMatch[1]?.trim() || '';
+    return `手动填写的时区「${tz}」不是有效的 IANA 时区标识（例如 Asia/Shanghai、Europe/London），请修正或留空按经纬度自动匹配。`;
+  }
+
+  if (/Birth civil time components must be integers/i.test(raw)) {
+    return '出生年月日时分秒须为有效整数，请核对输入字段后重新生成。';
+  }
+
+  if (/Civil time out of range/i.test(raw)) {
+    return '所选出生年份或时刻超出星历计算区间，请选择 1900–2100 年间的有效出生时刻。';
+  }
+
+  if (/[\u4e00-\u9fa5]/.test(raw)) {
+    return raw;
+  }
+
+  return '时空坐标校验未通过，请检查出生日期、历史夏令时跳时或经纬度范围后重新生成。';
+}
+
 // ============================================================================
 // Read-Only Bilingual Metadata (Derived from knowledgeDict.json)
 // ============================================================================
@@ -741,10 +819,19 @@ export function computeShiftedCompassState(
   baseSnapshot: CosmosSnapshot,
   offsetHours: number,
 ): ShiftedCompassState {
+  // P2-3: Always anchor the 3D Solar System era context strictly to the instrument's own
+  // displayed epoch (birth instant at T+0, shifted instant at T+Δ), never Act 3's referenceUtcIso.
   if (offsetHours === 0) {
+    const birthAnchoredLayer2 = computeMetaphysicsFusionPayload(
+      baseSnapshot.layer1,
+      baseSnapshot.layer1.time.utcIso,
+    );
     return {
       ephemeris: baseSnapshot.layer1,
-      wheelAlignment: baseSnapshot.layer2.wheelAlignment,
+      wheelAlignment: {
+        ...baseSnapshot.layer2.wheelAlignment,
+        macroEraContext: birthAnchoredLayer2.wheelAlignment.macroEraContext,
+      },
     };
   }
 

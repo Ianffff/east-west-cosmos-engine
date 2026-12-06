@@ -327,6 +327,8 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
   );
 
   const refDateValue = formatUtcDateOnly(referenceUtcIso);
+  const displayedDateValue =
+    transitMode === 'birth_year' ? formatUtcDateOnly(rhythm.rangeStartUtc) : refDateValue;
   const rangeSpanTitle =
     transitMode === 'birth_year'
       ? `出生后首年（${formatUtcDateOnly(rhythm.rangeStartUtc).slice(0, 7)} — ${formatUtcDateOnly(rhythm.rangeEndUtc).slice(0, 7)}）`
@@ -373,7 +375,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
               min="1900-01-01"
               max="2100-12-31"
               disabled={transitMode === 'birth_year'}
-              value={refDateValue}
+              value={displayedDateValue}
               onChange={(e) => {
                 const raw = e.target.value;
                 if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return;
@@ -848,24 +850,26 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                     <strong className="rhythm-act-title">✦ 总结</strong>
                     <span className="source-tag-pill source-tag-action">[行动参考]</span>
                   </div>
-                  {activeSynthesis && (
-                    <div className="rhythm-summary-panorama">
-                      <div className="rhythm-summary-panorama-head">
-                        <span>此时空你的八字与星象如何运转</span>
-                        {activeSynthesis.convergence && (
-                          <span className="rhythm-summary-baseline">
-                            底盘：{activeSynthesis.convergence.dayMasterBaselineLabel}
-                          </span>
-                        )}
-                      </div>
-                      <p>{activeSynthesis.runningPanorama}</p>
-                    </div>
-                  )}
                   <ul className="rhythm-act-list">
                     {activeWin.energyList.map((item, idx) => (
                       <li key={`en-${idx}`}>{item}</li>
                     ))}
                   </ul>
+                  {activeSynthesis && (
+                    <details className="rhythm-panorama-details">
+                      <summary className="rhythm-panorama-summary">
+                        <span>▸ 查看五脉推演原文（此时空你的八字与星象如何运转）</span>
+                        {activeSynthesis.convergence && (
+                          <span className="rhythm-summary-baseline">
+                            底盘：{activeSynthesis.convergence.dayMasterBaselineLabel}
+                          </span>
+                        )}
+                      </summary>
+                      <div className="rhythm-summary-panorama">
+                        <p>{activeSynthesis.runningPanorama}</p>
+                      </div>
+                    </details>
+                  )}
                 </div>
               </div>
 
@@ -1029,24 +1033,26 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                     <strong className="rhythm-act-title">✦ 总结</strong>
                     <span className="source-tag-pill source-tag-action">[行动参考]</span>
                   </div>
-                  {dayProbe.synthesisV35 && (
-                    <div className="rhythm-summary-panorama">
-                      <div className="rhythm-summary-panorama-head">
-                        <span>这一天你的八字与星象如何运转</span>
-                        {dayProbe.synthesisV35.convergence && (
-                          <span className="rhythm-summary-baseline">
-                            底盘：{dayProbe.synthesisV35.convergence.dayMasterBaselineLabel}
-                          </span>
-                        )}
-                      </div>
-                      <p>{dayProbe.synthesisV35.runningPanorama}</p>
-                    </div>
-                  )}
                   <ul className="rhythm-act-list">
                     {dayProbe.quietEnergyList.map((item, idx) => (
                       <li key={`qen-${idx}`}>{item}</li>
                     ))}
                   </ul>
+                  {dayProbe.synthesisV35 && (
+                    <details className="rhythm-panorama-details">
+                      <summary className="rhythm-panorama-summary">
+                        <span>▸ 查看五脉推演原文（这一天你的八字与星象如何运转）</span>
+                        {dayProbe.synthesisV35.convergence && (
+                          <span className="rhythm-summary-baseline">
+                            底盘：{dayProbe.synthesisV35.convergence.dayMasterBaselineLabel}
+                          </span>
+                        )}
+                      </summary>
+                      <div className="rhythm-summary-panorama">
+                        <p>{dayProbe.synthesisV35.runningPanorama}</p>
+                      </div>
+                    </details>
+                  )}
                 </div>
               </div>
 
