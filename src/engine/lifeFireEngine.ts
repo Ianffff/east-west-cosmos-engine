@@ -1,6 +1,7 @@
 import type {
   BaZiChart,
   ClassicalSevenBodyId,
+  FivePlanetId,
   LifeFireAspectLinkV3,
   LifeFirePlanetNodeV3,
   LifeFireRibbonV3,
@@ -9,6 +10,7 @@ import type {
   PhysicalAstroPayload,
   WuXing,
 } from '../../types/cosmos.schema';
+import { composeLifeFireNarrative } from './lifeFireNarrativeDict';
 
 const WUXING_KEYS: readonly WuXing[] = ['wood', 'fire', 'earth', 'metal', 'water'] as const;
 
@@ -18,14 +20,6 @@ const WUXING_CN: Record<WuXing, string> = {
   earth: '土',
   metal: '金',
   water: '水',
-};
-
-const WUXING_POETIC_PREFIX: Record<WuXing, string> = {
-  wood: '青岚',
-  fire: '炽曜',
-  earth: '琥珀',
-  metal: '素星',
-  water: '沧溟',
 };
 
 const GENERATES: Record<WuXing, WuXing> = {
@@ -382,55 +376,64 @@ function allocateRibbons(
   });
 }
 
-function buildPoeticNarrative(
-  dominant: WuXing,
-  secondary: WuXing,
-  flowScore: number,
-  clashScore: number,
-  weights: Record<WuXing, number>,
-  harmonyCount: number,
-  tensionCount: number,
-  isHotDryAntiWood: boolean,
-): { title: string; temperamentTag: string; poeticDescription: string } {
-  const domPrefix = WUXING_POETIC_PREFIX[dominant];
-  const secPrefix = WUXING_POETIC_PREFIX[secondary];
-  const domCn = WUXING_CN[dominant];
-  const secCn = WUXING_CN[secondary];
-
-  let postureTitle: string;
-  let temperamentTag: string;
-  let poeticDescription: string;
-
-  if (clashScore >= 0.55 && clashScore > flowScore + 0.08) {
-    postureTitle = '破壁星棱';
-    temperamentTag = `张力共振 ${Math.round(clashScore * 100)}% · 交锋折光型`;
-    poeticDescription =
-      `在符号意象中，这团以${domCn}（${weights[dominant].toFixed(1)}%）与${secCn}（${weights[secondary].toFixed(1)}%）为主调的生命之火呈现双股反向穿透的四维折光。` +
-      `干支冲刑与 ${tensionCount} 组硬相位交织出雕塑般的锋芒与节奏张力——它并不代表阻滞，而是赋予你穿透表象的敏锐洞察与在变动中破局的爆发力。每一团生命之火皆为宇宙唯一。`;
-  } else if (flowScore >= 0.58 && flowScore >= clashScore) {
-    postureTitle = '舒卷清流';
-    temperamentTag = `气机流通 ${Math.round(flowScore * 100)}% · 舒展通达型`;
-    poeticDescription =
-      `在符号意象中，这团以${domCn}（${weights[dominant].toFixed(1)}%）与${secCn}（${weights[secondary].toFixed(1)}%）编织的生命之火沿四维环面平滑外翻、首尾相衔。` +
-      `四柱生助链条与 ${harmonyCount} 组柔和相位映射出低内耗的舒展韵律——你的独特之处在于润物无声的整合力、松弛感与持久生长的耐力。每一团生命之火皆为宇宙唯一。`;
-  } else {
-    postureTitle = '双弦交融';
-    temperamentTag = `流通 ${Math.round(flowScore * 100)}% · 张力 ${Math.round(clashScore * 100)}%`;
-    poeticDescription =
-      `在符号意象中，这团以${domCn}（${weights[dominant].toFixed(1)}%）和${secCn}（${weights[secondary].toFixed(1)}%）交汇的生命之火兼具内敛柔流与外缘清亮折光。` +
-      `生克并存的结构与当刻星阵角距共同勾勒出动静兼备的层次感——静时能沉心积淀，动时可果断转向，自成不可复制的个人节拍。每一团生命之火皆为宇宙唯一。`;
+function resolveDominantClassicalPlanet(
+  layer1: PhysicalAstroPayload,
+  layer2: MetaphysicsFusionPayload,
+  links: readonly LifeFireAspectLinkV3[],
+  isDayChart: boolean,
+): ClassicalSevenBodyId {
+  const qizhengMap = new Map(
+    layer2.wheelAlignment.sevenGovernorsAndFourRemainders.qizheng.map((entry) => [
+      entry.body,
+      entry,
+    ]),
+  );
+  const aspectCounts = new Map<ClassicalSevenBodyId, number>();
+  for (const link of links) {
+    aspectCounts.set(link.fromBody, (aspectCounts.get(link.fromBody) ?? 0) + 1);
+    aspectCounts.set(link.toBody, (aspectCounts.get(link.toBody) ?? 0) + 1);
   }
 
-  if (isHotDryAntiWood) {
-    poeticDescription +=
-      '（调候视角下此局盛夏火土偏炽，审美意象重在以清润水金留白降温，而非以元素多寡论缺补。）';
+  let bestBody: ClassicalSevenBodyId = 'Sun';
+  let bestScore = -Infinity;
+
+  for (const meta of SEVEN_PLANETS) {
+    const body = meta.body;
+    const qz = qizhengMap.get(body);
+    let score = 0;
+
+    if (body === 'Sun' || body === 'Moon') {
+      const sectBonus =
+        (isDayChart && body === 'Sun') || (!isDayChart && body === 'Moon') ? 0.18 : 0;
+      const horizonBonus = layer1.geocentric[body].isAboveHorizon ? 0.06 : 0;
+      score = 1.06 + sectBonus + horizonBonus;
+    } else {
+      const rp = layer2.resonanceProfiles[body as FivePlanetId];
+      score = rp ? rp.resonanceWeight : 1.0;
+    }
+
+    if (qz) {
+      if (qz.dignity === 'domicile') score += 0.36;
+      else if (qz.dignity === 'exaltation') score += 0.3;
+      else if (qz.dignity === 'detriment') score -= 0.08;
+      else if (qz.dignity === 'fall') score -= 0.12;
+
+      if (qz.houseNumber === 1 || qz.houseNumber === 4 || qz.houseNumber === 7 || qz.houseNumber === 10) {
+        score += 0.22;
+      } else if (qz.houseNumber === 2 || qz.houseNumber === 5 || qz.houseNumber === 8 || qz.houseNumber === 11) {
+        score += 0.08;
+      }
+    }
+
+    score += (aspectCounts.get(body) ?? 0) * 0.09;
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestBody = body;
+    }
   }
 
-  return {
-    title: `${domPrefix}${secPrefix} · ${postureTitle}`,
-    temperamentTag,
-    poeticDescription,
-  };
+  return bestBody;
 }
 
 /**
@@ -542,17 +545,23 @@ export function computeLifeFireSignature(
   const baziPillarsLabel = `${bazi.pillars.year.ganZhi} · ${bazi.pillars.month.ganZhi} · ${bazi.pillars.day.ganZhi} · ${bazi.pillars.hour.ganZhi}`;
   const isHotDryAntiWood =
     balanceNeed.seasonalClimate === 'hot_dry' && balanceNeed.antiNaiveDeficiencyTriggered;
+  const isDayChart = layer1.geocentric.Sun.isAboveHorizon;
+  const dominantPlanet = resolveDominantClassicalPlanet(layer1, layer2, links, isDayChart);
 
-  const { title, temperamentTag, poeticDescription } = buildPoeticNarrative(
-    dominantElement,
-    secondaryElement,
+  const { title, temperamentTag, poeticDescription } = composeLifeFireNarrative({
+    dayMasterStem: bazi.dayMaster.stem,
+    dominant: dominantElement,
+    secondary: secondaryElement,
+    weights,
     flowScore,
     clashScore,
-    weights,
     harmonyCount,
     tensionCount,
+    dominantPlanet,
+    isDayChart,
+    seasonalClimate: balanceNeed.seasonalClimate,
     isHotDryAntiWood,
-  );
+  });
 
   return {
     fingerprintCode,
