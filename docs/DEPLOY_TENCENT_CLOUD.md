@@ -6,7 +6,7 @@
 
 ## 一、构建命令与发布产物
 
-在项目根目录 `/Users/yinfeng/orca/projects/乾坤星穹` 执行：
+在项目根目录执行：
 
 ```bash
 npm ci
