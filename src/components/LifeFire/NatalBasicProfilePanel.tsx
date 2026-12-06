@@ -8,8 +8,15 @@ interface NatalBasicProfilePanelProps {
 export const NatalBasicProfilePanel: React.FC<NatalBasicProfilePanelProps> = ({ profile }) => {
   const [expandedIds, setExpandedIds] = useState<Set<NatalDimensionId>>(() => new Set());
   const topSet = new Set<NatalDimensionId>(profile.topStrengthIds);
+  // P2-2: Dynamically surface the user's two ★ 核心长板 cards into Row 1 while keeping remaining cards stable
+  const orderedDimensions = [
+    ...profile.topStrengthIds
+      .map((id) => profile.dimensions.find((d) => d.id === id))
+      .filter((d): d is NonNullable<typeof d> => Boolean(d)),
+    ...profile.dimensions.filter((d) => !topSet.has(d.id)),
+  ];
   const allExpanded =
-    profile.dimensions.length > 0 && expandedIds.size === profile.dimensions.length;
+    orderedDimensions.length > 0 && expandedIds.size === orderedDimensions.length;
 
   useEffect(() => {
     setExpandedIds(new Set());
@@ -89,9 +96,9 @@ export const NatalBasicProfilePanel: React.FC<NatalBasicProfilePanelProps> = ({ 
         <p className="natal-identity-essence">{identity.oneLineEssence}</p>
       </div>
 
-      {/* 8-Dimension Panoramic Energy Card Grid (Option A) */}
+      {/* 8-Dimension Panoramic Energy Card Grid (Top-2 Core Strengths Pinned to Row 1) */}
       <div className="natal-dim-grid">
-        {profile.dimensions.map((dim) => {
+        {orderedDimensions.map((dim) => {
           const isTop = topSet.has(dim.id);
           const isOpen = expandedIds.has(dim.id);
           return (

@@ -37,6 +37,76 @@ interface ProjectedPt {
   depth: number;
 }
 
+export interface LabelBox2D {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface LabelBounds2D {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+/**
+ * Deterministic 2D AABB collision-avoidance solver for the 7-planet labels on the 4D LifeFire canvas.
+ * Prevents Sun/Moon conjunctions (or tight planetary stelliums) from colliding on mobile or desktop viewports.
+ */
+export function resolveLabelPositions2D(
+  items: readonly LabelBox2D[],
+  bounds: LabelBounds2D,
+): LabelBox2D[] {
+  const placed = items.map((item) => ({ ...item }));
+  const padX = 5;
+  const padY = 4;
+
+  for (let iter = 0; iter < 18; iter += 1) {
+    let moved = false;
+    for (let i = 0; i < placed.length; i += 1) {
+      const a = placed[i]!;
+      for (let j = i + 1; j < placed.length; j += 1) {
+        const b = placed[j]!;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const needX = (a.width + b.width) / 2 + padX;
+        const needY = (a.height + b.height) / 2 + padY;
+        const overlapX = needX - Math.abs(dx);
+        const overlapY = needY - Math.abs(dy);
+        if (overlapX > 0 && overlapY > 0) {
+          moved = true;
+          // Prefer vertical separation for near-coincident points so labels stack crisply
+          if (overlapY <= overlapX * 1.35) {
+            const signY = dy === 0 ? (i % 2 === 0 ? 1 : -1) : Math.sign(dy);
+            const push = overlapY * 0.54;
+            a.y -= signY * push;
+            b.y += signY * push;
+          } else {
+            const signX = dx === 0 ? (i % 2 === 0 ? 1 : -1) : Math.sign(dx);
+            const push = overlapX * 0.54;
+            a.x -= signX * push;
+            b.x += signX * push;
+          }
+        }
+      }
+    }
+
+    for (const p of placed) {
+      const halfW = p.width / 2;
+      const halfH = p.height / 2;
+      p.x = Math.max(bounds.minX + halfW, Math.min(bounds.maxX - halfW, p.x));
+      p.y = Math.max(bounds.minY + halfH, Math.min(bounds.maxY - halfH, p.y));
+    }
+
+    if (!moved) break;
+  }
+
+  return placed;
+}
+
 const QUANTA: readonly QuantaParticle[] = Array.from({ length: 120 }, (_, i) => ({
   idx: i,
   t: (i * 0.173) % 1,
@@ -198,8 +268,16 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
   const signatureRef = useRef<LifeFireSignatureV3>(signature);
   signatureRef.current = signature;
 
+  const drawSnapshotRef = useRef<(() => void) | null>(null);
+
   const touchRotateRef = useRef<boolean>(touchRotateEnabled);
   touchRotateRef.current = touchRotateEnabled;
+
+  // Always repaint at least one frame whenever birth signature changes (even offscreen),
+  // so 9:16 Share Poster capture from the top Header always reflects the active user's live 4D flame.
+  useEffect(() => {
+    drawSnapshotRef.current?.();
+  }, [signature]);
 
   useEffect(() => {
     const frame = frameRef.current;
@@ -222,6 +300,7 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
     let ayw = 0.2;
     let azw = 0.1;
 
+    let drawFrameImpl: ((now: number, dt: number) => void) | null = null;
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
       const rect = frame.getBoundingClientRect();
@@ -230,6 +309,7 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
       canvas.width = Math.round(viewW * dpr);
       canvas.height = Math.round(viewH * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawFrameImpl?.(performance.now(), 0);
     };
 
     resize();
@@ -238,7 +318,7 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
     resizeObserver?.observe(frame);
 
     const onPointerDown = (e: PointerEvent) => {
-      if (e.pointerType === 'touch' && !touchRotateRef.current) return;
+      if (!touchRotateRef.current) return;
       dragging = true;
       yawVel = 0;
       pitchVel = 0;
@@ -251,7 +331,7 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      if (!dragging || !lastPtr) return;
+      if (!dragging || !lastPtr || !touchRotateRef.current) return;
       const dx = (e.clientX - lastPtr.x) * 0.0075;
       const dy = (e.clientY - lastPtr.y) * 0.0075;
       userYaw += dx;
@@ -274,15 +354,7 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
     let rafId = 0;
     let lastNow = performance.now();
 
-    const renderFrame = (now: number) => {
-      if (!isVisible) {
-        rafId = 0;
-        return;
-      }
-      rafId = requestAnimationFrame(renderFrame);
-
-      const dt = Math.min(0.05, (now - lastNow) / 1000);
-      lastNow = now;
+    const drawFrame = (now: number, dt: number) => {
       const t = now / 1000;
       const sig = signatureRef.current;
 
@@ -610,8 +682,9 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
         }
       }
 
-      // 8. Luminous 7-Planet Nodes with Soft Multi-Stop Corona & Crisp Labels
+      // 8. Luminous 7-Planet Nodes with Soft Multi-Stop Corona & Collision-Free Labels (P2-1)
       const sortedNodes = [...pNodes].sort((a, b) => a.depth - b.depth);
+      const rawLabels: LabelBox2D[] = [];
       for (const p of sortedNodes) {
         const rgb = WX_RGB[p.element];
         const haloR = 13 + p.depth * 12;
@@ -629,17 +702,69 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
         ctx.arc(p.x, p.y, 1.9 + p.depth * 2.0, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.save();
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.font = `${Math.round(10 + p.depth * 2)}px "PingFang SC", sans-serif`;
-        ctx.fillStyle = `rgba(245, 240, 228, ${(0.45 + p.depth * 0.52).toFixed(2)})`;
-        ctx.textAlign = 'center';
-        ctx.fillText(`${p.glyph} ${p.cn}`, p.x, p.y - (9 + p.depth * 5));
-        ctx.restore();
+        const fontPx = Math.round(10 + p.depth * 2);
+        const labelStr = `${p.glyph} ${p.cn}`;
+        ctx.font = `${fontPx}px "PingFang SC", sans-serif`;
+        const measuredW = Math.max(36, Math.ceil(ctx.measureText(labelStr).width) + 6);
+        rawLabels.push({
+          id: p.cn,
+          x: p.x,
+          y: p.y - (11 + p.depth * 5),
+          width: measuredW,
+          height: fontPx + 4,
+        });
       }
 
+      const resolvedLabels = resolveLabelPositions2D(rawLabels, {
+        minX: 10,
+        maxX: viewW - 10,
+        minY: 48,
+        maxY: viewH - 36,
+      });
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i < sortedNodes.length; i += 1) {
+        const p = sortedNodes[i]!;
+        const box = resolvedLabels[i]!;
+        const fontPx = Math.round(10 + p.depth * 2);
+        const dist = Math.hypot(box.x - p.x, box.y - p.y);
+        if (dist > 22) {
+          ctx.strokeStyle = `rgba(245, 240, 228, ${(0.18 + p.depth * 0.16).toFixed(2)})`;
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(box.x, box.y + box.height * 0.35);
+          ctx.stroke();
+        }
+        ctx.font = `${fontPx}px "PingFang SC", sans-serif`;
+        ctx.fillStyle = `rgba(245, 240, 228, ${(0.5 + p.depth * 0.48).toFixed(2)})`;
+        ctx.fillText(`${p.glyph} ${p.cn}`, box.x, box.y);
+      }
       ctx.restore();
+
+      ctx.restore();
+      canvas.dataset.lifefireRendered = sig.fingerprintCode;
     };
+
+    drawFrameImpl = drawFrame;
+    drawSnapshotRef.current = () => drawFrame(performance.now(), 0);
+
+    const renderFrame = (now: number) => {
+      if (!isVisible) {
+        rafId = 0;
+        return;
+      }
+      rafId = requestAnimationFrame(renderFrame);
+      const dt = Math.min(0.05, (now - lastNow) / 1000);
+      lastNow = now;
+      drawFrame(now, dt);
+    };
+
+    // Draw an immediate synchronous snapshot frame so top-of-page Poster export never sees a blank canvas
+    drawFrame(performance.now(), 0);
 
     let intersectionObserver: IntersectionObserver | null = null;
     if (typeof IntersectionObserver !== 'undefined') {
@@ -663,6 +788,7 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
     rafId = requestAnimationFrame(renderFrame);
 
     return () => {
+      drawSnapshotRef.current = null;
       cancelAnimationFrame(rafId);
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
@@ -682,6 +808,7 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
       <canvas
         ref={canvasRef}
         className="lifefire-canvas"
+        data-lifefire-canvas="true"
         aria-label={`四维生命之火极光曲线动态场：${signature.title}`}
       />
 

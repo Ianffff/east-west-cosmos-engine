@@ -12,7 +12,25 @@
   box-shadow: 0 0 0 2px rgba(100, 191, 168, 0.22), 0 0 32px rgba(214, 178, 116, 0.22);
 }
 
+.solar-stage-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.solar-updated-slot {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
 .solar-updated-pill {
+  display: inline-flex;
+  align-items: center;
   font-size: 11.5px;
   font-weight: 600;
   color: #84e8cc;
@@ -20,18 +38,17 @@
   border: 1px solid rgba(100, 191, 168, 0.44);
   padding: 2px 9px;
   border-radius: 999px;
-  animation: solar-pill-pop 0.3s ease-out;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: scale(0.95);
+  transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s ease;
 }
 
-@keyframes solar-pill-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.92);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+.solar-updated-pill.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: scale(1);
 }
 
 .solar-stage-header {
@@ -50,12 +67,23 @@
 }
 
 .era-inline-tag {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 5px 10px;
   font-size: 11.5px;
   color: var(--text-secondary);
+}
+
+.era-present-ref {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(209, 173, 108, 0.24);
+  background: rgba(209, 173, 108, 0.06);
+  color: rgba(232, 224, 208, 0.8);
+  font-size: 11px;
 }
 
 .solar-stage-body {

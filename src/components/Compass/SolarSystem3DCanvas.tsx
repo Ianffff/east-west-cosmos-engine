@@ -61,6 +61,25 @@ const CAMERA_PRESETS: Record<
   ecliptic_side: { label: '黄道倾角侧视', pos: [0.6, 2.4, 14.2] },
 };
 
+/**
+ * Scales 3D camera distance smoothly for narrow mobile viewports so the full bronze
+ * armillary outer ring and Pluto's 17° inclined label never clip horizontally on 390–430px screens.
+ */
+export function getResponsiveCameraPos(
+  preset: SolarSystemCameraPreset,
+  width: number,
+  height: number,
+): [number, number, number] {
+  const [x, y, z] = CAMERA_PRESETS[preset].pos;
+  const aspect = width / Math.max(1, height);
+  // Three.js PerspectiveCamera uses vertical FOV; narrow portrait/square canvases shrink horizontal FOV.
+  // Scale distance inversely with aspect so the entire outer bronze ring & Pluto label stay unclipped on 390–430px screens.
+  const baseFactor = aspect < 1.55 ? 1.62 / Math.max(0.78, aspect) : 1.0;
+  const mobileFloor = width < 560 ? (preset === 'panorama45' ? 1.72 : 1.58) : 1.0;
+  const scale = Math.min(1.9, Math.max(1.0, baseFactor, mobileFloor));
+  return [x * scale, y * scale, z * scale];
+}
+
 const CARDINAL_SOLAR_TERMS = [
   { deg: 0, label: '春分 · 0°' },
   { deg: 90, label: '夏至 · 90°' },
@@ -631,23 +650,23 @@ function buildUnifiedArmillaryFrame(scene: THREE.Scene): void {
     );
   }
 
-  // 5. 12 Zodiac Sign Badges
+  // 5. 12 Zodiac Sign Badges (P2-1: larger crisp legibility on desktop & mobile)
   for (let i = 0; i < 12; i += 1) {
     const sector = KNOWLEDGE_DICT.zodiacSectors[i]!;
     const midRad = ((i * 30 + 15) * Math.PI) / 180;
     const glyph = ZODIAC_GLYPHS[sector.zodiacId as keyof typeof ZODIAC_GLYPHS];
-    const zSp = createTextSprite(`${glyph} ${sector.zodiacCn.slice(0, 2)}`, '#d9c59d', 21);
-    zSp.position.set(Math.cos(midRad) * 6.5, 0.16, -Math.sin(midRad) * 6.5);
-    zSp.scale.set(0.92, 0.27, 1);
+    const zSp = createTextSprite(`${glyph} ${sector.zodiacCn.slice(0, 2)}`, '#e4d2ad', 27);
+    zSp.position.set(Math.cos(midRad) * 6.56, 0.18, -Math.sin(midRad) * 6.56);
+    zSp.scale.set(1.12, 0.32, 1);
     scene.add(zSp);
   }
 
   // 6. 4 Cardinal Equinox / Solstice Pillars
   for (const term of CARDINAL_SOLAR_TERMS) {
     const rad = (term.deg * Math.PI) / 180;
-    const sp = createTextSprite(term.label, '#f3d89c', 23, 'rgba(13, 17, 25, 0.88)');
-    sp.position.set(Math.cos(rad) * 7.08, 0.48, -Math.sin(rad) * 7.08);
-    sp.scale.set(1.18, 0.33, 1);
+    const sp = createTextSprite(term.label, '#f7dfa8', 28, 'rgba(13, 17, 25, 0.9)');
+    sp.position.set(Math.cos(rad) * 7.16, 0.52, -Math.sin(rad) * 7.16);
+    sp.scale.set(1.34, 0.38, 1);
     scene.add(sp);
   }
 
@@ -656,13 +675,13 @@ function buildUnifiedArmillaryFrame(scene: THREE.Scene): void {
     const rad = (bg.deg * Math.PI) / 180;
     const sp = createTextSprite(
       `${bg.glyph} ${bg.name}`,
-      '#b89a66',
-      18,
-      'rgba(10, 13, 20, 0.56)',
-      'rgba(184, 154, 102, 0.24)',
+      '#cbb07c',
+      24,
+      'rgba(10, 13, 20, 0.64)',
+      'rgba(184, 154, 102, 0.3)',
     );
-    sp.position.set(Math.cos(rad) * 7.68, -0.52, -Math.sin(rad) * 7.68);
-    sp.scale.set(0.74, 0.21, 1);
+    sp.position.set(Math.cos(rad) * 7.76, -0.54, -Math.sin(rad) * 7.76);
+    sp.scale.set(0.9, 0.26, 1);
     scene.add(sp);
   }
 }
@@ -772,7 +791,7 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 160);
-    const initPos = CAMERA_PRESETS[cameraPresetRef.current].pos;
+    const initPos = getResponsiveCameraPos(cameraPresetRef.current, width, height);
     camera.position.set(initPos[0], initPos[1], initPos[2]);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -780,7 +799,7 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
     controls.dampingFactor = 0.068;
     controls.enablePan = false;
     controls.minDistance = 4.6;
-    controls.maxDistance = 23;
+    controls.maxDistance = 34;
     controls.target.set(0, 0, 0);
     const isCoarse =
       typeof window !== 'undefined' &&
@@ -1101,6 +1120,7 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
     };
     controls.addEventListener('start', cancelPresetLerp);
 
+    let lastObservedWidth = width;
     const resizeObserver =
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(() => {
@@ -1109,6 +1129,12 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
             camera.aspect = w / h;
             camera.updateProjectionMatrix();
             renderer.setSize(w, h);
+            if (Math.abs(w - lastObservedWidth) > 40) {
+              lastObservedWidth = w;
+              const nextPos = getResponsiveCameraPos(cameraPresetRef.current, w, h);
+              camera.position.set(nextPos[0], nextPos[1], nextPos[2]);
+              controls.update();
+            }
           })
         : null;
     resizeObserver?.observe(container);
@@ -1185,13 +1211,24 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
     st.moonSelectionHalo.visible = selectedBody === 'Moon';
 
     let earthPos = new THREE.Vector3(2.2, 0, 0);
+    const saturnHelio = ephemeris.heliocentric.Saturn;
+    const saturnPos = heliocentricPosition3D(
+      saturnHelio.longitudeDeg,
+      saturnHelio.latitudeDeg,
+      saturnHelio.distanceAu,
+    );
     for (const body of ORBIT_PLANETS) {
       const node = st.planetNodes.get(body);
       if (!node) continue;
       const helio = ephemeris.heliocentric[body];
       const pos = heliocentricPosition3D(helio.longitudeDeg, helio.latitudeDeg, helio.distanceAu);
       node.mesh.position.copy(pos);
-      node.label.position.set(pos.x, pos.y + 0.44, pos.z);
+      // P2-1: Keep Saturn label cleanly above its 0.54-radius tilted ring, and stagger nearby outer planet labels
+      let labelOffsetY = body === 'Saturn' ? 0.72 : body === 'Jupiter' ? 0.54 : 0.44;
+      if (body !== 'Saturn' && pos.distanceTo(saturnPos) < 1.85) {
+        labelOffsetY = body === 'Uranus' || body === 'Neptune' ? -0.52 : 0.56;
+      }
+      node.label.position.set(pos.x, pos.y + labelOffsetY, pos.z);
       node.selectionHalo.visible = selectedBody === body;
 
       const pts = computeTiltedOrbitPoints(
@@ -1245,7 +1282,9 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
     setCameraPreset(preset);
     const st = sceneRef.current;
     if (!st) return;
-    const [x, y, z] = CAMERA_PRESETS[preset].pos;
+    const w = containerRef.current?.clientWidth || 800;
+    const h = containerRef.current?.clientHeight || 480;
+    const [x, y, z] = getResponsiveCameraPos(preset, w, h);
     st.targetCamPos = new THREE.Vector3(x, y, z);
   };
 

@@ -3,10 +3,12 @@ import type { BirthInput, SourceTag } from '../types/cosmos.schema';
 import { BirthInputForm } from './components/BirthInputForm/BirthInputForm';
 import { SolarSystem3DStage } from './components/Compass/SolarSystem3DStage';
 import { LifeFireSection } from './components/LifeFire/LifeFireSection';
+import { SharePosterModal } from './components/Share/SharePosterModal';
 import { RhythmTimelineSection } from './components/Timeline/RhythmTimelineSection';
 import {
   BIRTH_PRESETS,
   computeCosmosClientBundle,
+  formatCosmosErrorMessageCn,
   type CosmosClientBundle,
   type TransitWindowMode,
 } from './ui/cosmosClient';
@@ -44,6 +46,7 @@ export const App: React.FC = () => {
   const [savedProfiles, setSavedProfiles] = useState<SavedBirthProfile[]>([]);
   const [activeSavedProfileId, setActiveSavedProfileId] = useState<string | null>(null);
   const [shareCopyStatus, setShareCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const [posterOpen, setPosterOpen] = useState<boolean>(false);
   const shareTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -63,10 +66,7 @@ export const App: React.FC = () => {
       });
       return { bundle, error: null };
     } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : '时空坐标计算失败，请检查输入日期、夏令时跳时或经纬度范围。';
+      const message = formatCosmosErrorMessageCn(err, birthInput);
       return { bundle: null, error: message };
     }
   }, [birthInput, referenceUtcIso, transitMode]);
@@ -74,6 +74,8 @@ export const App: React.FC = () => {
   if (computation.bundle) {
     lastValidBundleRef.current = computation.bundle;
   }
+
+  const isShowingStaleBundle = Boolean(computation.error && !computation.bundle && lastValidBundleRef.current);
 
   // Only pulse & scroll the 3D stage when an explicit submit succeeds with zero errors (fixes C3)
   useEffect(() => {
@@ -89,6 +91,13 @@ export const App: React.FC = () => {
   const generatedSummary = activeBundle
     ? `八字 ${activeBundle.lifeFireV3.baziPillarsLabel}`
     : undefined;
+  const staleBundleStamp = activeBundle
+    ? (() => {
+        const inp = activeBundle.snapshot.layer1.input;
+        const pad2 = (n: number) => String(Math.max(0, Math.floor(n))).padStart(2, '0');
+        return `${inp.year}-${pad2(inp.month)}-${pad2(inp.day)} ${pad2(inp.hour)}:${pad2(inp.minute)} · ${inp.locationName?.trim() || '上次位置'}`;
+      })()
+    : '';
 
   const handleApplyInput = (nextInput: BirthInput, presetId: string | null) => {
     setBirthInput(nextInput);
@@ -149,29 +158,40 @@ export const App: React.FC = () => {
           </p>
         </div>
         {activeBundle && (
-          <button
-            type="button"
-            className={`cosmos-share-btn cosmos-header-share-btn ${shareCopyStatus === 'copied' ? 'is-copied' : ''}`}
-            onClick={handleCopyShareSummary}
-            aria-label="复制图谱摘要"
-          >
-            {shareCopyStatus === 'copied' ? (
-              <>
-                <span className="share-label-desktop">✓ 已复制摘要</span>
-                <span className="share-label-mobile">✓ 已复制</span>
-              </>
-            ) : shareCopyStatus === 'failed' ? (
-              <>
-                <span className="share-label-desktop">复制失败请重试</span>
-                <span className="share-label-mobile">重试</span>
-              </>
-            ) : (
-              <>
-                <span className="share-label-desktop">✦ 复制图谱摘要</span>
-                <span className="share-label-mobile">↗ 分享</span>
-              </>
-            )}
-          </button>
+          <div className="cosmos-header-actions">
+            <button
+              type="button"
+              className="cosmos-share-btn cosmos-poster-btn"
+              onClick={() => setPosterOpen(true)}
+              aria-label="生成 9:16 专属分享海报"
+            >
+              <span className="share-label-desktop">✦ 生成分享海报</span>
+              <span className="share-label-mobile">✦ 海报</span>
+            </button>
+            <button
+              type="button"
+              className={`cosmos-share-btn cosmos-header-share-btn ${shareCopyStatus === 'copied' ? 'is-copied' : ''}`}
+              onClick={handleCopyShareSummary}
+              aria-label="复制图谱摘要"
+            >
+              {shareCopyStatus === 'copied' ? (
+                <>
+                  <span className="share-label-desktop">✓ 已复制摘要</span>
+                  <span className="share-label-mobile">✓ 已复制</span>
+                </>
+              ) : shareCopyStatus === 'failed' ? (
+                <>
+                  <span className="share-label-desktop">复制失败请重试</span>
+                  <span className="share-label-mobile">重试</span>
+                </>
+              ) : (
+                <>
+                  <span className="share-label-desktop">复制图谱摘要</span>
+                  <span className="share-label-mobile">摘要</span>
+                </>
+              )}
+            </button>
+          </div>
         )}
       </header>
 
@@ -235,6 +255,15 @@ export const App: React.FC = () => {
             onDeleteSavedProfile={handleDeleteSavedProfile}
           />
 
+          {isShowingStaleBundle && (
+            <div className="obs-notice obs-notice-amber stale-chart-banner" role="status">
+              <span className="pill-tag pill-amber">上次成功生成</span>
+              <span>
+                上方新输入时刻校验未通过，下方当前保留「上次成功生成」的旧图谱（{staleBundleStamp}），修正参数后将自动重算。
+              </span>
+            </div>
+          )}
+
           {activeBundle && (
             <SolarSystem3DStage
               snapshot={activeBundle.snapshot}
@@ -264,6 +293,7 @@ export const App: React.FC = () => {
             lifeFire={activeBundle.lifeFireV3}
             natalProfile={activeBundle.natalProfileV4}
             currentFieldPercentages={activeBundle.currentFieldPercentages}
+            onOpenPoster={() => setPosterOpen(true)}
           />
         </section>
       )}
@@ -337,20 +367,37 @@ export const App: React.FC = () => {
             </div>
           </div>
           {activeBundle && (
-            <button
-              type="button"
-              className={`cosmos-share-btn ${shareCopyStatus === 'copied' ? 'is-copied' : ''}`}
-              onClick={handleCopyShareSummary}
-            >
-              {shareCopyStatus === 'copied'
-                ? '✓ 已复制，可粘贴发微信 / 小红书'
-                : '✦ 一键复制图谱摘要发给朋友'}
-            </button>
+            <div className="cosmos-footer-share-actions">
+              <button
+                type="button"
+                className="cosmos-share-btn cosmos-poster-btn"
+                onClick={() => setPosterOpen(true)}
+              >
+                ✦ 生成 9:16 专属分享海报
+              </button>
+              <button
+                type="button"
+                className={`cosmos-share-btn ${shareCopyStatus === 'copied' ? 'is-copied' : ''}`}
+                onClick={handleCopyShareSummary}
+              >
+                {shareCopyStatus === 'copied'
+                  ? '✓ 已复制，可粘贴发微信 / 小红书'
+                  : '复制纯文本摘要'}
+              </button>
+            </div>
           )}
         </div>
         <span>乾坤星穹 · 观测天象、对照历法、关照内心，一切选择始终归于你自己的理性与行动。</span>
         <span>物理观测与文化隐喻严格分层 · 不提供宿命论断、医疗或投资建议</span>
       </footer>
+
+      {activeBundle && (
+        <SharePosterModal
+          open={posterOpen}
+          bundle={activeBundle}
+          onClose={() => setPosterOpen(false)}
+        />
+      )}
     </div>
   );
 };

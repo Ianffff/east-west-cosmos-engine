@@ -8,6 +8,7 @@ import type {
 } from '../../../types/cosmos.schema';
 import {
   BIRTH_PRESETS,
+  PUBLIC_DEMO_PRESETS,
   formatSignedMinutes,
   type BirthPreset,
 } from '../../ui/cosmosClient';
@@ -23,12 +24,13 @@ import {
   formatCoordPair,
   getCityRegionGroups,
   getDaysInMonth,
-  prepareBirthInputForSubmit,
+  isValidIanaTimezone,
   queryCitySuggestions,
   regionKeyOfCity,
   resolveBirthLocationInput,
   resolveLocationEnterAction,
   stepSuggestionIndex,
+  validateBirthLocationForSubmit,
 } from './cityLookup';
 import './BirthInputForm.css';
 
@@ -58,10 +60,7 @@ function coordsDifferFromCity(input: BirthInput, city: CityCatalogEntry | null):
   if (!city) return false;
   const latDiff = Math.abs(input.latitude - city.latitude) > 1e-4;
   const lonDiff = Math.abs(input.longitude - city.longitude) > 1e-4;
-  const tzDiff =
-    Boolean(input.ianaTimezoneOverride?.trim()) &&
-    input.ianaTimezoneOverride?.trim() !== city.ianaTimezone;
-  return latDiff || lonDiff || tzDiff;
+  return latDiff || lonDiff;
 }
 
 export const BirthInputForm: React.FC<BirthInputFormProps> = ({
@@ -89,7 +88,19 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
     const res = resolveBirthLocationInput(value, value.locationName ?? '');
     return coordsDifferFromCity(value, res.matchedCity);
   });
+  const [manualCoordsBoundLocation, setManualCoordsBoundLocation] = useState<string | null>(() => {
+    const res = resolveBirthLocationInput(value, value.locationName ?? '');
+    return coordsDifferFromCity(value, res.matchedCity) ? (value.locationName?.trim() ?? '') : null;
+  });
+  const [hasExplicitTzOverride, setHasExplicitTzOverride] = useState<boolean>(() => {
+    const res = resolveBirthLocationInput(value, value.locationName ?? '');
+    return Boolean(
+      value.ianaTimezoneOverride?.trim() &&
+        (!res.matchedCity || value.ianaTimezoneOverride.trim() !== res.matchedCity.ianaTimezone),
+    );
+  });
   const [locationTextDirty, setLocationTextDirty] = useState<boolean>(false);
+  const [locationBlockError, setLocationBlockError] = useState<string | null>(null);
   const [cityInputMode, setCityInputMode] = useState<'picker' | 'search'>('picker');
   const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
   const [showPresets, setShowPresets] = useState<boolean>(false);
@@ -110,14 +121,29 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   const [toastVisible, setToastVisible] = useState<boolean>(false);
   const [toastHeadline, setToastHeadline] = useState<string>('');
   const locationWrapRef = useRef<HTMLDivElement | null>(null);
+  const latInputRef = useRef<HTMLInputElement | null>(null);
+  const lonInputRef = useRef<HTMLInputElement | null>(null);
+  const tzInputRef = useRef<HTMLInputElement | null>(null);
   const feedbackTimersRef = useRef<number[]>([]);
   const blurTimerRef = useRef<number | null>(null);
   const draftRef = useRef<BirthInput>(draft);
+  const coordDraftTextRef = useRef(coordDraftText);
   const hasManualGeoOverrideRef = useRef<boolean>(hasManualGeoOverride);
+  const manualCoordsBoundLocationRef = useRef<string | null>(manualCoordsBoundLocation);
+  const hasExplicitTzOverrideRef = useRef<boolean>(hasExplicitTzOverride);
   const locationTextDirtyRef = useRef<boolean>(locationTextDirty);
+  const lastConfirmedManualGeoRef = useRef<{
+    locationName: string;
+    latitude: number;
+    longitude: number;
+    ianaTimezoneOverride?: string;
+  } | null>(null);
 
   draftRef.current = draft;
+  coordDraftTextRef.current = coordDraftText;
   hasManualGeoOverrideRef.current = hasManualGeoOverride;
+  manualCoordsBoundLocationRef.current = manualCoordsBoundLocation;
+  hasExplicitTzOverrideRef.current = hasExplicitTzOverride;
   locationTextDirtyRef.current = locationTextDirty;
 
   const clearBlurTimer = () => {
@@ -198,13 +224,52 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
       second: String(value.second ?? 0),
     });
     const initial = resolveBirthLocationInput(value, value.locationName ?? '');
-    const manualOverride = coordsDifferFromCity(value, initial.matchedCity);
+    const trimmedValLoc = value.locationName?.trim() ?? '';
+    const confirmedManual = lastConfirmedManualGeoRef.current;
+    const matchesConfirmedManual = Boolean(
+      confirmedManual &&
+        confirmedManual.locationName === trimmedValLoc &&
+        Math.abs(value.latitude - confirmedManual.latitude) < 1e-4 &&
+        Math.abs(value.longitude - confirmedManual.longitude) < 1e-4,
+    );
+    const manualOverride =
+      coordsDifferFromCity(value, initial.matchedCity) ||
+      (initial.matchedCity === null && matchesConfirmedManual);
     setHasManualGeoOverride(manualOverride);
+    setManualCoordsBoundLocation(manualOverride ? trimmedValLoc : null);
+    setHasExplicitTzOverride(
+      Boolean(
+        value.ianaTimezoneOverride?.trim() &&
+          (!initial.matchedCity || value.ianaTimezoneOverride.trim() !== initial.matchedCity.ianaTimezone),
+      ),
+    );
     setMatchedCity(manualOverride ? null : initial.matchedCity);
     setLocationTextDirty(false);
+    setLocationBlockError(null);
   }, [value]);
 
-  const activePreset = BIRTH_PRESETS.find((p) => p.id === activePresetId) ?? null;
+  const activePreset =
+    PUBLIC_DEMO_PRESETS.find((p) => p.id === activePresetId) ??
+    BIRTH_PRESETS.find((p) => p.id === activePresetId) ??
+    null;
+
+  const parsedLatLive =
+    coordDraftText.latitude.trim() === '' ? Number.NaN : Number(coordDraftText.latitude.trim());
+  const parsedLonLive =
+    coordDraftText.longitude.trim() === '' ? Number.NaN : Number(coordDraftText.longitude.trim());
+  const latOutOfRange =
+    !Number.isFinite(parsedLatLive) || parsedLatLive < -90 || parsedLatLive > 90;
+  const lonOutOfRange =
+    !Number.isFinite(parsedLonLive) || parsedLonLive < -180 || parsedLonLive > 180;
+  const tzInvalidLive = Boolean(
+    draft.ianaTimezoneOverride?.trim() && !isValidIanaTimezone(draft.ianaTimezoneOverride),
+  );
+  const hasInvalidManualCoord = latOutOfRange || lonOutOfRange;
+  const coordFieldError = {
+    latitude: latOutOfRange ? '纬度须在 -90° ~ +90° 之间，请修正有效数值' : null,
+    longitude: lonOutOfRange ? '经度须在 -180° ~ +180° 之间，请修正有效数值' : null,
+    timezone: tzInvalidLive ? '请输入有效的 IANA 时区（如 Europe/London）或留空自动匹配' : null,
+  };
 
   const suggestions = useMemo(
     () => queryCitySuggestions(draft.locationName ?? '', 8),
@@ -239,6 +304,8 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
     if (!activeRegionKey) return [];
     return regionGroups.find((g) => g.regionKey === activeRegionKey)?.cities ?? [];
   }, [regionGroups, activeRegionKey]);
+
+  const isSingleCityRegion = !isCustomPickerState && activeRegionCities.length === 1;
 
   const dayOptions = useMemo(() => {
     const count = getDaysInMonth(draft.year, draft.month);
@@ -283,8 +350,21 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
     const num = Number(trimmed);
     if (!Number.isFinite(num)) return;
     if (key === 'latitude' || key === 'longitude') {
+      const boundName = draftRef.current.locationName?.trim() ?? '';
       setMatchedCity(null);
       setHasManualGeoOverride(true);
+      setManualCoordsBoundLocation(boundName);
+      setLocationBlockError(null);
+      setDraft((prev) => ({
+        ...prev,
+        [key]: num,
+        // Drop stale city-derived timezone (e.g. Asia/Shanghai) when user enters manual coordinates
+        // unless the user explicitly specified a custom IANA timezone override.
+        ianaTimezoneOverride: hasExplicitTzOverrideRef.current
+          ? prev.ianaTimezoneOverride
+          : undefined,
+      }));
+      return;
     }
     setDraft((prev) => ({ ...prev, [key]: num }));
   };
@@ -297,8 +377,9 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   };
 
   const handleTimezoneOverrideChange = (rawTz: string) => {
-    setMatchedCity(null);
-    setHasManualGeoOverride(true);
+    // V4.7.1: Editing timezone alone NEVER confirms manual latitude/longitude for an unmatched city!
+    setHasExplicitTzOverride(Boolean(rawTz.trim()));
+    setLocationBlockError(null);
     setDraft((prev) => ({ ...prev, ianaTimezoneOverride: rawTz }));
   };
 
@@ -313,7 +394,11 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
     }));
     setMatchedCity(city);
     setHasManualGeoOverride(false);
+    setManualCoordsBoundLocation(null);
+    setHasExplicitTzOverride(false);
+    lastConfirmedManualGeoRef.current = null;
     setLocationTextDirty(false);
+    setLocationBlockError(null);
     setShowSuggestions(false);
     setActiveSuggestionIdx(INITIAL_SUGGESTION_INDEX);
   };
@@ -333,32 +418,128 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
           longitude: String(resolution.nextInput.longitude),
         }));
         setMatchedCity(resolution.matchedCity);
+        setLocationTextDirty(false);
+        setLocationBlockError(null);
       } else {
         setMatchedCity(null);
       }
-      setLocationTextDirty(false);
       setShowSuggestions(false);
     }
     setCityInputMode((m) => (m === 'picker' ? 'search' : 'picker'));
   };
 
   const handleLocationChange = (rawText: string) => {
+    const trimmed = rawText.trim();
     setDraft((prev) => ({ ...prev, locationName: rawText }));
     setLocationTextDirty(true);
-    if (!hasManualGeoOverride) {
-      const probe = resolveBirthLocationInput(draftRef.current, rawText);
+    const boundMatches =
+      manualCoordsBoundLocationRef.current !== null &&
+      manualCoordsBoundLocationRef.current === trimmed;
+    const probe = resolveBirthLocationInput(draftRef.current, rawText);
+    if (boundMatches) {
+      setHasManualGeoOverride(true);
+      setMatchedCity(null);
+      setLocationBlockError(null);
+    } else if (probe.matchedCity) {
+      setHasManualGeoOverride(false);
+      setManualCoordsBoundLocation(null);
+      setHasExplicitTzOverride(false);
       setMatchedCity(probe.matchedCity);
+      setLocationBlockError(null);
+      // P2-7: Immediately sync both coordinate badges & advanced coord inputs while still editing
+      const matchedLat = probe.matchedCity.latitude;
+      const matchedLon = probe.matchedCity.longitude;
+      const matchedTz = probe.matchedCity.ianaTimezone;
+      setDraft((prev) => ({
+        ...prev,
+        locationName: rawText,
+        latitude: matchedLat,
+        longitude: matchedLon,
+        ianaTimezoneOverride: matchedTz,
+      }));
+      setCoordDraftText((prev) => ({
+        ...prev,
+        latitude: String(matchedLat),
+        longitude: String(matchedLon),
+      }));
+    } else {
+      // V4.7.1: Renaming to a different unmatched place invalidates previously confirmed manual coordinates & timezone!
+      setHasManualGeoOverride(false);
+      setHasExplicitTzOverride(false);
+      setMatchedCity(null);
     }
     setShowSuggestions(true);
     setActiveSuggestionIdx(INITIAL_SUGGESTION_INDEX);
   };
 
-  const handleApplyForm = () => {
-    clearBlurTimer();
-    const prepared = prepareBirthInputForSubmit(draftRef.current, {
+  const validateCurrentDraftForAction = () => {
+    const rawLat = coordDraftTextRef.current.latitude.trim();
+    const rawLon = coordDraftTextRef.current.longitude.trim();
+    const parsedLat = rawLat === '' ? Number.NaN : Number(rawLat);
+    const parsedLon = rawLon === '' ? Number.NaN : Number(rawLon);
+    const coordsConfirmed =
+      hasManualGeoOverrideRef.current && manualCoordsBoundLocationRef.current !== null;
+    const candidateDraft: BirthInput = coordsConfirmed
+      ? {
+          ...draftRef.current,
+          latitude: parsedLat,
+          longitude: parsedLon,
+        }
+      : draftRef.current;
+
+    return validateBirthLocationForSubmit(candidateDraft, {
       hasManualGeoOverride: hasManualGeoOverrideRef.current,
+      hasManualCoordsConfirmed: coordsConfirmed,
+      manualCoordsBoundLocation: manualCoordsBoundLocationRef.current,
       locationTextDirty: locationTextDirtyRef.current,
     });
+  };
+
+  const focusInvalidFieldIfNeeded = (issueKind: string) => {
+    if (typeof window === 'undefined') return;
+    window.requestAnimationFrame(() => {
+      let target: HTMLInputElement | null = null;
+      if (issueKind === 'invalid_coords') {
+        const rawLat = coordDraftTextRef.current.latitude.trim();
+        const latNum = rawLat === '' ? Number.NaN : Number(rawLat);
+        const isLatBad = !Number.isFinite(latNum) || latNum < -90 || latNum > 90;
+        target = isLatBad ? latInputRef.current : lonInputRef.current;
+      } else if (issueKind === 'invalid_timezone') {
+        target = tzInputRef.current;
+      }
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.focus();
+      }
+    });
+  };
+
+  const handleApplyForm = () => {
+    clearBlurTimer();
+    const validation = validateCurrentDraftForAction();
+    if (!validation.canSubmit) {
+      clearFeedbackTimers();
+      setSubmitPhase('idle');
+      setToastVisible(false);
+      setShowSuggestions(false);
+      setShowAdvanced(true);
+      setLocationBlockError(validation.blockReason);
+      focusInvalidFieldIfNeeded(validation.issueKind);
+      return;
+    }
+
+    const { prepared } = validation;
+    setLocationBlockError(null);
+    if (hasManualGeoOverrideRef.current && manualCoordsBoundLocationRef.current !== null) {
+      lastConfirmedManualGeoRef.current = {
+        locationName: prepared.nextInput.locationName?.trim() ?? '',
+        latitude: prepared.nextInput.latitude,
+        longitude: prepared.nextInput.longitude,
+        ianaTimezoneOverride: prepared.nextInput.ianaTimezoneOverride,
+      };
+    } else {
+      lastConfirmedManualGeoRef.current = null;
+    }
     setDraft(prepared.nextInput);
     setCoordDraftText({
       latitude: String(prepared.nextInput.latitude),
@@ -457,7 +638,11 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
       second: String(next.second ?? 0),
     });
     setHasManualGeoOverride(false);
+    setManualCoordsBoundLocation(null);
+    setHasExplicitTzOverride(false);
+    lastConfirmedManualGeoRef.current = null;
     setLocationTextDirty(false);
+    setLocationBlockError(null);
     setMatchedCity(resolveBirthLocationInput(next, next.locationName ?? '').matchedCity);
     setShowSuggestions(false);
     setActiveSuggestionIdx(INITIAL_SUGGESTION_INDEX);
@@ -480,11 +665,15 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
 
   const handleSaveProfileClick = () => {
     if (!onSaveCurrentProfile) return;
-    const prepared = prepareBirthInputForSubmit(draftRef.current, {
-      hasManualGeoOverride: hasManualGeoOverrideRef.current,
-      locationTextDirty: locationTextDirtyRef.current,
-    });
-    onSaveCurrentProfile(profileNickname, prepared.nextInput);
+    const validation = validateCurrentDraftForAction();
+    if (!validation.canSubmit) {
+      setShowAdvanced(true);
+      setLocationBlockError(validation.blockReason);
+      focusInvalidFieldIfNeeded(validation.issueKind);
+      return;
+    }
+    setLocationBlockError(null);
+    onSaveCurrentProfile(profileNickname, validation.prepared.nextInput);
     setProfileNickname('');
     setProfileSavedFlash(true);
     if (typeof window !== 'undefined') {
@@ -503,9 +692,28 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
     });
     const res = resolveBirthLocationInput(next, next.locationName ?? '');
     const manual = coordsDifferFromCity(next, res.matchedCity);
-    setHasManualGeoOverride(manual);
+    const savedTrimmedLoc = next.locationName?.trim() ?? '';
+    setHasManualGeoOverride(manual || res.matchedCity === null);
+    setManualCoordsBoundLocation(manual || res.matchedCity === null ? savedTrimmedLoc : null);
+    if (manual || res.matchedCity === null) {
+      lastConfirmedManualGeoRef.current = {
+        locationName: savedTrimmedLoc,
+        latitude: next.latitude,
+        longitude: next.longitude,
+        ianaTimezoneOverride: next.ianaTimezoneOverride,
+      };
+    } else {
+      lastConfirmedManualGeoRef.current = null;
+    }
+    setHasExplicitTzOverride(
+      Boolean(
+        next.ianaTimezoneOverride?.trim() &&
+          (!res.matchedCity || next.ianaTimezoneOverride.trim() !== res.matchedCity.ianaTimezone),
+      ),
+    );
     setMatchedCity(manual ? null : res.matchedCity);
     setLocationTextDirty(false);
+    setLocationBlockError(null);
     setShowSuggestions(false);
     onSelectSavedProfile?.(profile);
     triggerGenerationFeedback(next);
@@ -552,6 +760,16 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
       </div>
 
       <div className="obs-panel-body birth-form-wrap">
+        {/* Prominent Demo Mode Hint (Disappears once user submits their own custom birth input or saved profile) */}
+        {activePreset && (
+          <div className="birth-demo-banner" role="status">
+            <span className="pill-tag pill-bronze">当前为示例</span>
+            <span>
+              当前展示为示例案例（{activePreset.label}），请输入你的生辰与城市并点击「生成星穹图谱」。
+            </span>
+          </div>
+        )}
+
         {/* Compact 1-Tap Local Saved Profiles Quick Switcher (Shows automatically once user saves >= 1 profile) */}
         {savedProfiles.length > 0 && !showSavedProfiles && (
           <div className="saved-profiles-quickbar" aria-label="本机已保存生辰档案快捷切换">
@@ -648,15 +866,15 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
             )}
           </div>
         )}
-        {/* Optional Preset Strip */}
+        {/* Optional Friendly C-End Demo Strip (Technical QA cases tucked inside Advanced Calibration) */}
         {showPresets && (
           <div className="preset-section">
             <div className="preset-header">
-              <span className="preset-label">经典边界案例（快速体验夏令时、跨时辰、南半球与北极圈）</span>
+              <span className="preset-label">体验示例（一键预览不同地域与季节的星穹图谱）</span>
               {activePreset && <span className="preset-desc-hint">{activePreset.description}</span>}
             </div>
-            <div className="preset-grid" role="group" aria-label="预设时空案例">
-              {BIRTH_PRESETS.map((preset) => (
+            <div className="preset-grid" role="group" aria-label="预设时空体验示例">
+              {PUBLIC_DEMO_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
@@ -768,29 +986,31 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
               </div>
             </div>
 
-            {/* Birthplace Picker (Default Pure 2-Dropdown Region + City Selection, Optional Keyword Search) */}
+            {/* Birthplace Picker (Single Select for Municipalities, 2-Dropdown for Provinces, Prominent Search Entry) */}
             <div className="obs-field city-search-field" ref={locationWrapRef}>
               <div className="field-label-row">
-                <label htmlFor="birth-location">出生地点</label>
+                <label htmlFor={cityInputMode === 'picker' && isSingleCityRegion ? 'birth-region' : 'birth-location'}>
+                  出生地点
+                </label>
                 <span className="city-label-right">
                   <span className="coord-inline-badge mono">
                     {formatCoordPair(draft.latitude, draft.longitude)}
                   </span>
                   <button
                     type="button"
-                    className="city-mode-switch-btn"
+                    className={`city-mode-switch-btn ${cityInputMode === 'picker' ? 'prominent-search' : ''}`}
                     onClick={handleToggleCityInputMode}
                   >
-                    {cityInputMode === 'picker' ? '搜索' : '下拉选'}
+                    {cityInputMode === 'picker' ? '🔍 搜索城市' : '返回省市下拉'}
                   </button>
                 </span>
               </div>
 
               {cityInputMode === 'picker' ? (
-                <div className="city-picker-duo">
+                <div className={`city-picker-duo ${isSingleCityRegion ? 'is-single-city' : ''}`}>
                   <select
                     id="birth-region"
-                    aria-label="出生省份或国家地区"
+                    aria-label={isSingleCityRegion ? '出生直辖市或地区' : '出生省份或国家地区'}
                     className="obs-select"
                     value={activeRegionKey}
                     onChange={(e) => handleRegionSelectChange(e.target.value)}
@@ -817,7 +1037,10 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                   <select
                     id="birth-location"
                     aria-label="出生城市"
-                    className="obs-select"
+                    aria-hidden={isSingleCityRegion || undefined}
+                    hidden={isSingleCityRegion}
+                    tabIndex={isSingleCityRegion ? -1 : undefined}
+                    className={`obs-select ${isSingleCityRegion ? 'city-single-hidden-select' : ''}`}
                     value={
                       isCustomPickerState
                         ? ''
@@ -896,7 +1119,11 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                 </div>
               )}
 
-              {hasManualGeoOverride ? (
+              {hasInvalidManualCoord ? (
+                <span className="city-match-hint is-error" role="alert">
+                  手动经纬度超出有效范围（纬度 -90° ~ +90°、经度 -180° ~ +180°），请在下方校准栏修正后再生成
+                </span>
+              ) : hasManualGeoOverride && !hasInvalidManualCoord ? (
                 <span className="city-match-hint manual" role="status">
                   已优先采用手动校准坐标（{formatCoordPair(draft.latitude, draft.longitude, 4)}
                   {draft.ianaTimezoneOverride?.trim() ? ` · ${draft.ianaTimezoneOverride.trim()}` : ''}），提交时不会被城市检索覆盖
@@ -906,10 +1133,10 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
               ) : isUnmatchedLocation ? (
                 <div className="city-unmatched-notice" role="status">
                   <span>
-                    未在离线城市库中精确匹配到该地点，当前仍使用坐标{' '}
+                    未在离线城市库中精确匹配到该地点，为避免误用旧坐标（
                     <strong className="mono">{formatCoordPair(draft.latitude, draft.longitude, 4)}</strong>
-                    （时区 <strong className="mono">{effectiveTzLabel}</strong>
-                    ）；请从候选列表选择，或在下方「高级历法校准」核对经纬度与时区。
+                    ，时区 <strong className="mono">{effectiveTzLabel}</strong>
+                    ），需先从候选列表选择城市，或在下方「高级历法校准」手动填写经纬度与时区后方可生成。
                   </span>
                   {!showAdvanced && (
                     <button
@@ -1021,14 +1248,21 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                       <span className="unit-hint">-90° ~ +90°</span>
                     </label>
                     <input
+                      ref={latInputRef}
                       id="birth-lat"
                       type="text"
                       inputMode="decimal"
-                      className="obs-input"
+                      aria-invalid={Boolean(coordFieldError.latitude)}
+                      className={`obs-input ${coordFieldError.latitude ? 'is-invalid' : ''}`}
                       value={coordDraftText.latitude}
                       onChange={(e) => updateNumberField('latitude', e.target.value)}
                       onBlur={() => syncCoordTextOnBlur('latitude')}
                     />
+                    {coordFieldError.latitude && (
+                      <span className="field-inline-error" role="alert">
+                        {coordFieldError.latitude}
+                      </span>
+                    )}
                   </div>
 
                   <div className="obs-field">
@@ -1037,14 +1271,21 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                       <span className="unit-hint">-180° ~ +180°</span>
                     </label>
                     <input
+                      ref={lonInputRef}
                       id="birth-lon"
                       type="text"
                       inputMode="decimal"
-                      className="obs-input"
+                      aria-invalid={Boolean(coordFieldError.longitude)}
+                      className={`obs-input ${coordFieldError.longitude ? 'is-invalid' : ''}`}
                       value={coordDraftText.longitude}
                       onChange={(e) => updateNumberField('longitude', e.target.value)}
                       onBlur={() => syncCoordTextOnBlur('longitude')}
                     />
+                    {coordFieldError.longitude && (
+                      <span className="field-inline-error" role="alert">
+                        {coordFieldError.longitude}
+                      </span>
+                    )}
                   </div>
 
                   <div className="obs-field">
@@ -1069,13 +1310,20 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                       <span className="unit-hint">留空自动匹配</span>
                     </label>
                     <input
+                      ref={tzInputRef}
                       id="birth-tz"
                       type="text"
-                      className="obs-input"
+                      aria-invalid={Boolean(coordFieldError.timezone)}
+                      className={`obs-input ${coordFieldError.timezone ? 'is-invalid' : ''}`}
                       value={draft.ianaTimezoneOverride ?? ''}
                       placeholder="例如 Asia/Shanghai"
                       onChange={(e) => handleTimezoneOverrideChange(e.target.value)}
                     />
+                    {coordFieldError.timezone && (
+                      <span className="field-inline-error" role="alert">
+                        {coordFieldError.timezone}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -1136,16 +1384,41 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                     </span>
                   </div>
                 </div>
+
+                {/* Technical Boundary Verification Cases (Moved out of C-end main preset bar) */}
+                <details className="qa-presets-details">
+                  <summary className="qa-presets-summary">
+                    ▸ 历法精度验证案例（夏令时、西偏真太阳时、北极圈与晚子时 9 组边界基准）
+                  </summary>
+                  <div className="qa-presets-body">
+                    <div className="preset-grid" role="group" aria-label="历法精度验证案例">
+                      {BIRTH_PRESETS.map((preset) => (
+                        <button
+                          key={`qa-${preset.id}`}
+                          type="button"
+                          className={`preset-chip ${activePresetId === preset.id ? 'active' : ''}`}
+                          onClick={() => handleSelectPreset(preset)}
+                          title={preset.description}
+                        >
+                          <span>{preset.label}</span>
+                          <span className="preset-chip-badge">{preset.badge}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </details>
               </div>
             )}
           </div>
         </form>
 
-        {/* Graceful Error Notice */}
-        {errorMessage && (
+        {/* Location Guard / Graceful Error Notice */}
+        {(locationBlockError || errorMessage) && (
           <div className="obs-notice obs-notice-amber" role="alert">
-            <span className="pill-tag pill-amber">历法校验提示</span>
-            <span>{errorMessage}</span>
+            <span className="pill-tag pill-amber">
+              {locationBlockError ? '出生地点待确认' : '历法校验提示'}
+            </span>
+            <span>{locationBlockError ?? errorMessage}</span>
           </div>
         )}
 

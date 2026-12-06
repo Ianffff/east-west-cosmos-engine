@@ -10,6 +10,7 @@ import type {
   FocusDomainId,
   LaterHeavenBaguaId,
   MultiDisciplineConvergenceV4,
+  RhythmLifeStageV47,
   VotePolarityV4,
   WesternHouseTransitV35,
   XuanKongOverlayV4,
@@ -181,6 +182,17 @@ const BAGUA_TO_DOMAINS: Readonly<
   震: { domain: 'mindset_breakthrough', polarity: 'catalytic_flow', cue: '震卦·破土启动' },
 };
 
+const NURTURING_BAGUA_CUE: Readonly<Record<LaterHeavenBaguaId, string>> = {
+  乾: '乾卦·规律定调',
+  离: '离卦·明朗见光',
+  坤: '坤卦·厚土安养',
+  兑: '兑卦·温柔互动',
+  巽: '巽卦·柔和顺应',
+  坎: '坎卦·静谧蓄能',
+  艮: '艮卦·安静留白',
+  震: '震卦·生机舒展',
+};
+
 const YIMA_BRANCHES = new Set<string>(['寅', '申', '巳', '亥']);
 
 export interface DisciplineVoteExtractionInput {
@@ -192,6 +204,7 @@ export interface DisciplineVoteExtractionInput {
   baguaPrimary: LaterHeavenBaguaId;
   easternStance: 'favorable' | 'neutral' | 'strained';
   balanceNeed?: BalanceNeedProfile;
+  lifeStage?: RhythmLifeStageV47;
 }
 
 function formatCompactBaZiHitBadge(label: string): string {
@@ -228,7 +241,9 @@ export function extractDisciplineVotesV4(
     xuankongOverlay,
     baguaPrimary,
     easternStance,
+    lifeStage = 'adult',
   } = input;
+  const isNurturing = lifeStage === 'infant_child';
   const votes: ConvergenceVoteV4[] = [];
 
   // 1. BaZi Ten Gods & Branch Interactions (bazi — natal personalized channel)
@@ -321,7 +336,9 @@ export function extractDisciplineVotesV4(
       strength: 0.62,
       weight: CHANNEL_WEIGHT.bazi,
       badgeText: `八字·${lyBranch}月驿马动`,
-      evidenceBrief: '驿马星动，利于换场调研与梳理出行排期',
+      evidenceBrief: isNurturing
+        ? '驿马星动，适合天气晴朗时短途户外见光，外出留足吃睡缓冲'
+        : '驿马星动，利于换场调研与梳理出行排期',
     });
   }
 
@@ -408,7 +425,7 @@ export function extractDisciplineVotesV4(
     badgeText: isSpaceTension
       ? `玄空·${topQuiet!.directionCn}宜守静`
       : topPref
-        ? `玄空·${topPref.directionCn}宜专注`
+        ? `玄空·${topPref.directionCn}${isNurturing ? '宜休憩' : '宜专注'}`
         : '玄空·九宫方位场',
     evidenceBrief: xuankongOverlay.quickGlanceLine,
   });
@@ -451,8 +468,10 @@ export function extractDisciplineVotesV4(
       polarity: 'catalytic_flow',
       strength: 0.78,
       weight: CHANNEL_WEIGHT.xuankong,
-      badgeText: '玄空·一四文昌同宫',
-      evidenceBrief: '一白四绿同宫，利写作策谋与体系沉淀',
+      badgeText: isNurturing ? '玄空·一四温润启蒙' : '玄空·一四文昌同宫',
+      evidenceBrief: isNurturing
+        ? '一白四绿同宫，利绘本共读与感官温和启蒙'
+        : '一白四绿同宫，利写作策谋与体系沉淀',
     });
   }
   if (hasDoubleNine || kuaNineHit) {
@@ -467,8 +486,9 @@ export function extractDisciplineVotesV4(
       badgeText: hasDoubleNine
         ? '玄空·双九离火叠旺'
         : `玄空·九紫照命卦(${kuaNineHit!.directionCn})`,
-      evidenceBrief:
-        xuankongOverlay.periodNumber === 9
+      evidenceBrief: isNurturing
+        ? '九紫明朗气场点亮日常活力，白天适合温和见光与轻松互动'
+        : xuankongOverlay.periodNumber === 9
           ? '九运当旺九紫点亮格局与可见度，利公开亮相与推进主线'
           : '九紫右弼喜庆明火点亮格局与可见度，利公开亮相与推进主线',
     });
@@ -482,10 +502,18 @@ export function extractDisciplineVotesV4(
       polarity: 'catalytic_flow',
       strength: 0.74,
       weight: CHANNEL_WEIGHT.xuankong,
-      badgeText: hasOneNine ? '玄空·一九合十既济' : '玄空·六八武辅稳盘',
-      evidenceBrief: hasOneNine
-        ? '水火既济合十，利价值转化落袋'
-        : '六白八白相生，利务实复盘与成果收尾',
+      badgeText: hasOneNine
+        ? '玄空·一九合十既济'
+        : isNurturing
+          ? '玄空·六八稳妥安养'
+          : '玄空·六八武辅稳盘',
+      evidenceBrief: isNurturing
+        ? hasOneNine
+          ? '水火既济合十，利日常饮食起居温润顺滑'
+          : '六白八白相生，利作息平稳与扎实长身体'
+        : hasOneNine
+          ? '水火既济合十，利价值转化落袋'
+          : '六白八白相生，利务实复盘与成果收尾',
     });
   }
   if (hasOneSix || kuaOneHit) {
@@ -498,9 +526,13 @@ export function extractDisciplineVotesV4(
       strength: hasOneSix ? 0.74 : 0.68,
       weight: CHANNEL_WEIGHT.xuankong,
       badgeText: hasOneSix
-        ? '玄空·一六共宗贵人'
+        ? isNurturing
+          ? '玄空·一六共宗呵护'
+          : '玄空·一六共宗贵人'
         : `玄空·一白照命卦(${kuaOneHit!.directionCn})`,
-      evidenceBrief: '一白生气星动，利贵人引荐、伙伴沟通与顺畅对接',
+      evidenceBrief: isNurturing
+        ? '一白生气星动，利亲友疼爱、家人默契照看与舒心互动'
+        : '一白生气星动，利贵人引荐、伙伴沟通与顺畅对接',
     });
   }
   if (hasDoubleFive || kuaFiveHit) {
@@ -521,6 +553,7 @@ export function extractDisciplineVotesV4(
 
   // 5. I-Ching Later-Heaven Bagua (bagua — w = 0.70 seasonal posture)
   const bg = BAGUA_TO_DOMAINS[baguaPrimary];
+  const bgCue = isNurturing ? NURTURING_BAGUA_CUE[baguaPrimary] : bg.cue;
   votes.push({
     channel: 'bagua',
     channelCn: '易学八卦',
@@ -529,8 +562,8 @@ export function extractDisciplineVotesV4(
     polarity: bg.polarity,
     strength: 0.72,
     weight: CHANNEL_WEIGHT.bagua,
-    badgeText: bg.cue,
-    evidenceBrief: `当令「${bg.cue}」节律`,
+    badgeText: bgCue,
+    evidenceBrief: `当令「${bgCue}」节律`,
   });
 
   return votes;

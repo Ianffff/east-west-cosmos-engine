@@ -99,12 +99,40 @@ export interface BirthLocationResolution {
 export interface SubmitPreparationOptions {
   hasManualGeoOverride: boolean;
   locationTextDirty: boolean;
+  /** V4.7.1: true only when user explicitly edited/confirmed lat/lon (timezone-only edit does NOT confirm coords) */
+  hasManualCoordsConfirmed?: boolean;
+  /** V4.7.1: exact trimmed locationName that the manual coordinates were confirmed for */
+  manualCoordsBoundLocation?: string | null;
 }
 
 export interface SubmitPreparationResult {
   nextInput: BirthInput;
   matchedCity: CityCatalogEntry | null;
   unmatchedLocation: boolean;
+}
+
+export type SubmitLocationIssueKind =
+  | 'none'
+  | 'unmatched_city'
+  | 'invalid_coords'
+  | 'invalid_timezone';
+
+export interface SubmitLocationValidationResult {
+  canSubmit: boolean;
+  issueKind: SubmitLocationIssueKind;
+  blockReason: string | null;
+  prepared: SubmitPreparationResult;
+}
+
+export function isValidIanaTimezone(ianaTimezone: string): boolean {
+  const trimmed = ianaTimezone.trim();
+  if (!trimmed) return true;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: trimmed });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function formatCoordPair(latitude: number, longitude: number, decimals = 2): string {
@@ -223,6 +251,106 @@ export function prepareBirthInputForSubmit(
     },
     matchedCity: matched,
     unmatchedLocation: !options.hasManualGeoOverride && Boolean(trimmedLocation) && !matched,
+  };
+}
+
+/**
+ * Validates birth location before applying form submission (V4.7 P1-1):
+ * - Blocks silently reusing stale/Beijing coordinates when the typed city does not match
+ *   the offline catalog and the user has NOT explicitly provided manual coordinates/timezone.
+ * - Validates manual coordinate ranges and optional IANA timezone override.
+ */
+export function validateBirthLocationForSubmit(
+  draft: BirthInput,
+  options: SubmitPreparationOptions,
+): SubmitLocationValidationResult {
+  const prepared = prepareBirthInputForSubmit(draft, options);
+  const trimmedLocation = prepared.nextInput.locationName?.trim() ?? '';
+  const catalogMatch = trimmedLocation ? resolveCityByName(trimmedLocation) : null;
+
+  const hasConfirmedCoords =
+    options.hasManualCoordsConfirmed !== undefined
+      ? options.hasManualCoordsConfirmed
+      : options.hasManualGeoOverride;
+  const boundLocation = options.manualCoordsBoundLocation;
+  const coordsBoundToCurrentName =
+    boundLocation === undefined
+      ? hasConfirmedCoords
+      : hasConfirmedCoords &&
+        boundLocation !== null &&
+        boundLocation.trim() === trimmedLocation;
+
+  if (Boolean(trimmedLocation) && !catalogMatch && !coordsBoundToCurrentName) {
+    const isRenameMismatch =
+      typeof boundLocation === 'string' &&
+      boundLocation.trim().length > 0 &&
+      boundLocation.trim() !== trimmedLocation;
+    return {
+      canSubmit: false,
+      issueKind: 'unmatched_city',
+      blockReason: isRenameMismatch
+        ? `地名已变更为「${trimmedLocation}」（原手填经纬度仅确认用于「${boundLocation.trim()}」），已阻止继续沿用旧坐标（${formatCoordPair(draft.latitude, draft.longitude)}）。请从候选列表选择匹配城市，或在下方「高级历法校准」重新填写该地经纬度。`
+        : `未在离线城市库中匹配到「${trimmedLocation}」，已阻止沿用当前旧坐标（${formatCoordPair(draft.latitude, draft.longitude)}）生成错误地名图谱（仅修改时区不能替代经纬度校准）。请从候选列表选择匹配城市，或展开下方「高级历法校准」手动填写该地经纬度。`,
+      prepared: {
+        ...prepared,
+        matchedCity: null,
+        unmatchedLocation: true,
+      },
+    };
+  }
+
+  if (prepared.unmatchedLocation) {
+    return {
+      canSubmit: false,
+      issueKind: 'unmatched_city',
+      blockReason: `未在离线城市库中匹配到「${trimmedLocation}」，已阻止沿用当前旧坐标（${formatCoordPair(draft.latitude, draft.longitude)}）生成错误地名图谱。请从候选列表选择匹配城市，或展开下方「高级历法校准」手动填写该地经纬度与时区。`,
+      prepared,
+    };
+  }
+
+  const { latitude, longitude, ianaTimezoneOverride } = prepared.nextInput;
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    return {
+      canSubmit: false,
+      issueKind: 'invalid_coords',
+      blockReason:
+        '手动填写的地理经纬度无效或超出范围（纬度需在 -90° ~ 90°、经度需在 -180° ~ 180°），请核对后再生成。',
+      prepared,
+    };
+  }
+
+  if (ianaTimezoneOverride && !isValidIanaTimezone(ianaTimezoneOverride)) {
+    return {
+      canSubmit: false,
+      issueKind: 'invalid_timezone',
+      blockReason: `手动填写的时区「${ianaTimezoneOverride}」不是有效的 IANA 时区标识（例如 Europe/London、Asia/Shanghai），请修正或留空按经纬度自动解析。`,
+      prepared,
+    };
+  }
+
+  const normalizedLocation =
+    options.hasManualGeoOverride && !trimmedLocation
+      ? `自定义坐标（${formatCoordPair(latitude, longitude)}）`
+      : prepared.nextInput.locationName;
+
+  return {
+    canSubmit: true,
+    issueKind: 'none',
+    blockReason: null,
+    prepared: {
+      ...prepared,
+      nextInput: {
+        ...prepared.nextInput,
+        locationName: normalizedLocation,
+      },
+    },
   };
 }
 

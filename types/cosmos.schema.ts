@@ -871,6 +871,16 @@ export interface LifeFireSignatureV3 {
   aspectTensionCount: number;
 }
 
+export type RhythmLifeStageV47 = 'pre_birth' | 'infant_child' | 'adult';
+
+export interface RhythmObservationGuardV47 {
+  lifeStage: RhythmLifeStageV47;
+  ageYearsAtAnchor: number;
+  birthDateLabel: string;
+  noticeTitle?: string;
+  noticeText?: string;
+}
+
 export interface RhythmWindowV3 {
   id: string;
   startUtcIso: string;
@@ -897,6 +907,8 @@ export interface RhythmWindowV3 {
   symbolicEvidence: TaggedStatement;
   /** V3.5 full multi-discipline classical synthesis (BaZi Ten Gods × ZiWei SiHua × Astro House × Bagua) */
   synthesisV35?: MultiDisciplineSynthesisV35;
+  /** V4.7 age-stage context for window guidance */
+  lifeStage?: RhythmLifeStageV47;
 }
 
 export interface RhythmDayCurvePointV3 {
@@ -930,6 +942,9 @@ export interface DayRhythmProbeV3 {
   quietSymbolicEvidence: TaggedStatement;
   /** V3.5 full multi-discipline synthesis for any probed day (window or quiet day) */
   synthesisV35?: MultiDisciplineSynthesisV35;
+  /** V4.7 age-stage & pre-birth guard metadata */
+  lifeStage?: RhythmLifeStageV47;
+  preBirthNotice?: string;
 }
 
 export interface PersonalRhythmV3 {
@@ -942,6 +957,8 @@ export interface PersonalRhythmV3 {
   dailyIntensityCurve: RhythmDayCurvePointV3[];
   /** V3.5 natal Zi Wei Dou Shu chart computed once per birth snapshot */
   ziweiChart?: ZiWeiChartV35;
+  /** V4.7 birth-date & age-stage guard metadata for the observation window */
+  observationGuard?: RhythmObservationGuardV47;
 }
 
 // ============================================================================
