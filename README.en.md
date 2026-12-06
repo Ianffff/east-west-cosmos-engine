@@ -34,6 +34,8 @@
 
 East-West Cosmos Engine (乾坤星穹) is a **100% client-side, offline-capable** tool for personal rhythm and self-reflection. Precise modern astronomical ephemerides sit underneath, and five traditions are cross-checked beside each other — BaZi, Zi Wei Dou Shu, Western whole-sign astrology, Xuan Kong flying stars, and the Bagua — without being collapsed into one system. Enter a birth time and city to see, on your own device, a 3D heliocentric orrery, an eight-dimension natal portrait, and the highlight windows of the coming year. Birth data and saved profiles stay in the current browser and are never uploaded.
 
+V4.8 also draws a 9:16 black-and-gold share poster that omits the exact birth time. The annual-window wording is shorter, and the 3D orrery and 4D Life Fire got a visual pass.
+
 Live demo: [https://qkxq.famli.cn/](https://qkxq.famli.cn/) (you can also add it to your phone’s home screen)
 
 > **This is not fortune-telling, medical advice, or investment advice.** It is for comparing astronomical calendars across cultures, for self-reflection, and for everyday time-rhythm awareness. It does not make fatalistic predictions, diagnose or treat health conditions, or recommend financial decisions.
@@ -45,7 +47,7 @@ Many astrology and fortune-telling apps blend distinct calendars together (somet
 1. **Natal stock-take.** A birth time and city produce a 4D “Life Fire” visual fingerprint and an eight-dimension portrait — wealth, vitality, emotion, logic, talent, career, allies, and resilience — with strengths, easy-to-miss spots, and advice you can expand when you want it.
 2. **The year’s key windows.** A scan of real planetary transits for the next twelve months (or the birth year) cross-checks BaZi Ten Gods, Zi Wei Four Transformations, Western whole-sign transits, dynamic Sanyuan Xuan Kong flying stars, and the Later Heaven Bagua / Twelve Sovereign Hexagrams. Windows where several traditions point the same way come with Do / Watch / Summary notes.
 3. **Sky and calendar, side by side.** A real 3D heliocentric stage, historical daylight-saving and true-solar-time calibration, and an interactive 3×3 Luo Shu grid. Any conclusion can be opened to its physical calculation and classical source.
-4. **Profiles that stay on the device.** Save up to 20 profiles and switch with one tap. Copy a short summary suited to WeChat or Xiaohongshu.
+4. **Profiles and sharing, on the device.** Save up to 20 profiles and switch with one tap. Copy a short summary suited to WeChat or Xiaohongshu, or save a 9:16 black-and-gold poster. The poster does not include the exact birth time.
 
 ## Try it in 30 seconds
 
@@ -70,9 +72,9 @@ The dev server defaults to <http://127.0.0.1:5173>.
 npm run check:task
 ```
 
-That runs the TypeScript check, the floor guard, 616 automated tests, and the production build.
+That runs the TypeScript check, the floor guard, 635 automated tests, and the production build.
 
-The production build lands in `dist/` (PWA icons, `manifest.webmanifest`, `sw.js`, and content-hashed static assets, about 591 KB gzipped). There is no backend, so any static host can serve it. See [docs/DEPLOY_TENCENT_CLOUD.md](./docs/DEPLOY_TENCENT_CLOUD.md).
+The production build lands in `dist/` (PWA icons, `manifest.webmanifest`, `sw.js`, and content-hashed static assets, about 621 KB gzipped). There is no backend, so any static host can serve it. See [docs/DEPLOY_TENCENT_CLOUD.md](./docs/DEPLOY_TENCENT_CLOUD.md).
 
 ---
 
@@ -93,7 +95,7 @@ The production build lands in `dist/` (PWA icons, `manifest.webmanifest`, `sw.js
 ### Act 3 · Spacetime Rhythm (Annual Windows × 5-Discipline Convergence × Luo Shu Grid)
 
 - **A result-first card.** The shared core across the five traditions, plus a one-line Xuan Kong direction, sits directly above `✓ Do` / `⚠ Watch` / `✦ Summary`, with a sticky mobile window switcher and previous/next controls.
-- **Convergence that does not double-count a shared calendar.** Core consensus needs at least two personalized natal channels and three or more independent channels pointing at the same life topic. States are catalytic flow, tension calibration, or a turning between motion and stillness, and the score caps at 99 so the person using it still decides.
+- **Convergence that does not double-count a shared calendar.** Core consensus needs at least two personalized natal channels and three or more independent channels pointing at the same life topic. States are catalytic flow, tension calibration, or a turning between motion and stillness. The score still caps at 99 so the person using it decides, and the screen labels it “多脉共识度” (multi-tradition agreement).
 - **Original charts and the 3×3 Luo Shu grid, collapsed by default.** Five proof capsules (`BaZi` · `Zi Wei` · `Astrology` · `Xuan Kong` · `Bagua`) stay folded so everyday reading stays short. Open one to see the raw chart and the interactive nine-palace grid.
 
 ## Architecture and stack
@@ -102,7 +104,7 @@ The production build lands in `dist/` (PWA icons, `manifest.webmanifest`, `sw.js
   - `[物理观测]` (**Physical observation**) — modern astronomy and timekeeping only (`astronomy-engine` + historical IANA time zones + true solar time). No symbolic terms in this layer.
   - `[符号隐喻]` (**Symbolic metaphor**) — Eastern and Western frameworks kept distinct (four-layer BaZi with seasonal climate balance, Sanhe Zi Wei placement, whole-sign 12 houses, dynamic Sanyuan Xuan Kong flying stars, the 12 Sovereign Hexagrams). Western elements are not treated as Wu Xing, and a low percentage is not a prescription to “supplement” it.
   - `[行动参考]` (**Action reference**) — calm, practical rhythm notes. No fatalistic verdicts, and no medical or investment advice.
-- **Current version:** 4.6.0 (product iteration V4.6; the shareable public-beta experience starts at V4.4)
+- **Current version:** 4.8.0 (product iteration V4.8)
 - **Tech stack:** React 19.3 · TypeScript · Vite 7 · Three.js (lazy-split chunk) · `astronomy-engine` · `lunar-javascript` · Luxon · Vitest
 - **Engineering docs:**
   - [PROJECT_SPEC.md](./PROJECT_SPEC.md) — global three-layer architecture and frozen module contracts
