@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { computeLifeFireSignature } from '../src/engine/lifeFireEngine';
 import { buildCosmosSnapshot } from '../src/engine/snapshot';
-import { BIRTH_PRESETS } from '../src/ui/cosmosClient';
+import { BIRTH_PRESETS, PUBLIC_DEMO_PRESETS, computeCosmosClientBundle } from '../src/ui/cosmosClient';
 import { buildSharePosterModel } from '../src/ui/sharePoster';
-import { computeCosmosClientBundle } from '../src/ui/cosmosClient';
 import type { WuXing } from '../types/cosmos.schema';
 
 const REF = '2026-12-03T00:00:00.000Z';
@@ -233,5 +232,20 @@ describe('V4.9 LifeFire B+C Narrative Expansion (60 Handcrafted Openings × 6 Po
     expect(hzBundle.lifeFireV3.poeticDescription).not.toMatch(/补木|增加木|缺木|（0\.0%|\b0\.0%/);
     expect(hzBundle.lifeFireV3.poeticDescription).toContain('降温');
     expect(hzPoster.poeticSummary).not.toBe(bjPoster.poeticSummary);
+  });
+
+  it('keeps PUBLIC_DEMO_PRESETS free of leading city/place-name prefixes in labels, badges, and descriptions', () => {
+    expect(PUBLIC_DEMO_PRESETS).toHaveLength(4);
+    for (const demo of PUBLIC_DEMO_PRESETS) {
+      expect(demo.label, `Place name found in demo label: ${demo.label}`).not.toMatch(
+        /北京|成都|杭州|悉尼|上海|广州|深圳|·/,
+      );
+      expect(demo.badge, `Place name found in demo badge: ${demo.badge}`).not.toMatch(
+        /北京|成都|杭州|江南|西南|悉尼/,
+      );
+      expect(demo.description, `Place name found in demo description: ${demo.description}`).not.toMatch(
+        /北京|成都|杭州|江南|西南|悉尼/,
+      );
+    }
   });
 });
