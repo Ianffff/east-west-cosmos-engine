@@ -1,6 +1,12 @@
-# 乾坤星穹（East-West Cosmos Engine）
+<h1 align="center">乾坤星穹 · East-West Cosmos Engine</h1>
 
-**在线体验**：[https://qkxq.famli.cn/](https://qkxq.famli.cn/)（支持手机浏览器「添加到主屏幕」全屏离线使用）
+<p align="center">
+  <strong>简体中文</strong> · <a href="./README.en.md">English</a>
+</p>
+
+<p align="center">
+  <a href="https://qkxq.famli.cn/"><strong>在线体验 https://qkxq.famli.cn/</strong></a> · 100% 纯前端离线计算 · 支持手机 PWA 添加到主屏幕
+</p>
 
 > **一句话简介**：一个 **100% 纯前端本地运行** 的「现代精密天文星历 × 东西方传统时空文化 × 理性节律管理」全息引擎。所有出生时空推演与档案保存均在用户设备本地完成，**绝不上传任何个人生辰数据**。
 
