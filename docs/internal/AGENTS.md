@@ -6,7 +6,7 @@ Read `CONSTRAINTS.md` before writing code. Do not weaken it to make a change pas
 1. `CONSTRAINTS.md` — Written quality bar, diff-scoped floor guard, and enforced numerical thresholds.
 2. `PROJECT_SPEC.md` — Global architecture (3-layer isolation), frozen module export contracts, and Gate 0–3 criteria.
 3. `types/cosmos.schema.ts` — Frozen TypeScript schema shared by all agents.
-4. `agents/01..06_*.md` — Per-role responsibilities and redlines.
+4. `docs/internal/agents/01..06_*.md` — Per-role responsibilities and redlines.
 
 ## Mandatory Engineering Workflow
 - **TDD (`test-driven-development`)**: Every bugfix and new V2 feature MUST start with a failing test (RED -> verify fail -> minimal implementation -> GREEN -> full `npm test`).

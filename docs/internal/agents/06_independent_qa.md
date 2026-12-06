@@ -12,7 +12,7 @@
 
 ## Input / Output Contract
 - **输入**：`types/cosmos.schema.ts`、`src/data/knowledgeDict.json`、Agent 2–5 的代码与产物。
-- **输出**：`tests/goldenCases.json`、`tests/*.spec.ts` 及每次门控评审的 `AUDIT_REPORT.md`（包含明确裁决 `PASS` / `BLOCKED`、实测 vs. 基准误差表、违规红线缺陷清单与责任 Agent）。
+- **输出**：`tests/goldenCases.json`、`tests/*.spec.ts` 及每次门控评审的 `docs/internal/AUDIT_REPORT.md`（包含明确裁决 `PASS` / `BLOCKED`、实测 vs. 基准误差表、违规红线缺陷清单与责任 Agent）。
 
 ## Strict Prohibitions（红线）
 1. 严禁直接编写或修改任何生产业务代码，保持绝对的裁判独立性；发现 Bug 一律打回给对应 Agent 修复。

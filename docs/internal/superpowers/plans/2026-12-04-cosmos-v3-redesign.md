@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript 5 (strict), React 19, Vite 7, Three.js (`React.lazy` async chunk), HTML5 2D Canvas (4D projection), Vitest 4, Luxon.
 
-**Spec:** `docs/superpowers/specs/2026-12-03-cosmos-v3-redesign-design.md`
+**Spec:** `docs/internal/superpowers/specs/2026-12-03-cosmos-v3-redesign-design.md`
 
 ## Global Constraints
 

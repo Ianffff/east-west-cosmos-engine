@@ -23,7 +23,7 @@
 | **Agent 1 · 总控架构师** | `PROJECT_SPEC.md`、`types/cosmos.schema.ts`、Gate 0–3 裁决 | 主控会话（Antigravity） | 全程 |
 | **Agent 2 · 天文历法工程师** | `src/engine/time.ts`、`src/engine/ephemeris.ts`、`src/engine/transits.ts` | Orca Worker（`codex`） | 第一阶段 |
 | **Agent 3 · 东方数术与映射工程师** | `src/engine/bazi.ts`、`src/engine/fusionRules.ts`、`src/data/knowledgeDict.json` | Orca Worker（`antigravity`） | 第一阶段 |
-| **Agent 6 · 独立审计与验证官** | `tests/goldenCases.json`、`tests/*.spec.ts`、`AUDIT_REPORT.md`（一票否决权） | Orca Worker（`codex` / 跨模块独立审计） | 第一阶段 |
+| **Agent 6 · 独立审计与验证官** | `tests/goldenCases.json`、`tests/*.spec.ts`、`docs/internal/AUDIT_REPORT.md`（一票否决权） | Orca Worker（`codex` / 跨模块独立审计） | 第一阶段 |
 | **Agent 4 · 宇宙视觉与交互工程师** | 三幕剧页面、`src/components/Compass/*`、`ResonanceRadar/*`、`Timeline/*` | Orca Worker（`antigravity`） | 第二阶段（Gate 1 PASS 后） |
 | **Agent 5 · 宇宙观内容与交叉引擎专家** | `src/engine/advisorMatrix.ts`、`src/prompts/cosmology.md` | Orca Worker（待 Gate 1 PASS 后派发） | 第二阶段（Gate 1 PASS 后） |
 
@@ -92,7 +92,7 @@
 ### Agent 6 交付模块
 - `tests/goldenCases.json`（52 组极端边界黄金测试用例，含权威基准真值与溯源依据）
 - `tests/time.spec.ts`、`tests/ephemeris.spec.ts`、`tests/transits.spec.ts`、`tests/bazi.spec.ts`、`tests/fusionRules.spec.ts`、`tests/redlines.spec.ts`
-- `AUDIT_REPORT.md`（Gate 1 裁决：**`PASS`**，383/383 测试全绿，87,201 IANA + 147 独立星历 + 732 秒级交节样本全通过；Gate 2 & 3 红队审计待执行）
+- `docs/internal/AUDIT_REPORT.md`（Gate 1 裁决：**`PASS`**，383/383 测试全绿，87,201 IANA + 147 独立星历 + 732 秒级交节样本全通过；Gate 2 & 3 红队审计待执行）
 
 ### Agent 5 交付模块（第二阶段 · Layer 3 宇宙观与交叉评分引擎）
 - `src/engine/advisorMatrix.ts`
@@ -151,9 +151,9 @@
           `|Δt_vs_DE441| <= min(60 分钟, max(5 分钟, (0.008333 / max(|λ'|, 0.05)) * 1440 分钟))`
           （例：快速事件 `|λ'| >= 2.4°/日` 严格 `<= 5 分钟`；金星 `|λ'| ≈ 0.61–0.66°/日` 上界约 `18.3–19.6 分钟`；土星慢速换座 `|λ'| ≈ 0.07°/日` 上界 `60 分钟`）。
         - **停滞点（Station，`λ' = 0`）**：满足独立根处黄经残差 `< 1 角分`，且内行星（水星/金星）停滞 `<= 10 分钟`、外行星（火/木/土）停滞 `<= 15 分钟`。
-        - **透明披露**：`AUDIT_REPORT.md` 必须如实记录全部实测跨星历差值（包括 2026 金星与 2025 土星探针），严禁伪称 VSOP87 与 DE441 零差。
+        - **透明披露**：`docs/internal/AUDIT_REPORT.md` 必须如实记录全部实测跨星历差值（包括 2026 金星与 2025 土星探针），严禁伪称 VSOP87 与 DE441 零差。
    - **真太阳时、历史 DST（含 1986–1991 中国正向 DST、半小时 DST、`Europe/Dublin` & `Africa/Casablanca` 负 DST、折返/跳时处理与历史秒级偏移 `civilLocalIso` 无损表示 G1-R02）、晚子时双流派及四柱八字排盘**：**100% 匹配基准**。
    - **四季土月平滑系数、“火炎土燥极缺木不误补木”反例、15° 交节月令与星座分离及秒级唯一权威（G1-03 / G1-R03）、热带与南半球方位文案准确性（G1-04）**：**100% 通过**。
    - **物理层零玄学污染、符号层零伪重合**：**100% 通过**。
 3. **Gate 2（视觉层与解读层联调验收）**：罗盘五层刻度与坐标同步、60fps 无重叠、三层视觉严格隔离。
-4. **Gate 3（红队审计与发布）**：Agent 6 签发最终 `AUDIT_REPORT.md` = `PASS`。
+4. **Gate 3（红队审计与发布）**：Agent 6 签发最终 `docs/internal/AUDIT_REPORT.md` = `PASS`。
