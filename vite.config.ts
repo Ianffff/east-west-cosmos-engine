@@ -11,6 +11,12 @@ export default defineConfig({
       'geo-tz/all': path.resolve(__dirname, 'src/ui/geoTzBrowser.ts'),
     },
   },
+  build: {
+    sourcemap: false,
+  },
+  esbuild: {
+    legalComments: 'eof',
+  },
   server: {
     port: 5173,
     strictPort: false,
