@@ -9,6 +9,7 @@ import { WUXING_META, WUXING_ORDER } from '../../ui/cosmosClient';
 import {
   buildPlainLifeFirePortrait,
   isInfantOrChildAtReference,
+  isInfantUnderOneYear,
   type ViewMode,
 } from '../../ui/plainLanguage';
 import { BaZiPillarsCard } from '../ResonanceRadar/BaZiPillarsCard';
@@ -46,6 +47,7 @@ export const LifeFireSection: React.FC<LifeFireSectionProps> = ({
 
   if (isSimple && natalProfile) {
     const isNurturing = isInfantOrChildAtReference(snapshot.layer1.time.utcIso, referenceUtcIso);
+    const isUnderOne = isInfantUnderOneYear(snapshot.layer1.time.utcIso, referenceUtcIso);
     const plain = buildPlainLifeFirePortrait(snapshot, lifeFire, natalProfile, { isNurturing });
     return (
       <div className="simple-identity-flow">
@@ -91,6 +93,7 @@ export const LifeFireSection: React.FC<LifeFireSectionProps> = ({
           balanceNeed={balanceNeed}
           viewMode="simple"
           isNurturing={isNurturing}
+          isUnderOne={isUnderOne}
         />
       </div>
     );

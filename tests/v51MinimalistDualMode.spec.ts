@@ -12,6 +12,7 @@ import { BIRTH_PRESETS, computeCosmosClientBundle } from '../src/ui/cosmosClient
 import {
   buildPlainWindowClosings,
   buildPlainWindowFocusHint,
+  buildPlainWindowVerdict,
   classifyPlainWindowStance,
   stripOccultActionText,
   toPlainNatalCardCopy,
@@ -329,11 +330,12 @@ describe('V5.1 Three-Party Audit Patch: 4 P1s + 5 P2s', () => {
         if (stance.key === 'opportunity') opportunityCount += 1;
         if (stance.key !== 'caution') nonCautionCount += 1;
 
-        // If verdict contains 顺势起飞 and is not stressed, stance must NEVER contradict it as caution
+        // If verdict contains 顺势起飞 and is neither stressed nor a caution/pressure headline, stance must be opportunity
         if (
           win.archetype === 'breakthrough' &&
           win.oneLineVerdict.includes('顺势起飞') &&
           !win.evidenceSummary.includes('承压') &&
+          !CAUTION_HEADLINE_RE.test(`${win.hookTitle} ${win.headline}`) &&
           win.synthesisV35?.convergence?.primaryFocus?.state !== 'tension_calibration' &&
           win.synthesisV35?.convergence?.primaryFocus?.state !== 'dialectic_turning'
         ) {
@@ -557,5 +559,110 @@ describe('V5.1 Three-Party Audit Patch: 4 P1s + 5 P2s', () => {
     );
     expect(panelHtml).toContain('极旺成势（顺旺泄秀为主）');
     expect(panelHtml).not.toContain('极旺（忌再助长过亢）');
+  });
+});
+
+const CASE_1998_1112_MALE: BirthInput = {
+  year: 1998,
+  month: 11,
+  day: 12,
+  hour: 20,
+  minute: 30,
+  second: 0,
+  latitude: 39.9042,
+  longitude: 116.4074,
+  locationName: '中国 · 北京',
+  gender: 'male',
+  ziHourSect: 2,
+  ianaTimezoneOverride: 'Asia/Shanghai',
+};
+
+const CASE_1988_MALE: BirthInput = {
+  ...BEIJING_1988.input,
+  gender: 'male',
+};
+
+const CAUTION_HEADLINE_RE = /承压|暗礁|警惕|减负|砍掉冗余|先做减法|防过载|检修|校准|边界/;
+
+describe('V5.1 Final Polish: Stance-Headline Coherence, Zero Opening/Closing Duplication & Micro-Polishes', () => {
+  it('Final-1: never pairs 🟢 顺风机会期 or 顺势起飞 with caution/pressure headlines while preserving genuine positive opportunity windows', () => {
+    const targetInputs = [CASE_1985_MALE, CASE_1998_1112_MALE, CASE_1988_MALE, BEIJING_1988.input];
+    let genuineOpportunityCount = 0;
+
+    for (const inp of targetInputs) {
+      const b = computeCosmosClientBundle(inp, {
+        referenceUtcIso: REF_2027,
+        transitMode: 'reference_year',
+      });
+      for (const win of b.rhythmV3.windows) {
+        const stance = classifyPlainWindowStance(win);
+        const verdict = buildPlainWindowVerdict(win, stance);
+        const heading = `${win.hookTitle} ${win.headline}`;
+
+        if (CAUTION_HEADLINE_RE.test(heading)) {
+          expect(stance.key).not.toBe('opportunity');
+          expect(stance.badge).not.toContain('顺风机会期');
+          expect(verdict).not.toContain('顺势起飞');
+          expect(verdict).not.toContain('趁阻力最小');
+        }
+        if (stance.key === 'opportunity') {
+          genuineOpportunityCount += 1;
+        }
+      }
+    }
+
+    // Genuine positive windows (e.g. 1998-11-12 格局打开 / 1985-10-10 & 1988 男 瓶颈松动) remain 🟢 顺风机会期
+    expect(genuineOpportunityCount).toBeGreaterThanOrEqual(3);
+  });
+
+  it('Final-2: eliminates verbatim opening-verdict vs bottom closing-summary duplication on every single card', () => {
+    const targetInputs = [CASE_1985_MALE, CASE_1998_1112_MALE, CASE_1988_MALE, BEIJING_1988.input];
+    for (const inp of targetInputs) {
+      const b = computeCosmosClientBundle(inp, {
+        referenceUtcIso: REF_2027,
+        transitMode: 'reference_year',
+      });
+      const closings = buildPlainWindowClosings(b.rhythmV3.windows);
+      for (const win of b.rhythmV3.windows) {
+        const stance = classifyPlainWindowStance(win);
+        const verdict = buildPlainWindowVerdict(win, stance);
+        const closing = closings.get(win.id) ?? '';
+        expect(closing).not.toBe(verdict);
+        expect(closing.length).toBeGreaterThan(8);
+        expect(verdict.includes(closing)).toBe(false);
+        expect(closing.includes(verdict)).toBe(false);
+      }
+    }
+  });
+
+  it('Bonus Micro-Polishes: uses <1yr infant-tailored cues for newborns and avoids mixing 暂无特别波动时段 into pre-birth empty state', () => {
+    const newbornBundle = computeCosmosClientBundle(CASE_2026_NEWBORN, {
+      referenceUtcIso: REF_2027,
+      transitMode: 'reference_year',
+    });
+    const infantAllCopy = newbornBundle.natalProfileV4.dimensions
+      .map((d) => toPlainNatalCardCopy(d, newbornBundle.natalProfileV4, { isNurturing: true, isUnderOne: true }))
+      .map((c) => `${c.summary} ${c.leverage} ${c.watch}`)
+      .join(' ');
+    expect(infantAllCopy).toMatch(/黑白卡注视|听觉安抚|轻柔抚触/);
+    expect(infantAllCopy).not.toMatch(/涂鸦|角色扮演|收拾玩具/);
+
+    const preBirth1988 = computeCosmosClientBundle(BEIJING_1988.input, {
+      referenceUtcIso: '1980-01-01T00:00:00.000Z',
+      transitMode: 'reference_year',
+    });
+    const preBirthHtml = renderToStaticMarkup(
+      createElement(RhythmTimelineSection, {
+        snapshot: preBirth1988.snapshot,
+        rhythm: preBirth1988.rhythmV3,
+        referenceUtcIso: '1980-01-01T00:00:00.000Z',
+        transitMode: 'reference_year',
+        viewMode: 'simple',
+        onChangeReferenceDate: () => {},
+        onChangeTransitMode: () => {},
+      }),
+    );
+    expect(preBirthHtml).toContain('当前观测年份早于出生日期');
+    expect(preBirthHtml).not.toContain('暂无特别波动时段');
   });
 });

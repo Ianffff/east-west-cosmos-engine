@@ -53,6 +53,21 @@ export function isInfantOrChildAtReference(
 }
 
 /**
+ * Returns true when the person is an infant (< 1 year old) at referenceUtcIso so
+ * nurturing cards tailor sensory & soothing cues specifically to infants (0–12 months).
+ */
+export function isInfantUnderOneYear(
+  birthUtcIso: string,
+  referenceUtcIso?: string,
+): boolean {
+  const birthMs = Date.parse(birthUtcIso);
+  const refMs = referenceUtcIso ? Date.parse(referenceUtcIso) : Date.now();
+  if (!Number.isFinite(birthMs) || !Number.isFinite(refMs)) return false;
+  const ageYears = (refMs - birthMs) / YEAR_MS;
+  return ageYears < 1;
+}
+
+/**
  * Final Simple-Mode taboo & archaic-phrase scrubber:
  * guarantees literally ZERO occurrences of 「死」 or archaic words like 「深睡蓄液」 anywhere in Simple Mode.
  */
@@ -365,7 +380,10 @@ export function buildPlainLifeFirePortrait(
  * Nurturing parent-facing templates for newborns / infants / children (< 12 yrs) in Simple Mode Act 2.
  * Zero adult career/investment/romance vocabulary; grounded in each dimension's real score tier.
  */
-function buildNurturingNatalCardCopy(dim: NatalEnergyDimensionV4): {
+function buildNurturingNatalCardCopy(
+  dim: NatalEnergyDimensionV4,
+  isUnderOne = false,
+): {
   titleCn: string;
   archetype: string;
   summary: string;
@@ -379,11 +397,17 @@ function buildNurturingNatalCardCopy(dim: NatalEnergyDimensionV4): {
   > = {
     wealth: {
       archetype: high ? '踏实专注 · 爱攒小成就' : '好奇灵动 · 慢慢养习惯',
-      summary: high
-        ? '对喜欢的小玩具和日常小任务很有耐心，容易在点滴积累里获得满满成就感。'
-        : '注意力容易被新鲜事物吸引，用趣味小目标引导比催促更容易培养定力。',
-      leverage: '日常把收拾玩具、绘本阅读等小事拆成简单有趣的小步骤，完成后及时给具体表扬。',
-      watch: '避免一次摆出太多玩具或安排过多早教任务，留白空间反而更护住专注力。',
+      summary: isUnderOne
+        ? '对熟悉的声音、光影与吃睡小规律很有感应，稳稳的日常节奏最能养出专注定力。'
+        : high
+          ? '对喜欢的小玩具和日常小任务很有耐心，容易在点滴积累里获得满满成就感。'
+          : '注意力容易被新鲜事物吸引，用趣味小目标引导比催促更容易培养定力。',
+      leverage: isUnderOne
+        ? '保持规律喂养、拍嗝安抚与清醒期趴卧互动，用稳定熟悉的照护流程建立踏实感。'
+        : '日常把收拾玩具、绘本阅读等小事拆成简单有趣的小步骤，完成后及时给具体表扬。',
+      watch: isUnderOne
+        ? '避免在宝宝清醒期同时堆叠过多声光玩具，安静留白反而更保护专注萌芽。'
+        : '避免一次摆出太多玩具或安排过多早教任务，留白空间反而更护住专注力。',
     },
     vitality: {
       archetype: high ? '底盘稳健 · 活力充沛' : '灵敏细腻 · 重稳作息',
@@ -402,19 +426,27 @@ function buildNurturingNatalCardCopy(dim: NatalEnergyDimensionV4): {
     logic: {
       archetype: high ? '脑瓜灵活 · 爱观察规律' : '直觉敏锐 · 边玩边领悟',
       summary: '喜欢盯着细节反复观察、通过动手摆弄和听声音去认识世界，好奇心非常珍贵。',
-      leverage: '多陪宝宝看绘本、玩积木或观察自然里的花草光影，顺着兴趣耐心回答每一个小好奇。',
-      watch: '不要急着给标准答案或替孩子包办动手环节，多留几秒自己摸索的快乐空间。',
+      leverage: isUnderOne
+        ? '多陪宝宝做黑白卡注视、听轻柔摇铃与观察柔和光影，顺着小眼神回应每一次好奇。'
+        : '多陪宝宝看绘本、玩积木或观察自然里的花草光影，顺着兴趣耐心回答每一个小好奇。',
+      watch: isUnderOne
+        ? '追视与互动每次几分钟即可，看到宝宝转头或打哈欠就及时停下休息。'
+        : '不要急着给标准答案或替孩子包办动手环节，多留几秒自己摸索的快乐空间。',
     },
     talent: {
       archetype: high ? '表现力强 · 灵感丰富' : '慢热沉潜 · 越养越灵光',
       summary: '自带鲜明的感知与表达潜质，在轻松自由、不被催促的玩耍里最容易冒出小惊喜。',
-      leverage: '多提供涂鸦、音乐律动、角色扮演或故事互动等轻松表达出口，顺着天性自然滋养。',
+      leverage: isUnderOne
+        ? '多用黑白卡注视、听觉安抚、轻柔抚触与温和哼唱互动，顺着宝宝天性自然启蒙。'
+        : '多提供涂鸦、音乐律动、角色扮演或故事互动等轻松表达出口，顺着天性自然滋养。',
       watch: '切忌过早拿同龄孩子做横向比较，尊重孩子自己的成长时间表才是最好的启蒙。',
     },
     career: {
       archetype: high ? '有小主见 · 爱自己尝试' : '温和舒展 · 循序渐进',
       summary: '慢慢长大后会展现出自己的节奏与主意，喜欢在清楚的边界里尝试自己完成小事。',
-      leverage: '给孩子适度的“二选一”小决定权（如选哪本绘本、穿哪件衣服），温和培养自律与自信。',
+      leverage: isUnderOne
+        ? '顺着宝宝当下清醒、饥饿与困倦的自然信号稳住作息节拍，就是最好的早期节奏培养。'
+        : '给孩子适度的“二选一”小决定权（如选哪本绘本、穿哪件衣服），温和培养自律与自信。',
       watch: '别用过于僵化的时间表硬推节奏，在稳住大框架的同时留一点灵活弹性。',
     },
     social: {
@@ -422,7 +454,9 @@ function buildNurturingNatalCardCopy(dim: NatalEnergyDimensionV4): {
       summary: high
         ? '眼神和互动很有感染力，熟悉环境后很愿意和家人及同龄小伙伴热情互动。'
         : '到陌生场合需要先观察一会儿才慢慢热身，这是很正常的自我保护与慢热气质。',
-      leverage: '先从熟悉亲友和 1–2 个性格温和的小玩伴开始轻松互动，让社交成为开心体验。',
+      leverage: isUnderOne
+        ? '多和主要照护者面对面微笑对话、轻声回应咿呀发声，帮宝宝建立温暖的人际初印象。'
+        : '先从熟悉亲友和 1–2 个性格温和的小玩伴开始轻松互动，让社交成为开心体验。',
       watch: '不要在人多场合勉强孩子立刻打招呼或表演，允许孩子先在怀里观察适应。',
     },
     resilience: {
@@ -450,7 +484,7 @@ function buildNurturingNatalCardCopy(dim: NatalEnergyDimensionV4): {
 export function toPlainNatalCardCopy(
   dim: NatalEnergyDimensionV4,
   _profile: PersonalNatalProfileV4,
-  options?: { isNurturing?: boolean },
+  options?: { isNurturing?: boolean; isUnderOne?: boolean },
 ): {
   titleCn: string;
   archetype: string;
@@ -459,7 +493,7 @@ export function toPlainNatalCardCopy(
   watch: string;
 } {
   if (options?.isNurturing) {
-    return buildNurturingNatalCardCopy(dim);
+    return buildNurturingNatalCardCopy(dim, Boolean(options.isUnderOne));
   }
 
   const cleanCommon = (text: string): string => {
@@ -603,11 +637,18 @@ export interface PlainWindowStance {
   toneClass: 'is-opportunity' | 'is-breakthrough' | 'is-caution';
 }
 
+const WINDOW_CAUTION_THEME_RE =
+  /承压|暗礁|警惕|减负|砍掉冗余|先做减法|防过载|负荷减压|节奏收束|切忌|检修|校准|复盘期|边界/;
+
+function hasCautionWindowTheme(win: RhythmWindowV3): boolean {
+  return WINDOW_CAUTION_THEME_RE.test(`${win.hookTitle} ${win.headline}`);
+}
+
 /**
  * Classifies an Act 3 window into unambiguous everyday guidance:
- * - 🟠 减速避坑期: tension_calibration / calibration_recharge / consolidation_review / evidence mentions 承压
- * - 🟢 顺风机会期: expansion, or breakthrough with catalytic_flow / 助喜顺势 / 顺势起飞 (and no tension/dialectic)
- * - 🟡 破局攻坚期: dialectic_turning (mixed opportunity & challenge) or neutral breakthrough
+ * - 🟠 减速避坑期: tension_calibration / calibration_recharge / consolidation_review / evidence mentions 承压 or 略显过载
+ * - 🟡 破局攻坚期: dialectic_turning, or breakthrough whose own headline/hook carries pressure/calibration signals (承压/暗礁/警惕/减负/校准)
+ * - 🟢 顺风机会期: genuine expansion or positive breakthrough with catalytic_flow / 助喜顺势 / 顺势起飞 and no caution headline
  */
 export function classifyPlainWindowStance(win: RhythmWindowV3): PlainWindowStance {
   const isNurturing = win.lifeStage === 'infant_child';
@@ -631,7 +672,9 @@ export function classifyPlainWindowStance(win: RhythmWindowV3): PlainWindowStanc
     };
   }
 
-  if (convState === 'dialectic_turning') {
+  // Final-1 Guard: A window whose own headline/hook signals pressure, reefs, or boundary calibration
+  // must NEVER display 🟢 顺风机会期 — cap it at 🟡 破局攻坚期 so badge, headline & avoid copy align.
+  if (hasCautionWindowTheme(win) || convState === 'dialectic_turning') {
     return {
       key: 'breakthrough',
       badge: isNurturing ? '🟡 成长过渡期' : '🟡 破局攻坚期',
@@ -728,16 +771,74 @@ export function buildPlainWindowVerdict(
       .replace(/顺势起飞/g, '有推进动力但外界阻力偏大')
       .replace(/趁阻力最小，把准备好的事直接推向结果/g, '先稳住基本盘、小步验证再加码，避开盲目冒进');
   } else if (stance.key === 'breakthrough' && /顺势起飞|趁阻力最小/.test(text)) {
-    text = text
-      .replace(/顺势起飞/g, '迎来关键转折点')
-      .replace(/趁阻力最小，把准备好的事直接推向结果/g, '机遇与考验并存，集中精力攻克最核心的那一步');
+    const isCautionThemed = hasCautionWindowTheme(win);
+    text = isCautionThemed
+      ? text
+          .replace(/顺势起飞/g, '迎来关键校准与破局期')
+          .replace(
+            /趁阻力最小，把准备好的事直接推向结果/g,
+            '推进势能与局部阻力并存，先理顺卡点、做减法再出手更稳妥',
+          )
+      : text
+          .replace(/顺势起飞/g, '迎来关键转折点')
+          .replace(/趁阻力最小，把准备好的事直接推向结果/g, '机遇与考验并存，集中精力攻克最核心的那一步');
   }
   return scrubTabooWordsForSimple(text);
 }
 
+const CLOSING_MANTRAS: Readonly<
+  Record<PlainWindowStance['key'], readonly string[]>
+> = {
+  opportunity: [
+    '趁这段顺风窗口把准备好的重点事项直接落成结果，别把好时机耗在反复犹豫上。',
+    '主动亮出你的核心优势与阶段作品，这段时间更容易拿到正向回应与资源放大。',
+    '聚焦最有复利价值的 1 条主线果断加速，比同时铺开好几件小事收获大得多。',
+    '把关键沟通与重要推进安排在上午状态最稳的时段，效率与成事率会明显拉升。',
+    '抓住起势节奏拿到可验证的阶段战果，再趁热把流程沉淀下来留给下一程。',
+  ],
+  breakthrough: [
+    '先砍掉消耗精力的冗余支线，把注意力收束到最关键的那 1 个卡点就能打开局面。',
+    '关键决定先用书面写清核心条件再拍板，小步试点比情绪化硬推稳得多。',
+    '机遇和阻力同时在场时，守住底线节奏、边试边调最容易弯道超车。',
+    '遇分歧先对齐事实与边界，留足缓冲余地反而能把摩擦转化成升级契机。',
+    '每天只攻克 1 件真正改变局面的硬任务，傍晚花 10 分钟复盘就能稳稳过关。',
+  ],
+  caution: [
+    '这段时间以稳字当头，把重要拍板放慢半拍、多核对一遍细节最省心。',
+    '守好作息睡眠与精力水位，不跟外界噪音较劲，稳住底盘就是最大的赢面。',
+    '先做减法清理低效负担，没验证清楚现实承载力前不急着加码或扛新摊子。',
+    '把精力收回自己真正可控的日常主业，少折腾、多留白，等阻力散去再发力。',
+    '遇到推进变慢别急着自我否定，把这几天当作校准方向、积蓄后劲的检修窗。',
+  ],
+};
+
+const NURTURING_CLOSING_MANTRAS: Readonly<
+  Record<PlainWindowStance['key'], readonly string[]>
+> = {
+  opportunity: [
+    '这段时间宝宝整体状态舒展，顺着熟悉的吃睡节奏温和互动、开心陪伴就好。',
+    '趁着精气神温和顺畅，白天安排轻松的感官互动与户外透气，晚上更容易睡安稳。',
+    '保持稳定温柔的回应节拍，让宝宝在放松愉悦的日常里自然积累安全感。',
+  ],
+  breakthrough: [
+    '这段时间重在稳住日常作息框架，有小情绪起伏时用熟悉安抚方式耐心过渡。',
+    '留意宝宝当下的清醒与困倦信号，不急着加新安排，按温和节奏循序陪伴即可。',
+    '把居家环境保持清爽安静，大人先放慢语速和动作，宝宝也会跟着安稳下来。',
+  ],
+  caution: [
+    '这段时间把外出与陌生刺激做减法，优先守好午睡、夜间安稳睡眠和清淡规律喂养。',
+    '傍晚提前降噪调暗灯光、减少逗玩兴奋，帮宝宝安稳入睡就是最好的养护。',
+    '留意温差变化与日常疲劳信号，多抱抱、少折腾，平平稳稳度过这段小敏感期。',
+  ],
+};
+
+function normCompare(s: string): string {
+  return s.replace(/[\s，。；、：「」""''（）()—·・-]/g, '');
+}
+
 /**
  * Computes deduplicated 1-line closing summaries across a chart's Simple Mode windows
- * so consecutive windows never parrot the exact same closing sentence 4 times in a row.
+ * while strictly guaranteeing ZERO verbatim or substring duplication with each card's own opening verdict.
  */
 export function buildPlainWindowClosings(
   windows: readonly RhythmWindowV3[],
@@ -745,28 +846,40 @@ export function buildPlainWindowClosings(
   const result = new Map<string, string>();
   const used = new Set<string>();
 
-  for (const win of windows) {
+  for (let idx = 0; idx < windows.length; idx += 1) {
+    const win = windows[idx]!;
     const stance = classifyPlainWindowStance(win);
     const isNurturing = win.lifeStage === 'infant_child';
-    const hookLead = toPlainWindowHook(win.hookTitle).split(/[·・]/)[0]?.trim() || '关键节点';
-    const fallbackByStance = isNurturing
-      ? stance.key === 'opportunity'
-        ? `这段（${win.shortSpanLabel}）状态温和舒展，按熟悉节律安心陪伴就好。`
-        : `这段（${win.shortSpanLabel}）把外出与刺激做减法，优先护好作息和好睡眠。`
-      : stance.key === 'opportunity'
-        ? `趁这段「${hookLead}」（${win.shortSpanLabel}）阻力较小，把准备好的重点事项直接往前推一步。`
-        : stance.key === 'breakthrough'
-          ? `这段「${hookLead}」（${win.shortSpanLabel}）适合边试边调，盯紧最核心的突破口别贪大求全。`
-          : `这段「${hookLead}」（${win.shortSpanLabel}）以稳字当头，重要决定放慢半拍、留足余地更划算。`;
+    const opening = buildPlainWindowVerdict(win, stance);
+    const openingNorm = normCompare(opening);
+    const rawVerdictNorm = normCompare(stripOccultActionText(win.oneLineVerdict));
 
-    const candidates = [
-      win.energyList[1] ? stripOccultActionText(win.energyList[1]) : '',
-      win.energyList[0] ? stripOccultActionText(win.energyList[0]) : '',
-      win.energyList[2] ? stripOccultActionText(win.energyList[2]) : '',
-      scrubTabooWordsForSimple(fallbackByStance),
-    ].filter(Boolean);
+    const isRedundantWithOpening = (cand: string): boolean => {
+      const n = normCompare(cand);
+      if (!n) return true;
+      return (
+        n === openingNorm ||
+        n === rawVerdictNorm ||
+        openingNorm.includes(n) ||
+        n.includes(openingNorm)
+      );
+    };
 
-    const uniquePick = candidates.find((c) => !used.has(c)) ?? scrubTabooWordsForSimple(fallbackByStance);
+    const pool = isNurturing
+      ? NURTURING_CLOSING_MANTRAS[stance.key]
+      : CLOSING_MANTRAS[stance.key];
+
+    // Never include energyList[0] (which duplicates oneLineVerdict); prefer energyList[1+] then curated mantras
+    const rawCandidates = [
+      ...win.energyList.slice(1).map((item) => stripOccultActionText(item)),
+      ...pool.map((m) => scrubTabooWordsForSimple(m)),
+    ].filter((c) => c.length > 0 && !isRedundantWithOpening(c));
+
+    const uniquePick =
+      rawCandidates.find((c) => !used.has(c)) ??
+      scrubTabooWordsForSimple(
+        `${pool[idx % pool.length]!}（${win.shortSpanLabel}）`,
+      );
     used.add(uniquePick);
     result.set(win.id, uniquePick);
   }

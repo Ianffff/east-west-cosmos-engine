@@ -373,11 +373,14 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
     };
 
     const simpleStance = simpleWin ? classifyPlainWindowStance(simpleWin) : null;
+    const simpleVerdict =
+      simpleWin && simpleStance ? buildPlainWindowVerdict(simpleWin, simpleStance) : '';
     const simpleFocusHint = simpleWin ? buildPlainWindowFocusHint(simpleWin) : null;
     const simpleDoList = simpleWin ? cleanList(simpleWin.doList) : [];
     const simpleAvoidList = simpleWin ? cleanList(simpleWin.avoidList) : [];
     const closingMap = buildPlainWindowClosings(simpleWindows);
-    const simpleClosing = simpleWin ? (closingMap.get(simpleWin.id) ?? '') : '';
+    const rawClosing = simpleWin ? (closingMap.get(simpleWin.id) ?? '') : '';
+    const simpleClosing = rawClosing && rawClosing !== simpleVerdict ? rawClosing : '';
     const isPreBirthRange = rhythm.observationGuard?.lifeStage === 'pre_birth';
     const isBirthYearSimple = transitMode === 'birth_year';
     const todayYear = DateTime.utc().year;
@@ -504,9 +507,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
               <h4 className="serif simple-period-hero-title">
                 {toPlainWindowHook(simpleWin.hookTitle)}
               </h4>
-              <p className="simple-period-verdict">
-                {buildPlainWindowVerdict(simpleWin, simpleStance)}
-              </p>
+              <p className="simple-period-verdict">{simpleVerdict}</p>
             </div>
 
             <div className="simple-action-cols">
@@ -556,7 +557,9 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
           </article>
         ) : (
           <div className="simple-period-empty">
-            当前观测范围内暂无特别波动时段，保持日常好节奏即可。
+            {isPreBirthRange
+              ? '当前观测年份早于出生日期，暂不生成个人关键期；点击上方按钮即可一键切换。'
+              : '当前观测范围内暂无特别波动时段，保持日常好节奏即可。'}
           </div>
         )}
       </div>

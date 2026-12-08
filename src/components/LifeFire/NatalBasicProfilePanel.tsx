@@ -14,6 +14,8 @@ interface NatalBasicProfilePanelProps {
   viewMode?: ViewMode;
   /** P1-3: true when user is newborn/infant/child (<12 yrs) so Simple Mode uses nurturing growth copy */
   isNurturing?: boolean;
+  /** Bonus micro-polish: true when user is an infant (<1 yr) for 0-12m sensory/soothing cues */
+  isUnderOne?: boolean;
 }
 
 export const NatalBasicProfilePanel: React.FC<NatalBasicProfilePanelProps> = ({
@@ -21,6 +23,7 @@ export const NatalBasicProfilePanel: React.FC<NatalBasicProfilePanelProps> = ({
   balanceNeed,
   viewMode = 'pro',
   isNurturing = false,
+  isUnderOne = false,
 }) => {
   const isSimple = viewMode === 'simple';
   const [expandedIds, setExpandedIds] = useState<Set<NatalDimensionId>>(() => new Set());
@@ -123,7 +126,7 @@ export const NatalBasicProfilePanel: React.FC<NatalBasicProfilePanelProps> = ({
 
         <div className="simple-traits-grid">
           {spotlightList.map(({ dim, role, badge }) => {
-            const plain = toPlainNatalCardCopy(dim, profile, { isNurturing });
+            const plain = toPlainNatalCardCopy(dim, profile, { isNurturing, isUnderOne });
             const isBlindspot = role === 'blindspot';
             return (
               <article
@@ -175,7 +178,7 @@ export const NatalBasicProfilePanel: React.FC<NatalBasicProfilePanelProps> = ({
             {showAllSimpleDims && (
               <div className="simple-traits-grid simple-traits-more-grid">
                 {remainingDims.map((dim) => {
-                  const plain = toPlainNatalCardCopy(dim, profile, { isNurturing });
+                  const plain = toPlainNatalCardCopy(dim, profile, { isNurturing, isUnderOne });
                   return (
                     <article
                       key={`more-${dim.id}`}
