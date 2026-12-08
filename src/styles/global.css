@@ -839,7 +839,7 @@ body {
 
 /* Phase 2 (V5.1): Minimalist Plain-Language Mode & Dual-Mode Switcher */
 .cosmos-app.mode-simple {
-  max-width: 1080px;
+  max-width: 1140px;
 }
 
 .cosmos-mode-switch-pill {

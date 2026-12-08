@@ -19,13 +19,23 @@ import './SolarSystem3D.css';
 // Pure 3D Heliocentric Solar System fused with outer bronze Celestial Armillary Frame.
 const SolarSystem3DCanvas = React.lazy(() => import('./SolarSystem3DCanvas'));
 
-type SliderScale = 'hours' | 'days';
+export type SliderScale = 'hours' | 'days';
+
+export interface ProSolarStageMemory {
+  selectedBody: SolarSystemBodyId | null;
+  offsetHours: number;
+  sliderScale: SliderScale;
+  snapshotStamp: string;
+}
 
 interface SolarSystem3DStageProps {
   snapshot: CosmosSnapshot;
   generationNonce?: number;
   /** V5.1 global view mode ('simple' renders pure visual easter egg; 'pro' renders full observatory) */
   viewMode?: ViewMode;
+  /** Optional lifted Pro state so toggling Pro -> Simple -> Pro preserves selected planet & scrubber offset */
+  proMemory?: ProSolarStageMemory | null;
+  onProMemoryChange?: (next: ProSolarStageMemory) => void;
 }
 
 const OUTER_PLANET_IDS: readonly GeocentricBodyId[] = ['Uranus', 'Neptune', 'Pluto'];
@@ -34,15 +44,22 @@ export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({
   snapshot,
   generationNonce = 0,
   viewMode = 'pro',
+  proMemory = null,
+  onProMemoryChange,
 }) => {
   const isSimple = viewMode === 'simple';
-  const [sliderScale, setSliderScale] = useState<SliderScale>('days');
-  const [offsetHours, setOffsetHours] = useState<number>(0);
+  const snapshotStamp = `${snapshot.layer1.time.utcIso}|${snapshot.layer1.input.latitude}|${snapshot.layer1.input.longitude}`;
+  const validMemory = proMemory && proMemory.snapshotStamp === snapshotStamp ? proMemory : null;
+  const [sliderScale, setSliderScale] = useState<SliderScale>(validMemory?.sliderScale ?? 'days');
+  const [offsetHours, setOffsetHours] = useState<number>(validMemory?.offsetHours ?? 0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
-  const [selectedBody, setSelectedBody] = useState<SolarSystemBodyId | null>('Sun');
+  const [selectedBody, setSelectedBody] = useState<SolarSystemBodyId | null>(
+    validMemory ? validMemory.selectedBody : 'Sun',
+  );
   const [showFullTable, setShowFullTable] = useState<boolean>(false);
   const [justUpdatedPulse, setJustUpdatedPulse] = useState<boolean>(false);
   const stageRootRef = useRef<HTMLDivElement | null>(null);
+  const prevStampRef = useRef<string>(snapshotStamp);
 
   useEffect(() => {
     if (isSimple || generationNonce <= 0 || typeof window === 'undefined') return undefined;
@@ -69,9 +86,18 @@ export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({
   }, [generationNonce]);
 
   useEffect(() => {
-    setOffsetHours(0);
-    setIsPlaying(false);
-  }, [snapshot.layer1.time.utcIso, snapshot.layer1.input.latitude, snapshot.layer1.input.longitude]);
+    if (prevStampRef.current !== snapshotStamp) {
+      prevStampRef.current = snapshotStamp;
+      setOffsetHours(0);
+      setIsPlaying(false);
+    }
+  }, [snapshotStamp]);
+
+  useEffect(() => {
+    if (!isSimple && onProMemoryChange) {
+      onProMemoryChange({ selectedBody, offsetHours, sliderScale, snapshotStamp });
+    }
+  }, [isSimple, selectedBody, offsetHours, sliderScale, snapshotStamp, onProMemoryChange]);
 
   useEffect(() => {
     if (!isPlaying) return undefined;

@@ -23,7 +23,9 @@ import {
   type DisciplineTab,
 } from './DisciplineProofPanels';
 import {
+  buildPlainWindowClosings,
   buildPlainWindowFocusHint,
+  buildPlainWindowVerdict,
   classifyPlainWindowStance,
   stripOccultActionText,
   toPlainWindowHook,
@@ -374,20 +376,73 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
     const simpleFocusHint = simpleWin ? buildPlainWindowFocusHint(simpleWin) : null;
     const simpleDoList = simpleWin ? cleanList(simpleWin.doList) : [];
     const simpleAvoidList = simpleWin ? cleanList(simpleWin.avoidList) : [];
-    const rawClosing =
-      simpleWin?.energyList[1] ?? simpleWin?.energyList[0] ?? simpleWin?.oneLineVerdict ?? '';
-    const simpleClosing = rawClosing ? stripOccultActionText(rawClosing) : '';
+    const closingMap = buildPlainWindowClosings(simpleWindows);
+    const simpleClosing = simpleWin ? (closingMap.get(simpleWin.id) ?? '') : '';
+    const isPreBirthRange = rhythm.observationGuard?.lifeStage === 'pre_birth';
+    const isBirthYearSimple = transitMode === 'birth_year';
+    const todayYear = DateTime.utc().year;
+    const birthYear = snapshot.layer1.input.year;
+    const canResetToCurrentYear = todayYear >= birthYear;
+
+    const handleResetToCurrentYear = () => {
+      onChangeTransitMode('reference_year');
+      onChangeReferenceDate(new Date().toISOString());
+    };
+
+    const handleSwitchToBirthYear = () => {
+      onChangeTransitMode('birth_year');
+    };
 
     return (
       <div className="obs-panel obs-panel-bronze simple-rhythm-root">
         <div className="simple-rhythm-head">
-          <span className="simple-section-kicker">今年关键期</span>
-          <h3 className="serif simple-rhythm-title">未来一年重点看哪几天</h3>
+          <div className="simple-rhythm-head-row">
+            <span className="simple-section-kicker">
+              {isBirthYearSimple ? '出生首年关键期' : '今年关键期'}
+            </span>
+            {isBirthYearSimple && canResetToCurrentYear && (
+              <button
+                type="button"
+                className="simple-rhythm-recover-pill"
+                onClick={handleResetToCurrentYear}
+              >
+                切回未来一年
+              </button>
+            )}
+          </div>
+          <h3 className="serif simple-rhythm-title">
+            {isBirthYearSimple ? '出生后第一年重点看哪几天' : '未来一年重点看哪几天'}
+          </h3>
           <p className="simple-rhythm-sub">
-            {rhythm.observationGuard?.lifeStage === 'pre_birth'
-              ? '当前观测年份早于出生日期，切回今年即可查看你的专属年度节奏。'
-              : `已为你筛出未来一年最值得留意的 ${simpleWindows.length} 个关键时段，点选即可查看该怎么安排。`}
+            {isPreBirthRange
+              ? canResetToCurrentYear
+                ? '当前观测年份早于出生日期，点击下方按钮一键切回今年即可查看你的专属年度节奏。'
+                : '当前出生年份晚于今年，可一键切换到出生首年查看初始成长节律。'
+              : isBirthYearSimple
+                ? `已为你筛出出生首年最值得照护留意的 ${simpleWindows.length} 个关键时段，点选即可查看陪伴要点。`
+                : `已为你筛出未来一年最值得留意的 ${simpleWindows.length} 个关键时段，点选即可查看该怎么安排。`}
           </p>
+          {isPreBirthRange && (
+            <div className="simple-rhythm-recover-actions">
+              {canResetToCurrentYear ? (
+                <button
+                  type="button"
+                  className="obs-btn simple-rhythm-recover-btn"
+                  onClick={handleResetToCurrentYear}
+                >
+                  ↺ 切回今年查看关键期
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="obs-btn simple-rhythm-recover-btn"
+                  onClick={handleSwitchToBirthYear}
+                >
+                  ↺ 切换到出生首年查看
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {simpleWindows.length > 0 && (
@@ -400,7 +455,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
               } as React.CSSProperties
             }
             role="group"
-            aria-label="未来一年关键时段"
+            aria-label={isBirthYearSimple ? '出生首年关键时段' : '未来一年关键时段'}
           >
             {simpleWindows.map((win) => {
               const stance = classifyPlainWindowStance(win);
@@ -450,7 +505,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                 {toPlainWindowHook(simpleWin.hookTitle)}
               </h4>
               <p className="simple-period-verdict">
-                {stripOccultActionText(simpleWin.oneLineVerdict)}
+                {buildPlainWindowVerdict(simpleWin, simpleStance)}
               </p>
             </div>
 

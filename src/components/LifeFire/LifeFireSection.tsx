@@ -6,7 +6,11 @@ import type {
   WuXing,
 } from '../../../types/cosmos.schema';
 import { WUXING_META, WUXING_ORDER } from '../../ui/cosmosClient';
-import { buildPlainLifeFirePortrait, type ViewMode } from '../../ui/plainLanguage';
+import {
+  buildPlainLifeFirePortrait,
+  isInfantOrChildAtReference,
+  type ViewMode,
+} from '../../ui/plainLanguage';
 import { BaZiPillarsCard } from '../ResonanceRadar/BaZiPillarsCard';
 import { BalanceNeedPanel } from '../ResonanceRadar/BalanceNeedPanel';
 import { PlanetResonanceBars } from '../ResonanceRadar/PlanetResonanceBars';
@@ -20,6 +24,7 @@ interface LifeFireSectionProps {
   lifeFire: LifeFireSignatureV3;
   natalProfile?: PersonalNatalProfileV4;
   currentFieldPercentages: Record<WuXing, number> | null;
+  referenceUtcIso?: string;
   onOpenPoster?: () => void;
   /** V5.1 global view mode ('simple' Screen 1+2 plain-language flow vs 'pro' full observatory) */
   viewMode?: ViewMode;
@@ -30,6 +35,7 @@ export const LifeFireSection: React.FC<LifeFireSectionProps> = ({
   lifeFire,
   natalProfile,
   currentFieldPercentages,
+  referenceUtcIso,
   onOpenPoster,
   viewMode = 'pro',
 }) => {
@@ -39,7 +45,8 @@ export const LifeFireSection: React.FC<LifeFireSectionProps> = ({
   const { layerBreakdown } = quantification;
 
   if (isSimple && natalProfile) {
-    const plain = buildPlainLifeFirePortrait(snapshot, lifeFire, natalProfile);
+    const isNurturing = isInfantOrChildAtReference(snapshot.layer1.time.utcIso, referenceUtcIso);
+    const plain = buildPlainLifeFirePortrait(snapshot, lifeFire, natalProfile, { isNurturing });
     return (
       <div className="simple-identity-flow">
         {/* Screen 1: 我是谁 — Pure 4D Life Fire + Persona Title + 3 Plain Tags + <=60-char Portrait + Share Poster CTA */}
@@ -48,7 +55,9 @@ export const LifeFireSection: React.FC<LifeFireSectionProps> = ({
             <LifeFire4DCanvas signature={lifeFire} minimal />
           </div>
           <div className="simple-hero-copy-col">
-            <span className="simple-hero-kicker">你的专属能量图腾</span>
+            <span className="simple-hero-kicker">
+              {isNurturing ? '宝宝的专属能量图腾' : '你的专属能量图腾'}
+            </span>
             <h3 className="serif simple-hero-title">{lifeFire.title}</h3>
             <div className="simple-hero-tags" aria-label="核心性格标签">
               {plain.traitTags.map((tag, idx) => (
@@ -81,6 +90,7 @@ export const LifeFireSection: React.FC<LifeFireSectionProps> = ({
           profile={natalProfile}
           balanceNeed={balanceNeed}
           viewMode="simple"
+          isNurturing={isNurturing}
         />
       </div>
     );

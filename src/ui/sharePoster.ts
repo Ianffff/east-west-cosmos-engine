@@ -98,7 +98,9 @@ export function buildSharePosterModel(
   const { snapshot, lifeFireV3, natalProfileV4, rhythmV3 } = bundle;
   const lifeStage = rhythmV3.observationGuard?.lifeStage ?? 'adult';
   const isNurturing = lifeStage === 'infant_child';
-  const plainPortrait = buildPlainLifeFirePortrait(snapshot, lifeFireV3, natalProfileV4);
+  const plainPortrait = buildPlainLifeFirePortrait(snapshot, lifeFireV3, natalProfileV4, {
+    isNurturing,
+  });
 
   const topStrengths: SharePosterStrengthItem[] = natalProfileV4.topStrengthIds
     .slice(0, 2)
@@ -163,7 +165,13 @@ export function buildSharePosterModel(
     peakWindowStatusLabel:
       lifeStage === 'pre_birth'
         ? '纯天象静观期'
-        : (peakStance?.badge ?? '🟢 顺风机会期'),
+        : peakStance?.key === 'breakthrough' &&
+            peakWin &&
+            /警惕|承压|校准|检修|暗礁/.test(peakWin.hookTitle)
+          ? isNurturing
+            ? '🟠 多休息护作息'
+            : '🟠 减速避坑期'
+          : (peakStance?.badge ?? '🟢 顺风机会期'),
     peakWindowScore: lifeStage === 'pre_birth' ? null : (peakWin?.personalRelevanceScore ?? null),
     peakFocusText:
       lifeStage === 'pre_birth' || !peakWin
@@ -508,22 +516,31 @@ export function renderCosmosPosterToCanvas(
   // 7. Annual Key Period Card (Clear Semantic Opportunity/Caution Badge — Zero Misleading 98/100!)
   const winY = 1442;
   const winH = 182;
-  const isCautionPoster = Boolean(model.peakWindowStatusLabel?.includes('避坑') || model.peakWindowStatusLabel?.includes('休息'));
+  const isCautionPoster = Boolean(
+    model.peakWindowStatusLabel?.includes('避坑') || model.peakWindowStatusLabel?.includes('休息'),
+  );
+  const isBreakthroughPoster = Boolean(
+    model.peakWindowStatusLabel?.includes('破局') || model.peakWindowStatusLabel?.includes('过渡'),
+  );
   ctx.fillStyle = 'rgba(16, 22, 31, 0.92)';
-  ctx.strokeStyle = isCautionPoster ? 'rgba(222, 150, 82, 0.45)' : 'rgba(104, 191, 168, 0.42)';
+  ctx.strokeStyle = isCautionPoster
+    ? 'rgba(222, 150, 82, 0.45)'
+    : isBreakthroughPoster
+      ? 'rgba(232, 194, 102, 0.48)'
+      : 'rgba(104, 191, 168, 0.42)';
   ctx.lineWidth = 1.6;
   drawRoundedRect(ctx, cardPadX, winY, W - cardPadX * 2, winH, 18);
   ctx.fill();
   ctx.stroke();
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = isCautionPoster ? '#ebb072' : '#7ad4bc';
+  ctx.fillStyle = isCautionPoster ? '#ebb072' : isBreakthroughPoster ? '#ebd088' : '#7ad4bc';
   ctx.font = '600 22px "PingFang SC", sans-serif';
   ctx.fillText(`✦ ${model.peakWindowLabel}`, cardPadX + 28, winY + 44);
 
   if (model.peakWindowStatusLabel) {
     ctx.textAlign = 'right';
-    ctx.fillStyle = isCautionPoster ? '#f1b97c' : '#89e4ca';
+    ctx.fillStyle = isCautionPoster ? '#f1b97c' : isBreakthroughPoster ? '#f6de9c' : '#89e4ca';
     ctx.font = '600 23px "PingFang SC", sans-serif';
     ctx.fillText(model.peakWindowStatusLabel, W - cardPadX - 28, winY + 44);
   }

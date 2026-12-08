@@ -4,9 +4,18 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/App';
+import { LifeFireSection } from '../src/components/LifeFire/LifeFireSection';
 import { NatalBasicProfilePanel } from '../src/components/LifeFire/NatalBasicProfilePanel';
 import { BalanceNeedPanel } from '../src/components/ResonanceRadar/BalanceNeedPanel';
+import { RhythmTimelineSection } from '../src/components/Timeline/RhythmTimelineSection';
 import { BIRTH_PRESETS, computeCosmosClientBundle } from '../src/ui/cosmosClient';
+import {
+  buildPlainWindowClosings,
+  buildPlainWindowFocusHint,
+  classifyPlainWindowStance,
+  stripOccultActionText,
+  toPlainNatalCardCopy,
+} from '../src/ui/plainLanguage';
 import { buildSharePosterModel } from '../src/ui/sharePoster';
 import type { BirthInput } from '../types/cosmos.schema';
 
@@ -242,5 +251,311 @@ describe('Phase 2 (V5.1): Default Minimalist Plain-Language Mode + Pro Mode Swit
     expect(proText).toContain('展开完整十年大运');
     expect(proText).toContain('深度参考：跨文化历法科普注脚');
     expect(proText).toMatch(/切回极简版|极简版/);
+  });
+});
+
+const CASE_1985_MALE: BirthInput = {
+  year: 1985,
+  month: 10,
+  day: 10,
+  hour: 12,
+  minute: 0,
+  second: 0,
+  latitude: 39.9042,
+  longitude: 116.4074,
+  locationName: '中国 · 北京',
+  gender: 'male',
+  ziHourSect: 2,
+  ianaTimezoneOverride: 'Asia/Shanghai',
+};
+
+const CASE_2026_NEWBORN: BirthInput = {
+  year: 2026,
+  month: 12,
+  day: 7,
+  hour: 16,
+  minute: 30,
+  second: 0,
+  latitude: 39.9042,
+  longitude: 116.4074,
+  locationName: '中国 · 北京',
+  gender: 'female',
+  ziHourSect: 2,
+  ianaTimezoneOverride: 'Asia/Shanghai',
+};
+
+const CASE_1988_1435: BirthInput = {
+  ...BEIJING_1988.input,
+  hour: 14,
+  minute: 35,
+};
+
+const CASE_2090_FUTURE: BirthInput = {
+  year: 2090,
+  month: 6,
+  day: 15,
+  hour: 10,
+  minute: 0,
+  second: 0,
+  latitude: 39.9042,
+  longitude: 116.4074,
+  locationName: '中国 · 北京',
+  gender: 'male',
+  ziHourSect: 2,
+  ianaTimezoneOverride: 'Asia/Shanghai',
+};
+
+describe('V5.1 Three-Party Audit Patch: 4 P1s + 5 P2s', () => {
+  it('P1-1: balances window stance polarity across charts, aligns verdict with badge, and deduplicates closing notes', () => {
+    const bundles = [
+      BEIJING_1988.input,
+      HANGZHOU_1978.input,
+      CASE_1985_MALE,
+      CASE_1998_FOLLOW,
+      ...BIRTH_PRESETS.slice(0, 4).map((p) => p.input),
+    ].map((inp) =>
+      computeCosmosClientBundle(inp, {
+        referenceUtcIso: REF_2027,
+        transitMode: 'reference_year',
+      }),
+    );
+
+    let opportunityCount = 0;
+    let nonCautionCount = 0;
+
+    for (const b of bundles) {
+      for (const win of b.rhythmV3.windows) {
+        const stance = classifyPlainWindowStance(win);
+        if (stance.key === 'opportunity') opportunityCount += 1;
+        if (stance.key !== 'caution') nonCautionCount += 1;
+
+        // If verdict contains 顺势起飞 and is not stressed, stance must NEVER contradict it as caution
+        if (
+          win.archetype === 'breakthrough' &&
+          win.oneLineVerdict.includes('顺势起飞') &&
+          !win.evidenceSummary.includes('承压') &&
+          win.synthesisV35?.convergence?.primaryFocus?.state !== 'tension_calibration' &&
+          win.synthesisV35?.convergence?.primaryFocus?.state !== 'dialectic_turning'
+        ) {
+          expect(stance.key).toBe('opportunity');
+        }
+
+        // Rendered Simple Mode card verdict must NEVER say 顺势起飞 under a 🟠 减速避坑期 badge
+        if (stance.key === 'caution') {
+          const html = renderToStaticMarkup(
+            createElement(RhythmTimelineSection, {
+              snapshot: b.snapshot,
+              rhythm: { ...b.rhythmV3, windows: [win], defaultFocusDayIndex: 0 },
+              referenceUtcIso: REF_2027,
+              transitMode: 'reference_year',
+              viewMode: 'simple',
+              onChangeReferenceDate: () => {},
+              onChangeTransitMode: () => {},
+            }),
+          );
+          expect(html).not.toContain('顺势起飞');
+        }
+      }
+    }
+
+    expect(opportunityCount).toBeGreaterThan(0);
+    expect(nonCautionCount).toBeGreaterThan(3);
+
+    // Closing summaries across a chart's 5 windows must be deduplicated (never 4x identical copy)
+    for (const b of bundles) {
+      if (b.rhythmV3.windows.length >= 3) {
+        const closings = buildPlainWindowClosings(b.rhythmV3.windows);
+        const vals = Array.from(closings.values());
+        expect(new Set(vals).size).toBe(vals.length);
+      }
+    }
+  });
+
+  it('P1-2: syncs special-pattern vitality guard (no 忌燥过载) to Minimalist Mode Spotlight and all 8 cards', () => {
+    for (const specialInput of [CASE_1998_FOLLOW, CASE_1978_FOUR_WU]) {
+      const b = computeCosmosClientBundle(specialInput, {
+        referenceUtcIso: REF_2027,
+        transitMode: 'reference_year',
+      });
+      const simpleHtml = renderToStaticMarkup(
+        createElement(NatalBasicProfilePanel, {
+          profile: b.natalProfileV4,
+          balanceNeed: b.snapshot.layer2.balanceNeed,
+          viewMode: 'simple',
+        }),
+      );
+      expect(simpleHtml).not.toContain('忌燥过载');
+      expect(simpleHtml).not.toContain('高燃快转 · 忌燥');
+    }
+  });
+
+  it('P1-3: uses child-nurturing copy for newborn Act 2 and syncs birth_year Act 3 title & nurturing domains in Minimalist Mode', () => {
+    const newbornBundle = computeCosmosClientBundle(CASE_2026_NEWBORN, {
+      referenceUtcIso: REF_2027,
+      transitMode: 'reference_year',
+    });
+
+    const newbornAct2Html = renderToStaticMarkup(
+      createElement(LifeFireSection, {
+        snapshot: newbornBundle.snapshot,
+        lifeFire: newbornBundle.lifeFireV3,
+        natalProfile: newbornBundle.natalProfileV4,
+        currentFieldPercentages: newbornBundle.currentFieldPercentages,
+        referenceUtcIso: REF_2027,
+        viewMode: 'simple',
+      }),
+    );
+    const newbornAct2Text = newbornAct2Html.replace(/<[^>]*>/g, ' ');
+    expect(newbornAct2Text).not.toMatch(
+      /产品设计|咨询顾问|职场|涨薪|跳槽|老板|金融|创业|副业|择偶|伴侣|高客单|溢价|融资|晋升/,
+    );
+
+    // Also verify all 8 dimensions in nurturing mode stay free of adult career/finance jargon
+    for (const dim of newbornBundle.natalProfileV4.dimensions) {
+      const copy = toPlainNatalCardCopy(dim, newbornBundle.natalProfileV4, { isNurturing: true });
+      const combined = `${copy.titleCn} ${copy.archetype} ${copy.summary} ${copy.leverage} ${copy.watch}`;
+      expect(combined).not.toMatch(
+        /产品设计|咨询顾问|职场|涨薪|跳槽|老板|金融|创业|副业|择偶|伴侣|高客单|溢价|晋升/,
+      );
+    }
+
+    // Adult birth_year mode viewed in Simple Mode Act 3
+    const birthYearBundle = computeCosmosClientBundle(
+      { ...BEIJING_1988.input, hour: 16, minute: 30 },
+      {
+        referenceUtcIso: REF_2027,
+        transitMode: 'birth_year',
+      },
+    );
+    const birthYearAct3Html = renderToStaticMarkup(
+      createElement(RhythmTimelineSection, {
+        snapshot: birthYearBundle.snapshot,
+        rhythm: birthYearBundle.rhythmV3,
+        referenceUtcIso: REF_2027,
+        transitMode: 'birth_year',
+        viewMode: 'simple',
+        onChangeReferenceDate: () => {},
+        onChangeTransitMode: () => {},
+      }),
+    );
+    const birthYearAct3Text = birthYearAct3Html.replace(/<[^>]*>/g, ' ');
+    expect(birthYearAct3Text).toContain('出生首年');
+    expect(birthYearAct3Text).not.toContain('未来一年重点看哪几天');
+    expect(birthYearAct3Text).not.toContain('工作与事业节奏');
+    expect(birthYearAct3Text).not.toContain('财务与资源回报');
+    for (const w of birthYearBundle.rhythmV3.windows) {
+      const hint = buildPlainWindowFocusHint(w);
+      if (hint) {
+        expect(hint).not.toContain('工作与事业节奏');
+        expect(hint).not.toContain('财务与资源回报');
+      }
+    }
+  });
+
+  it('P1-4 & P2-1: eliminates all BaZi/ZiWei wealth leaks, awkward grammar, archaic words & every single 死 character in Minimalist Mode', () => {
+    const inputs = [
+      BEIJING_1988.input,
+      CASE_1988_1435,
+      CASE_1985_MALE,
+      HANGZHOU_1978.input,
+      CASE_1998_FOLLOW,
+      ...BIRTH_PRESETS.map((p) => p.input),
+    ];
+
+    for (const inp of inputs) {
+      const b = computeCosmosClientBundle(inp, {
+        referenceUtcIso: REF_2027,
+        transitMode: 'reference_year',
+      });
+      for (const dim of b.natalProfileV4.dimensions) {
+        const plain = toPlainNatalCardCopy(dim, b.natalProfileV4);
+        const all = `${plain.titleCn} ${plain.archetype} ${plain.summary} ${plain.leverage} ${plain.watch}`;
+        expect(all).not.toMatch(
+          /日主|透偏财|财旺入库|紫微财帛|紫微·|每笔偏财|你的对作息|更看重需要|深睡蓄液|靠作品变现\s*[·・]\s*作品变现|越压越稳\s*[·・]\s*越压越稳|死/,
+        );
+      }
+      for (const win of b.rhythmV3.windows) {
+        const allWin = [
+          win.oneLineVerdict,
+          ...win.doList,
+          ...win.avoidList,
+          ...win.energyList,
+        ]
+          .map(stripOccultActionText)
+          .join(' ');
+        expect(allWin).not.toContain('死');
+        expect(allWin).not.toContain('深睡蓄液');
+      }
+    }
+
+    // Default <App /> SSR visible text must have zero 死 character
+    const appText = renderToStaticMarkup(createElement(App))
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ');
+    expect(appText).not.toContain('死');
+  });
+
+  it('P2-2, P2-3, P2-4 & P2-5: updates index.html title, widens desktop selects, adds clickable pre-birth recovery actions & fixes dominant_one header', () => {
+    // P2-2: index.html title & og:title
+    const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    expect(indexHtml).toContain('<title>乾坤星穹 · 你的出生星空与年度指南</title>');
+    expect(indexHtml).toContain('property="og:title" content="乾坤星穹 · 你的出生星空与年度指南"');
+
+    // P2-3: desktop birth form select width generous enough for 1988年 / 15日 / 30分
+    const formCss = fs.readFileSync(
+      path.join(ROOT, 'src/components/BirthInputForm/BirthInputForm.css'),
+      'utf8',
+    );
+    expect(formCss).toMatch(/minmax\(9\dpx|minmax\(4\d\dpx/);
+
+    // P2-4a: pre-birth observation on 1988 chart (ref=1980) provides clickable recovery button
+    const preBirth1988 = computeCosmosClientBundle(BEIJING_1988.input, {
+      referenceUtcIso: '1980-01-01T00:00:00.000Z',
+      transitMode: 'reference_year',
+    });
+    const preBirthHtml = renderToStaticMarkup(
+      createElement(RhythmTimelineSection, {
+        snapshot: preBirth1988.snapshot,
+        rhythm: preBirth1988.rhythmV3,
+        referenceUtcIso: '1980-01-01T00:00:00.000Z',
+        transitMode: 'reference_year',
+        viewMode: 'simple',
+        onChangeReferenceDate: () => {},
+        onChangeTransitMode: () => {},
+      }),
+    );
+    expect(preBirthHtml).toMatch(/<button[^>]*>[^<]*切回今年[^<]*<\/button>/);
+
+    // P2-4b: future birth year 2090 provides clickable birth-year recovery button
+    const future2090 = computeCosmosClientBundle(CASE_2090_FUTURE, {
+      referenceUtcIso: REF_2027,
+      transitMode: 'reference_year',
+    });
+    const futureHtml = renderToStaticMarkup(
+      createElement(RhythmTimelineSection, {
+        snapshot: future2090.snapshot,
+        rhythm: future2090.rhythmV3,
+        referenceUtcIso: REF_2027,
+        transitMode: 'reference_year',
+        viewMode: 'simple',
+        onChangeReferenceDate: () => {},
+        onChangeTransitMode: () => {},
+      }),
+    );
+    expect(futureHtml).toMatch(/<button[^>]*>[^<]*出生首年[^<]*<\/button>/);
+
+    // P2-5: dominant_one (炎上专旺格) displays 极旺成势（顺旺泄秀为主）
+    const fourWu = computeCosmosClientBundle(CASE_1978_FOUR_WU, {
+      referenceUtcIso: REF_2027,
+      transitMode: 'reference_year',
+    });
+    const panelHtml = renderToStaticMarkup(
+      createElement(BalanceNeedPanel, {
+        balanceNeed: fourWu.snapshot.layer2.balanceNeed,
+        quantification: fourWu.snapshot.layer2.quantification,
+      }),
+    );
+    expect(panelHtml).toContain('极旺成势（顺旺泄秀为主）');
+    expect(panelHtml).not.toContain('极旺（忌再助长过亢）');
   });
 });

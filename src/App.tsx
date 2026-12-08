@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { BirthInput, SourceTag } from '../types/cosmos.schema';
 import { BirthInputForm } from './components/BirthInputForm/BirthInputForm';
-import { SolarSystem3DStage } from './components/Compass/SolarSystem3DStage';
+import {
+  SolarSystem3DStage,
+  type ProSolarStageMemory,
+} from './components/Compass/SolarSystem3DStage';
 import { LifeFireSection } from './components/LifeFire/LifeFireSection';
 import { SharePosterModal } from './components/Share/SharePosterModal';
 import { RhythmTimelineSection } from './components/Timeline/RhythmTimelineSection';
@@ -59,6 +62,7 @@ export const App: React.FC<AppProps> = ({ initialViewMode }) => {
   const [activeSavedProfileId, setActiveSavedProfileId] = useState<string | null>(null);
   const [shareCopyStatus, setShareCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [posterOpen, setPosterOpen] = useState<boolean>(false);
+  const [proSolarMemory, setProSolarMemory] = useState<ProSolarStageMemory | null>(null);
   const shareTimerRef = useRef<number | null>(null);
   const act2Ref = useRef<HTMLElement | null>(null);
 
@@ -264,7 +268,9 @@ export const App: React.FC<AppProps> = ({ initialViewMode }) => {
         </a>
         <a href="#act-3" className="act-nav-link">
           <span className="act-nav-num">三</span>
-          <span>{isSimple ? '今年关键期' : '时空流转'}</span>
+          <span>
+            {isSimple ? (transitMode === 'birth_year' ? '出生首年' : '今年关键期') : '时空流转'}
+          </span>
         </a>
       </nav>
 
@@ -337,6 +343,8 @@ export const App: React.FC<AppProps> = ({ initialViewMode }) => {
               snapshot={activeBundle.snapshot}
               generationNonce={generationNonce}
               viewMode="pro"
+              proMemory={proSolarMemory}
+              onProMemoryChange={setProSolarMemory}
             />
           )}
         </div>
@@ -364,6 +372,7 @@ export const App: React.FC<AppProps> = ({ initialViewMode }) => {
             lifeFire={activeBundle.lifeFireV3}
             natalProfile={activeBundle.natalProfileV4}
             currentFieldPercentages={activeBundle.currentFieldPercentages}
+            referenceUtcIso={activeBundle.referenceUtcIso}
             onOpenPoster={() => setPosterOpen(true)}
             viewMode={viewMode}
           />
@@ -377,7 +386,11 @@ export const App: React.FC<AppProps> = ({ initialViewMode }) => {
             <div className="act-title-group">
               <span className="act-index">三</span>
               <h2 id="act-3-title" className="act-title">
-                {isSimple ? '今年关键期' : '时空流转'}
+                {isSimple
+                  ? transitMode === 'birth_year'
+                    ? '出生首年关键期'
+                    : '今年关键期'
+                  : '时空流转'}
               </h2>
               {!isSimple && (
                 <p className="act-desc">

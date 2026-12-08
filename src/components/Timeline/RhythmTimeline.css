@@ -1861,6 +1861,47 @@
   gap: 5px;
 }
 
+.simple-rhythm-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.simple-rhythm-recover-pill {
+  appearance: none;
+  padding: 4px 11px;
+  min-height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(210, 174, 112, 0.46);
+  background: rgba(210, 174, 112, 0.12);
+  color: #f3dfb3;
+  font-size: 12px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+}
+
+.simple-rhythm-recover-pill:hover {
+  border-color: rgba(226, 188, 118, 0.78);
+  background: rgba(210, 174, 112, 0.22);
+}
+
+.simple-rhythm-recover-actions {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.simple-rhythm-recover-btn {
+  min-height: 40px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .simple-rhythm-title {
   margin: 2px 0 0;
   font-size: 22px;
@@ -1916,6 +1957,12 @@
   box-shadow: 0 6px 18px rgba(100, 191, 168, 0.14);
 }
 
+.simple-period-chip.is-breakthrough.active {
+  border-color: rgba(232, 194, 102, 0.74);
+  background: linear-gradient(155deg, rgba(232, 194, 102, 0.18), rgba(22, 20, 18, 0.96));
+  box-shadow: 0 6px 18px rgba(232, 194, 102, 0.15);
+}
+
 .simple-period-chip.is-caution.active {
   border-color: rgba(226, 157, 78, 0.72);
   background: linear-gradient(155deg, rgba(226, 157, 78, 0.18), rgba(22, 18, 22, 0.96));
@@ -1956,6 +2003,13 @@
   border: 1px solid rgba(100, 191, 168, 0.4);
 }
 
+.simple-period-stance.is-breakthrough,
+.simple-period-stance-pill.is-breakthrough {
+  color: #f6de95;
+  background: rgba(232, 194, 102, 0.16);
+  border: 1px solid rgba(232, 194, 102, 0.44);
+}
+
 .simple-period-stance.is-caution,
 .simple-period-stance-pill.is-caution {
   color: #f6c27c;
@@ -1983,6 +2037,11 @@
 .simple-period-hero.is-opportunity {
   border-color: rgba(100, 191, 168, 0.36);
   border-top: 3px solid #64bfa8;
+}
+
+.simple-period-hero.is-breakthrough {
+  border-color: rgba(232, 194, 102, 0.38);
+  border-top: 3px solid #e6c164;
 }
 
 .simple-period-hero.is-caution {

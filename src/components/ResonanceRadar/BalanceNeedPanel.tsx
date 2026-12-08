@@ -48,9 +48,12 @@ export const BalanceNeedPanel: React.FC<BalanceNeedPanelProps> = ({
   const specialPattern = balanceNeed.specialPattern;
   const isSpecialChart = Boolean(specialPattern && specialPattern.type !== 'regular');
 
-  const strengthDisplayLabel = balanceNeed.isExcessiveResource
-    ? '印重埋身（宜泄耗疏通）'
-    : STRENGTH_LABELS[balanceNeed.dayMasterStrength];
+  const strengthDisplayLabel =
+    specialPattern?.type === 'dominant_one'
+      ? '极旺成势（顺旺泄秀为主）'
+      : balanceNeed.isExcessiveResource
+        ? '印重埋身（宜泄耗疏通）'
+        : STRENGTH_LABELS[balanceNeed.dayMasterStrength];
 
   const guardrailReason = (() => {
     if (!rejectedMeta) return '';

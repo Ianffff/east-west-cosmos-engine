@@ -12,23 +12,47 @@ interface NatalBasicProfilePanelProps {
   balanceNeed?: BalanceNeedProfile;
   /** V5.1 global view mode ('simple' minimalist 3-card front-facing vs 'pro' full 8-dim observatory) */
   viewMode?: ViewMode;
+  /** P1-3: true when user is newborn/infant/child (<12 yrs) so Simple Mode uses nurturing growth copy */
+  isNurturing?: boolean;
 }
 
 export const NatalBasicProfilePanel: React.FC<NatalBasicProfilePanelProps> = ({
   profile,
   balanceNeed,
   viewMode = 'pro',
+  isNurturing = false,
 }) => {
   const isSimple = viewMode === 'simple';
   const [expandedIds, setExpandedIds] = useState<Set<NatalDimensionId>>(() => new Set());
   const [showAllSimpleDims, setShowAllSimpleDims] = useState<boolean>(false);
   const topSet = new Set<NatalDimensionId>(profile.topStrengthIds);
+
+  // P1-2: Hoist Expert Round-2 Special-Pattern Guard so BOTH Simple Mode (Spotlight 3 + Expand 8) and Pro Mode stay consistent
+  const sp = balanceNeed?.specialPattern;
+  const isSpecialChart = Boolean(sp && sp.type !== 'regular');
+  const guardedDimensions = profile.dimensions.map((dim) => {
+    if (!isSpecialChart || !sp || dim.id !== 'vitality') return dim;
+    return {
+      ...dim,
+      styleArchetype: /忌燥|重润/.test(dim.styleArchetype)
+        ? '顺势高燃 · 稳控节奏'
+        : dim.styleArchetype,
+      oneLineReadout: dim.oneLineReadout.replace(
+        /生于「(?:盛夏炎燥|寒湿|凉燥|温润|寒暖平和)」之令/,
+        `入「${sp.labelCn}」顺势格局`,
+      ),
+      classicalAnchors: dim.classicalAnchors.map((a) =>
+        a.replace(/\/(?:盛夏炎燥|寒湿|凉燥|温润|寒暖平和)\//, `/${sp.labelCn}/`),
+      ),
+    };
+  });
+
   // P2-2: Dynamically surface the user's two ★ 核心长板 cards into Row 1 while keeping remaining cards stable
   const orderedDimensions = [
     ...profile.topStrengthIds
-      .map((id) => profile.dimensions.find((d) => d.id === id))
+      .map((id) => guardedDimensions.find((d) => d.id === id))
       .filter((d): d is NonNullable<typeof d> => Boolean(d)),
-    ...profile.dimensions.filter((d) => !topSet.has(d.id)),
+    ...guardedDimensions.filter((d) => !topSet.has(d.id)),
   ];
   const allExpanded =
     orderedDimensions.length > 0 && expandedIds.size === orderedDimensions.length;
@@ -65,33 +89,41 @@ export const NatalBasicProfilePanel: React.FC<NatalBasicProfilePanelProps> = ({
   // V5.1 Simple Mode (Screen 2 · 我的核心特点):
   // Invert card structure: show 2 Core Strengths + 1 Growth Blindspot front-facing with direct leverage & watch advice!
   if (isSimple) {
-    const top1 = profile.dimensions.find((d) => d.id === profile.topStrengthIds[0]);
-    const top2 = profile.dimensions.find((d) => d.id === profile.topStrengthIds[1]);
+    const top1 = guardedDimensions.find((d) => d.id === profile.topStrengthIds[0]);
+    const top2 = guardedDimensions.find((d) => d.id === profile.topStrengthIds[1]);
     const blindspot =
-      profile.dimensions.find((d) => d.id === profile.growthFocusId && !topSet.has(d.id)) ??
+      guardedDimensions.find((d) => d.id === profile.growthFocusId && !topSet.has(d.id)) ??
       orderedDimensions[orderedDimensions.length - 1];
 
     const spotlightList = [
-      top1 ? { dim: top1, role: 'strength1' as const, badge: '★ 王牌天赋 ①' } : null,
-      top2 ? { dim: top2, role: 'strength2' as const, badge: '★ 王牌天赋 ②' } : null,
-      blindspot ? { dim: blindspot, role: 'blindspot' as const, badge: '⚑ 最需留意的盲区' } : null,
+      top1
+        ? { dim: top1, role: 'strength1' as const, badge: isNurturing ? '★ 成长潜质 ①' : '★ 王牌天赋 ①' }
+        : null,
+      top2
+        ? { dim: top2, role: 'strength2' as const, badge: isNurturing ? '★ 成长潜质 ②' : '★ 王牌天赋 ②' }
+        : null,
+      blindspot
+        ? { dim: blindspot, role: 'blindspot' as const, badge: isNurturing ? '⚑ 照护留意点' : '⚑ 最需留意的盲区' }
+        : null,
     ].filter((item): item is NonNullable<typeof item> => Boolean(item));
 
     const spotlightIds = new Set<NatalDimensionId>(spotlightList.map((item) => item.dim.id));
     const remainingDims = orderedDimensions.filter((d) => !spotlightIds.has(d.id));
 
     return (
-      <section className="simple-traits-section" aria-label="我的核心特点">
+      <section className="simple-traits-section" aria-label={isNurturing ? '宝宝成长特点' : '我的核心特点'}>
         <div className="simple-section-head">
-          <h3 className="serif simple-section-title">我的核心特点</h3>
+          <h3 className="serif simple-section-title">{isNurturing ? '宝宝成长特点' : '我的核心特点'}</h3>
           <p className="simple-section-sub">
-            先抓住你最突出的 2 项王牌天赋和 1 个最容易踩的盲区，直接照着用就行
+            {isNurturing
+              ? '先抓住宝宝最鲜明的 2 项成长潜质和 1 个最需留意的照护细节，日常陪伴更省心'
+              : '先抓住你最突出的 2 项王牌天赋和 1 个最容易踩的盲区，直接照着用就行'}
           </p>
         </div>
 
         <div className="simple-traits-grid">
           {spotlightList.map(({ dim, role, badge }) => {
-            const plain = toPlainNatalCardCopy(dim, profile);
+            const plain = toPlainNatalCardCopy(dim, profile, { isNurturing });
             const isBlindspot = role === 'blindspot';
             return (
               <article
@@ -114,11 +146,11 @@ export const NatalBasicProfilePanel: React.FC<NatalBasicProfilePanelProps> = ({
 
                 <div className="simple-trait-advice-list">
                   <div className="simple-trait-advice is-do">
-                    <span className="simple-advice-k">✓ 怎么发挥</span>
+                    <span className="simple-advice-k">{isNurturing ? '✓ 陪伴引导' : '✓ 怎么发挥'}</span>
                     <p>{plain.leverage}</p>
                   </div>
                   <div className="simple-trait-advice is-watch">
-                    <span className="simple-advice-k">⚠ 注意盲区</span>
+                    <span className="simple-advice-k">{isNurturing ? '⚠ 照护提醒' : '⚠ 注意盲区'}</span>
                     <p>{plain.watch}</p>
                   </div>
                 </div>
@@ -143,7 +175,7 @@ export const NatalBasicProfilePanel: React.FC<NatalBasicProfilePanelProps> = ({
             {showAllSimpleDims && (
               <div className="simple-traits-grid simple-traits-more-grid">
                 {remainingDims.map((dim) => {
-                  const plain = toPlainNatalCardCopy(dim, profile);
+                  const plain = toPlainNatalCardCopy(dim, profile, { isNurturing });
                   return (
                     <article
                       key={`more-${dim.id}`}
@@ -160,11 +192,11 @@ export const NatalBasicProfilePanel: React.FC<NatalBasicProfilePanelProps> = ({
                       <p className="simple-trait-summary">{plain.summary}</p>
                       <div className="simple-trait-advice-list">
                         <div className="simple-trait-advice is-do">
-                          <span className="simple-advice-k">✓ 怎么发挥</span>
+                          <span className="simple-advice-k">{isNurturing ? '✓ 陪伴引导' : '✓ 怎么发挥'}</span>
                           <p>{plain.leverage}</p>
                         </div>
                         <div className="simple-trait-advice is-watch">
-                          <span className="simple-advice-k">⚠ 注意盲区</span>
+                          <span className="simple-advice-k">{isNurturing ? '⚠ 照护提醒' : '⚠ 注意盲区'}</span>
                           <p>{plain.watch}</p>
                         </div>
                       </div>
@@ -179,9 +211,6 @@ export const NatalBasicProfilePanel: React.FC<NatalBasicProfilePanelProps> = ({
     );
   }
 
-  // Expert Round-2 Guard: Suppress misleading regular seasonal "盛夏炎燥" label on Special Patterns (从格 / 专旺格 / 化气格)
-  const sp = balanceNeed?.specialPattern;
-  const isSpecialChart = Boolean(sp && sp.type !== 'regular');
   const strengthClimateDisplay =
     isSpecialChart && sp && balanceNeed
       ? `${sp.labelCn}（顺势取喜 · 喜${balanceNeed.favorableElements.map((e) => WUXING_META[e].cn).join('、')}）`
@@ -242,23 +271,6 @@ export const NatalBasicProfilePanel: React.FC<NatalBasicProfilePanelProps> = ({
         {orderedDimensions.map((dim) => {
           const isTop = topSet.has(dim.id);
           const isOpen = expandedIds.has(dim.id);
-          const displayArchetype =
-            isSpecialChart && sp && dim.id === 'vitality' && /忌燥|重润/.test(dim.styleArchetype)
-              ? '顺势高燃 · 稳控节奏'
-              : dim.styleArchetype;
-          const displayReadout =
-            isSpecialChart && sp && dim.id === 'vitality'
-              ? dim.oneLineReadout.replace(
-                  /生于「(?:盛夏炎燥|寒湿|凉燥|温润|寒暖平和)」之令/,
-                  `入「${sp.labelCn}」顺势格局`,
-                )
-              : dim.oneLineReadout;
-          const displayAnchors =
-            isSpecialChart && sp && dim.id === 'vitality'
-              ? dim.classicalAnchors.map((a) =>
-                  a.replace(/\/(?:盛夏炎燥|寒湿|凉燥|温润|寒暖平和)\//, `/${sp.labelCn}/`),
-                )
-              : dim.classicalAnchors;
           return (
             <article
               key={dim.id}
@@ -289,11 +301,11 @@ export const NatalBasicProfilePanel: React.FC<NatalBasicProfilePanelProps> = ({
                 />
               </div>
 
-              <div className="natal-dim-archetype">{displayArchetype}</div>
-              <p className="natal-dim-readout">{displayReadout}</p>
+              <div className="natal-dim-archetype">{dim.styleArchetype}</div>
+              <p className="natal-dim-readout">{dim.oneLineReadout}</p>
 
               <div className="natal-dim-anchors">
-                {displayAnchors.map((anchor, idx) => (
+                {dim.classicalAnchors.map((anchor, idx) => (
                   <span key={`${dim.id}-anc-${idx}`} className="natal-anchor-pill">
                     {anchor}
                   </span>
