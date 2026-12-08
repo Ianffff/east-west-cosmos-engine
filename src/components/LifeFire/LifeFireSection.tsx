@@ -6,6 +6,7 @@ import type {
   WuXing,
 } from '../../../types/cosmos.schema';
 import { WUXING_META, WUXING_ORDER } from '../../ui/cosmosClient';
+import { buildPlainLifeFirePortrait, type ViewMode } from '../../ui/plainLanguage';
 import { BaZiPillarsCard } from '../ResonanceRadar/BaZiPillarsCard';
 import { BalanceNeedPanel } from '../ResonanceRadar/BalanceNeedPanel';
 import { PlanetResonanceBars } from '../ResonanceRadar/PlanetResonanceBars';
@@ -20,6 +21,8 @@ interface LifeFireSectionProps {
   natalProfile?: PersonalNatalProfileV4;
   currentFieldPercentages: Record<WuXing, number> | null;
   onOpenPoster?: () => void;
+  /** V5.1 global view mode ('simple' Screen 1+2 plain-language flow vs 'pro' full observatory) */
+  viewMode?: ViewMode;
 }
 
 export const LifeFireSection: React.FC<LifeFireSectionProps> = ({
@@ -28,10 +31,60 @@ export const LifeFireSection: React.FC<LifeFireSectionProps> = ({
   natalProfile,
   currentFieldPercentages,
   onOpenPoster,
+  viewMode = 'pro',
 }) => {
+  const isSimple = viewMode === 'simple';
   const [showDetails, setShowDetails] = useState<boolean>(false);
   const { bazi, quantification, resonanceProfiles, balanceNeed, wheelAlignment } = snapshot.layer2;
   const { layerBreakdown } = quantification;
+
+  if (isSimple && natalProfile) {
+    const plain = buildPlainLifeFirePortrait(snapshot, lifeFire, natalProfile);
+    return (
+      <div className="simple-identity-flow">
+        {/* Screen 1: 我是谁 — Pure 4D Life Fire + Persona Title + 3 Plain Tags + <=60-char Portrait + Share Poster CTA */}
+        <div className="simple-hero-card">
+          <div className="simple-hero-canvas-col">
+            <LifeFire4DCanvas signature={lifeFire} minimal />
+          </div>
+          <div className="simple-hero-copy-col">
+            <span className="simple-hero-kicker">你的专属能量图腾</span>
+            <h3 className="serif simple-hero-title">{lifeFire.title}</h3>
+            <div className="simple-hero-tags" aria-label="核心性格标签">
+              {plain.traitTags.map((tag, idx) => (
+                <span
+                  key={`tag-${idx}`}
+                  className={`simple-hero-tag ${idx === 0 ? 'is-primary' : ''}`}
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+            <p className="simple-hero-portrait">{plain.shortPortrait}</p>
+            {onOpenPoster && (
+              <div className="simple-hero-actions">
+                <button
+                  type="button"
+                  className="obs-btn simple-poster-primary-btn"
+                  onClick={onOpenPoster}
+                >
+                  ✦ 生成我的专属分享海报
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Screen 2: 我的核心特点 — 2 Core Strengths + 1 Blindspot Front-Facing */}
+        <NatalBasicProfilePanel
+          key={`simple-${lifeFire.fingerprintCode}`}
+          profile={natalProfile}
+          balanceNeed={balanceNeed}
+          viewMode="simple"
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="obs-panel obs-panel-bronze lifefire-root">
@@ -93,7 +146,12 @@ export const LifeFireSection: React.FC<LifeFireSectionProps> = ({
 
         {/* V4.2 Personal Natal Basic Profile (Identity Card + 8-Dimension Energy Grid) */}
         {natalProfile && (
-          <NatalBasicProfilePanel key={lifeFire.fingerprintCode} profile={natalProfile} />
+          <NatalBasicProfilePanel
+            key={lifeFire.fingerprintCode}
+            profile={natalProfile}
+            balanceNeed={balanceNeed}
+            viewMode="pro"
+          />
         )}
 
         {/* Collapsible Expert Details Drawer (BaZi Pillars, 4-Layer Quantification, Resonance & Balance) */}

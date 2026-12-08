@@ -6,6 +6,7 @@ import type {
   SeasonalClimate,
 } from '../../../types/cosmos.schema';
 import { WUXING_META, WUXING_ORDER } from '../../ui/cosmosClient';
+import { formatSpecialPatternClimateLabel } from '../../ui/plainLanguage';
 
 interface BalanceNeedPanelProps {
   balanceNeed: BalanceNeedProfile;
@@ -103,9 +104,12 @@ export const BalanceNeedPanel: React.FC<BalanceNeedPanelProps> = ({
           </div>
 
           <div className="climate-metric-box">
-            <span className="climate-metric-label">月令季节气候</span>
+            <span className="climate-metric-label">
+              {isSpecialChart ? '特殊格局取喜原则' : '月令季节气候'}
+            </span>
             <span className="climate-metric-val">
-              {CLIMATE_LABELS[balanceNeed.seasonalClimate]}
+              {formatSpecialPatternClimateLabel(balanceNeed) ??
+                CLIMATE_LABELS[balanceNeed.seasonalClimate]}
             </span>
             <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
               {balanceNeed.climateNote}

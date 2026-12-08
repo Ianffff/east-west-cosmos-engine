@@ -536,6 +536,326 @@
   padding-top: 8px;
 }
 
+/* ==========================================================================
+   Phase 2 (V5.1): Minimalist Plain-Language Identity Hero & Inverted Trait Cards
+   ========================================================================== */
+.simple-identity-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.simple-hero-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 22px;
+  padding: 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(210, 174, 112, 0.36);
+  background:
+    radial-gradient(circle at 22% 35%, rgba(210, 174, 112, 0.1), transparent 58%),
+    linear-gradient(155deg, rgba(20, 24, 33, 0.96), rgba(11, 14, 20, 0.98));
+  box-shadow: var(--shadow-panel);
+  align-items: center;
+}
+
+.simple-hero-canvas-col {
+  min-width: 0;
+}
+
+.lifefire-stage-minimal {
+  height: 330px;
+}
+
+.simple-hero-copy-col {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+  padding: 6px 6px 6px 2px;
+}
+
+.simple-section-kicker {
+  display: inline-flex;
+  align-self: flex-start;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: #dfc18a;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(210, 174, 112, 0.12);
+  border: 1px solid rgba(210, 174, 112, 0.32);
+}
+
+.simple-hero-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  color: #f8f0df;
+}
+
+.simple-hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.simple-hero-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #f3e4c3;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(236, 229, 213, 0.2);
+}
+
+.simple-hero-portrait {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.75;
+  color: #e9e1d2;
+}
+
+.simple-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.simple-poster-primary-btn {
+  min-height: 46px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  border-color: rgba(226, 188, 118, 0.72);
+  background: linear-gradient(135deg, rgba(226, 188, 118, 0.26), rgba(168, 128, 62, 0.18));
+  color: #fff6e3;
+  box-shadow: 0 6px 20px rgba(210, 174, 112, 0.16);
+}
+
+.simple-poster-primary-btn:hover {
+  border-color: rgba(242, 206, 136, 0.92);
+  background: linear-gradient(135deg, rgba(234, 196, 128, 0.34), rgba(178, 138, 70, 0.24));
+}
+
+/* Screen 2: Inverted Core Traits Cards (2 Wangpai Strengths + 1 Blindspot) */
+.simple-traits-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(236, 229, 213, 0.14);
+  background: linear-gradient(180deg, rgba(18, 22, 31, 0.94), rgba(12, 15, 22, 0.96));
+  box-shadow: var(--shadow-panel);
+}
+
+.simple-traits-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.simple-traits-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: #f6eedc;
+}
+
+.simple-traits-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.simple-traits-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.simple-trait-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 15px 15px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(236, 229, 213, 0.14);
+  border-top: 2.5px solid var(--dim-accent, #d2ae70);
+  background: rgba(10, 13, 20, 0.78);
+  min-width: 0;
+}
+
+.simple-trait-card.is-strength {
+  border-color: rgba(100, 191, 168, 0.28);
+  border-top-color: #64bfa8;
+  background: linear-gradient(180deg, rgba(100, 191, 168, 0.08) 0%, rgba(10, 14, 21, 0.9) 34%);
+}
+
+.simple-trait-card.is-blindspot {
+  border-color: rgba(226, 157, 78, 0.34);
+  border-top-color: #e29d4e;
+  background: linear-gradient(180deg, rgba(226, 157, 78, 0.09) 0%, rgba(15, 13, 18, 0.92) 34%);
+}
+
+.simple-trait-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.simple-trait-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.simple-trait-badge.badge-strength {
+  color: #84e0c7;
+  background: rgba(100, 191, 168, 0.16);
+  border: 1px solid rgba(100, 191, 168, 0.38);
+}
+
+.simple-trait-badge.badge-blindspot {
+  color: #f4be78;
+  background: rgba(226, 157, 78, 0.16);
+  border: 1px solid rgba(226, 157, 78, 0.42);
+}
+
+.simple-trait-badge.badge-neutral {
+  color: #cfd8e3;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(236, 229, 213, 0.16);
+}
+
+.simple-trait-arch {
+  font-size: 11.5px;
+  color: #dfcb9f;
+}
+
+.simple-trait-name {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: #f7f0e0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.simple-trait-summary {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.66;
+  color: #dfd7c6;
+}
+
+.simple-trait-advice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.simple-trait-advice {
+  padding: 9px 10px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.simple-trait-advice.is-do {
+  background: rgba(100, 191, 168, 0.09);
+  border: 1px solid rgba(100, 191, 168, 0.22);
+}
+
+.simple-trait-advice.is-watch {
+  background: rgba(226, 157, 78, 0.09);
+  border: 1px solid rgba(226, 157, 78, 0.24);
+}
+
+.simple-advice-k {
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.simple-trait-advice.is-do .simple-advice-k {
+  color: #7cd6bf;
+}
+
+.simple-trait-advice.is-watch .simple-advice-k {
+  color: #f0b56a;
+}
+
+.simple-trait-advice p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.62;
+  color: #e6dfd0;
+}
+
+.simple-traits-more-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 4px;
+}
+
+.simple-traits-more-btn {
+  appearance: none;
+  align-self: center;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(210, 174, 112, 0.34);
+  background: rgba(210, 174, 112, 0.08);
+  color: #e8cfa0;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.simple-traits-more-btn:hover {
+  background: rgba(210, 174, 112, 0.16);
+  border-color: rgba(210, 174, 112, 0.6);
+}
+
+.simple-traits-more-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .simple-hero-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px;
+    gap: 16px;
+  }
+  .simple-traits-grid,
+  .simple-traits-more-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Collapsible Details Drawer */
 .lifefire-details-drawer {
   display: flex;
@@ -645,5 +965,23 @@
   }
   .natal-anchor-pill {
     white-space: normal;
+  }
+  .lifefire-stage-minimal {
+    height: 290px;
+  }
+  .simple-hero-title {
+    font-size: 22.5px;
+  }
+  .simple-hero-portrait {
+    font-size: 15px;
+  }
+  .simple-poster-primary-btn {
+    width: 100%;
+  }
+  .simple-traits-section {
+    padding: 14px 12px;
+  }
+  .simple-traits-more-btn {
+    width: 100%;
   }
 }

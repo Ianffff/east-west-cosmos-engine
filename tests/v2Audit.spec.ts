@@ -29,7 +29,7 @@ describe('V2 independent city audit', () => {
 });
 
 it('uses public source labels instead of internal layer and payload names in the default interface', () => {
-  const markup = renderToStaticMarkup(createElement(App));
+  const markup = renderToStaticMarkup(createElement(App, { initialViewMode: 'pro' }));
   const visibleText = markup.replace(/<[^>]*>/g, ' ');
 
   expect(visibleText).toContain('[物理观测]');

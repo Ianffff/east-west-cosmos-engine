@@ -3,6 +3,8 @@ import type { LifeFireSignatureV3, WuXing } from '../../../types/cosmos.schema';
 
 interface LifeFire4DCanvasProps {
   signature: LifeFireSignatureV3;
+  /** V5.1: Minimalist mode hides technical topological fingerprint & aspect-count HUD */
+  minimal?: boolean;
 }
 
 const WX_RGB: Record<WuXing, readonly [number, number, number]> = {
@@ -260,7 +262,10 @@ function traceSmoothCubicSpan(
   }
 }
 
-export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature }) => {
+export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({
+  signature,
+  minimal = false,
+}) => {
   const frameRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [touchRotateEnabled, setTouchRotateEnabled] = useState<boolean>(false);
@@ -812,21 +817,23 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
         aria-label={`四维生命之火极光曲线动态场：${signature.title}`}
       />
 
-      <div className="lifefire-hud-tl">
-        <span
-          className="lifefire-fp-pill mono"
-          title={`唯一拓扑指纹 · ${signature.fingerprintCode}`}
-        >
-          <span className="lifefire-fp-label">✦ 唯一拓扑指纹</span>
-          <span className="lifefire-fp-sep" aria-hidden="true">
-            ·
+      {!minimal && (
+        <div className="lifefire-hud-tl">
+          <span
+            className="lifefire-fp-pill mono"
+            title={`唯一拓扑指纹 · ${signature.fingerprintCode}`}
+          >
+            <span className="lifefire-fp-label">✦ 唯一拓扑指纹</span>
+            <span className="lifefire-fp-sep" aria-hidden="true">
+              ·
+            </span>
+            <span className="lifefire-fp-code">{signature.fingerprintCode}</span>
           </span>
-          <span className="lifefire-fp-code">{signature.fingerprintCode}</span>
-        </span>
-        <span className="lifefire-aspect-note">
-          星阵相位：{signature.aspectHarmonyCount} 和谐 · {signature.aspectTensionCount} 张力
-        </span>
-      </div>
+          <span className="lifefire-aspect-note">
+            星阵相位：{signature.aspectHarmonyCount} 和谐 · {signature.aspectTensionCount} 张力
+          </span>
+        </div>
+      )}
 
       <button
         type="button"
@@ -842,7 +849,13 @@ export const LifeFire4DCanvas: React.FC<LifeFire4DCanvasProps> = ({ signature })
       </button>
 
       <div className="lifefire-hud-btm" role="status" aria-live="polite">
-        {touchRotateEnabled ? (
+        {minimal ? (
+          touchRotateEnabled ? (
+            <span>已开启旋转 · 拖动画面欣赏你的专属图腾</span>
+          ) : (
+            <span>点右上角可旋转视角 · 每一团星火都因你而独一无二</span>
+          )
+        ) : touchRotateEnabled ? (
           <>
             <span className="lifefire-hint-desktop">
               已开启拖拽旋转 · 拖动画面探索四维流形（再次点击右上角恢复页面滑动）

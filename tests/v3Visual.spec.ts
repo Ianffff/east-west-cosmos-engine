@@ -174,7 +174,7 @@ describe('V3 Visual Redesign TDD Suite', () => {
   });
 
   it('Full App V3: renders calm 3-act structure (生命初始化 / 生命之火 / 时空流转) with zero legacy 2D/Cosmology bloat, zero code jargon, and all 3 public source tags', () => {
-    const markup = renderToStaticMarkup(createElement(App));
+    const markup = renderToStaticMarkup(createElement(App, { initialViewMode: 'pro' }));
     const visibleText = markup.replace(/<[^>]*>/g, ' ');
 
     expect(visibleText).toContain('生命初始化');

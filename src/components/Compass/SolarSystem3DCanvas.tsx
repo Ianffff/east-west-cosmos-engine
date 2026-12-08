@@ -19,6 +19,8 @@ export interface SolarSystem3DCanvasProps {
   wheelAlignment: EastWestWheelAlignment;
   selectedBody: SolarSystemBodyId | null;
   onSelectBody: (body: SolarSystemBodyId) => void;
+  /** V5.1: Minimalist visual easter egg hides camera preset control strip */
+  compact?: boolean;
 }
 
 const ORBIT_PLANETS: readonly Exclude<SolarSystemBodyId, 'Sun' | 'Moon'>[] = [
@@ -719,6 +721,7 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
   ephemeris,
   selectedBody,
   onSelectBody,
+  compact = false,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [cameraPreset, setCameraPreset] = useState<SolarSystemCameraPreset>('panorama45');
@@ -1299,20 +1302,22 @@ export const SolarSystem3DCanvas: React.FC<SolarSystem3DCanvasProps> = ({
   );
 
   return (
-    <div className="solar-3d-shell">
+    <div className={`solar-3d-shell ${compact ? 'solar-3d-shell-compact' : ''}`}>
       <div className="solar-3d-controls">
-        <div className="seg-group" role="group" aria-label="3D 太阳系视角预设">
-          {(Object.keys(CAMERA_PRESETS) as SolarSystemCameraPreset[]).map((key) => (
-            <button
-              key={key}
-              type="button"
-              className={`seg-btn ${cameraPreset === key ? 'active' : ''}`}
-              onClick={() => handleSelectPreset(key)}
-            >
-              {CAMERA_PRESETS[key].label}
-            </button>
-          ))}
-        </div>
+        {!compact && (
+          <div className="seg-group" role="group" aria-label="3D 太阳系视角预设">
+            {(Object.keys(CAMERA_PRESETS) as SolarSystemCameraPreset[]).map((key) => (
+              <button
+                key={key}
+                type="button"
+                className={`seg-btn ${cameraPreset === key ? 'active' : ''}`}
+                onClick={() => handleSelectPreset(key)}
+              >
+                {CAMERA_PRESETS[key].label}
+              </button>
+            ))}
+          </div>
+        )}
 
         <button
           type="button"

@@ -13,6 +13,7 @@ import {
   type BirthPreset,
 } from '../../ui/cosmosClient';
 import { formatProfileChipMeta, type SavedBirthProfile } from '../../ui/savedProfiles';
+import { buildPlainTstHint, type ViewMode } from '../../ui/plainLanguage';
 import {
   HOUR_SHICHEN_OPTIONS,
   INITIAL_SUGGESTION_INDEX,
@@ -36,6 +37,10 @@ import './BirthInputForm.css';
 
 const YEAR_OPTIONS: readonly number[] = Array.from({ length: 201 }, (_, i) => 1900 + i);
 const MONTH_OPTIONS: readonly number[] = Array.from({ length: 12 }, (_, i) => i + 1);
+const HOUR_SIMPLE_OPTIONS: readonly { value: number; label: string }[] = Array.from(
+  { length: 24 },
+  (_, h) => ({ value: h, label: `${String(h).padStart(2, '0')}点` }),
+);
 const MINUTE_OPTIONS: readonly number[] = Array.from({ length: 60 }, (_, i) => i);
 
 interface BirthInputFormProps {
@@ -54,6 +59,8 @@ interface BirthInputFormProps {
   onSelectSavedProfile?: (profile: SavedBirthProfile) => void;
   onSaveCurrentProfile?: (label: string, input: BirthInput) => void;
   onDeleteSavedProfile?: (id: string) => void;
+  /** V5.1 global view mode ('simple' minimalist vs 'pro' observatory; standalone defaults to 'pro') */
+  viewMode?: ViewMode;
 }
 
 function coordsDifferFromCity(input: BirthInput, city: CityCatalogEntry | null): boolean {
@@ -76,7 +83,9 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
   onSelectSavedProfile,
   onSaveCurrentProfile,
   onDeleteSavedProfile,
+  viewMode = 'pro',
 }) => {
+  const isSimple = viewMode === 'simple';
   const [draft, setDraft] = useState<BirthInput>(value);
   const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
   const [activeSuggestionIdx, setActiveSuggestionIdx] = useState<number>(INITIAL_SUGGESTION_INDEX);
@@ -722,13 +731,14 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
 
   const time = layer1?.time;
   const horizon = layer1?.horizon;
+  const simpleTstHint = isSimple ? buildPlainTstHint(layer1) : null;
 
   return (
-    <div className="obs-panel obs-panel-bronze">
+    <div className={`obs-panel obs-panel-bronze ${isSimple ? 'birth-form-simple' : ''}`}>
       <div className="obs-panel-header">
         <div className="obs-panel-title">
-          <span>出生时空录入</span>
-          <span className="layer-badge layer-badge-1">物理观测入口</span>
+          <span>{isSimple ? '输入你的出生信息' : '出生时空录入'}</span>
+          {!isSimple && <span className="layer-badge layer-badge-1">物理观测入口</span>}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           <button
@@ -754,8 +764,10 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
             aria-expanded={showPresets}
           >
             {showPresets
-              ? '收起体验档案'
-              : `切换典型案例${activePreset ? ` · ${activePreset.label.split(' · ')[0]}` : ''}`}
+              ? '收起示例'
+              : isSimple
+                ? '看看示例'
+                : `切换典型案例${activePreset ? ` · ${activePreset.label.split(' · ')[0]}` : ''}`}
           </button>
         </div>
       </div>
@@ -766,7 +778,9 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
           <div className="birth-demo-banner" role="status">
             <span className="pill-tag pill-bronze">当前为示例</span>
             <span>
-              当前展示为示例案例（{activePreset.label}），请输入你的生辰与城市并点击「生成星穹图谱」。
+              {isSimple
+                ? '当前展示为示例案例，请输入你的出生信息并点击「生成我的专属画像」。'
+                : `当前展示为示例案例（${activePreset.label}），请输入你的生辰与城市并点击「生成星穹图谱」。`}
             </span>
           </div>
         )}
@@ -952,7 +966,7 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
 
               <div className="obs-field">
                 <label htmlFor="birth-hour">
-                  <span>时辰</span>
+                  <span>{isSimple ? '时' : '时辰'}</span>
                 </label>
                 <select
                   id="birth-hour"
@@ -960,7 +974,7 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                   value={draft.hour}
                   onChange={(e) => updateDateSelectField('hour', e.target.value)}
                 >
-                  {HOUR_SHICHEN_OPTIONS.map((opt) => (
+                  {(isSimple ? HOUR_SIMPLE_OPTIONS : HOUR_SHICHEN_OPTIONS).map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
                     </option>
@@ -994,9 +1008,11 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                   出生地点
                 </label>
                 <span className="city-label-right">
-                  <span className="coord-inline-badge mono">
-                    {formatCoordPair(draft.latitude, draft.longitude)}
-                  </span>
+                  {!isSimple && (
+                    <span className="coord-inline-badge mono">
+                      {formatCoordPair(draft.latitude, draft.longitude)}
+                    </span>
+                  )}
                   <button
                     type="button"
                     className={`city-mode-switch-btn ${cityInputMode === 'picker' ? 'prominent-search' : ''}`}
@@ -1130,7 +1146,7 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                   {draft.ianaTimezoneOverride?.trim() ? ` · ${draft.ianaTimezoneOverride.trim()}` : ''}），提交时不会被城市检索覆盖
                 </span>
               ) : matchedCity ? (
-                <span className="city-match-hint">{formatCityMatchHint(matchedCity)}</span>
+                !isSimple && <span className="city-match-hint">{formatCityMatchHint(matchedCity)}</span>
               ) : isUnmatchedLocation ? (
                 <div className="city-unmatched-notice" role="status">
                   <span>
@@ -1159,7 +1175,7 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
             {/* Gender + Primary Submit */}
             <div className="birth-gender-submit">
               <div className="obs-field birth-gender-field">
-                <span className="field-caption">性别（大运顺逆）</span>
+                <span className="field-caption">{isSimple ? '性别' : '性别（大运顺逆）'}</span>
                 <div className="seg-group" role="radiogroup" aria-label="性别">
                   <button
                     type="button"
@@ -1190,22 +1206,22 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                 {submitPhase === 'calibrating' && !errorMessage ? (
                   <>
                     <span className="birth-btn-spinner" aria-hidden="true">✦</span>
-                    <span>正在校准星穹…</span>
+                    <span>{isSimple ? '正在生成画像…' : '正在校准星穹…'}</span>
                   </>
                 ) : submitPhase === 'done' && !errorMessage ? (
                   <>
                     <span aria-hidden="true">✓</span>
-                    <span>星穹图谱已更新</span>
+                    <span>{isSimple ? '专属画像已更新' : '星穹图谱已更新'}</span>
                   </>
                 ) : (
-                  <span>生成星穹图谱</span>
+                  <span>{isSimple ? '生成我的专属画像' : '生成星穹图谱'}</span>
                 )}
               </button>
             </div>
           </div>
 
           {/* Contextual Gentle Notice for Late Zi Hour / DST Fold */}
-          {needsCalendarAttention && !showAdvanced && (
+          {!isSimple && needsCalendarAttention && !showAdvanced && (
             <div className="calendar-attention-bar" role="status">
               <span>
                 {isLateZiHour
@@ -1232,8 +1248,12 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
             >
               <span>
                 {showAdvanced
-                  ? '▾ 收起高级历法校准'
-                  : '▸ 高级历法校准（经纬度微调、晚子时流派与夏令时折返）'}
+                  ? isSimple
+                    ? '▾ 收起位置与时间微调'
+                    : '▾ 收起高级历法校准'
+                  : isSimple
+                    ? '▸ 找不到城市？手动微调位置或时间'
+                    : '▸ 高级历法校准（经纬度微调、晚子时流派与夏令时折返）'}
               </span>
               {(needsCalendarAttention || isUnmatchedLocation) && !showAdvanced && (
                 <span className="pill-tag pill-amber">建议核对</span>
@@ -1462,8 +1482,15 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
           </div>
         )}
 
-        {/* Collapsed Physical Time Telemetry Summary (4 engineering cards tucked behind progressive disclosure) */}
-        {time && horizon && (
+        {/* Simple Mode: Gentle 1-line True Solar Time explanation ONLY when offset >= 15m or DST active */}
+        {isSimple && simpleTstHint && (
+          <p className="simple-tst-hint" role="note">
+            {simpleTstHint}
+          </p>
+        )}
+
+        {/* Pro Mode: Collapsed Physical Time Telemetry Summary (4 engineering cards tucked behind progressive disclosure) */}
+        {!isSimple && time && horizon && (
           <details className="evidence-strip evidence-details" aria-label="出生时刻天文校准实证">
             <summary className="evidence-summary-bar">
               <div className="evidence-summary-main">

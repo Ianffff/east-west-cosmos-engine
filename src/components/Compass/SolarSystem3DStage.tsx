@@ -12,6 +12,7 @@ import {
   computeShiftedCompassState,
   formatUtcShort,
 } from '../../ui/cosmosClient';
+import { buildPlainBirthSkyCaption, type ViewMode } from '../../ui/plainLanguage';
 import './SolarSystem3D.css';
 
 // Strictly lazy-loaded so Three.js splits cleanly out of the initial main bundle.
@@ -23,6 +24,8 @@ type SliderScale = 'hours' | 'days';
 interface SolarSystem3DStageProps {
   snapshot: CosmosSnapshot;
   generationNonce?: number;
+  /** V5.1 global view mode ('simple' renders pure visual easter egg; 'pro' renders full observatory) */
+  viewMode?: ViewMode;
 }
 
 const OUTER_PLANET_IDS: readonly GeocentricBodyId[] = ['Uranus', 'Neptune', 'Pluto'];
@@ -30,7 +33,9 @@ const OUTER_PLANET_IDS: readonly GeocentricBodyId[] = ['Uranus', 'Neptune', 'Plu
 export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({
   snapshot,
   generationNonce = 0,
+  viewMode = 'pro',
 }) => {
+  const isSimple = viewMode === 'simple';
   const [sliderScale, setSliderScale] = useState<SliderScale>('days');
   const [offsetHours, setOffsetHours] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -40,7 +45,7 @@ export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({
   const stageRootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (generationNonce <= 0 || typeof window === 'undefined') return undefined;
+    if (isSimple || generationNonce <= 0 || typeof window === 'undefined') return undefined;
     setJustUpdatedPulse(true);
     const scrollTimer = window.setTimeout(() => {
       const el = stageRootRef.current;
@@ -127,6 +132,40 @@ export const SolarSystem3DStage: React.FC<SolarSystem3DStageProps> = ({
     selectedBody && selectedBody !== 'Earth'
       ? macroEraContext.outerPlanetsEraLayer.find((op) => op.body === selectedBody) ?? null
       : null;
+
+  if (isSimple) {
+    const plainSkyCaption = buildPlainBirthSkyCaption(snapshot);
+    return (
+      <section
+        id="solar-3d-easter-egg"
+        className="simple-easter-egg-card"
+        aria-label="出生时刻太阳系行星视觉彩蛋"
+      >
+        <div className="simple-easter-head">
+          <h3 className="serif simple-easter-title">
+            🌌 看看你出生那一刻，太阳系行星长什么样
+          </h3>
+          <p className="simple-easter-caption">{plainSkyCaption}</p>
+        </div>
+
+        <Suspense
+          fallback={
+            <div className="solar-3d-loading" role="status">
+              正在点亮你的出生星空…
+            </div>
+          }
+        >
+          <SolarSystem3DCanvas
+            ephemeris={activeEphemeris}
+            wheelAlignment={activeWheel}
+            selectedBody={selectedBody}
+            onSelectBody={setSelectedBody}
+            compact
+          />
+        </Suspense>
+      </section>
+    );
+  }
 
   return (
     <div

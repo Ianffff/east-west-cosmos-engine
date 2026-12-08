@@ -1219,3 +1219,19 @@
   color: var(--text-muted);
   line-height: 1.55;
 }
+
+/* Phase 2 (V5.1): Minimalist Plain-Language Birth Form Refinements */
+.birth-panel-simple {
+  border-color: rgba(210, 174, 112, 0.3);
+}
+
+.simple-tst-hint {
+  margin: 4px 0 0;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(100, 191, 168, 0.28);
+  background: rgba(100, 191, 168, 0.07);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #cfe6df;
+}

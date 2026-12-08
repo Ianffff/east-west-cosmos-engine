@@ -22,6 +22,13 @@ import {
   UnifiedFocusStrip,
   type DisciplineTab,
 } from './DisciplineProofPanels';
+import {
+  buildPlainWindowFocusHint,
+  classifyPlainWindowStance,
+  stripOccultActionText,
+  toPlainWindowHook,
+  type ViewMode,
+} from '../../ui/plainLanguage';
 import './RhythmTimeline.css';
 
 interface RhythmTimelineSectionProps {
@@ -30,6 +37,7 @@ interface RhythmTimelineSectionProps {
   referenceUtcIso: string;
   transitMode: TransitWindowMode;
   defaultShowFullDetails?: boolean;
+  viewMode?: ViewMode;
   onChangeReferenceDate: (nextUtcIso: string) => void;
   onChangeTransitMode: (mode: TransitWindowMode) => void;
 }
@@ -101,6 +109,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
   referenceUtcIso,
   transitMode,
   defaultShowFullDetails = false,
+  viewMode = 'pro',
   onChangeReferenceDate,
   onChangeTransitMode,
 }) => {
@@ -333,6 +342,171 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
     transitMode === 'birth_year'
       ? `出生后首年（${formatUtcDateOnly(rhythm.rangeStartUtc).slice(0, 7)} — ${formatUtcDateOnly(rhythm.rangeEndUtc).slice(0, 7)}）`
       : `未来一年（${formatUtcDateOnly(rhythm.rangeStartUtc).slice(0, 7)} — ${formatUtcDateOnly(rhythm.rangeEndUtc).slice(0, 7)}）`;
+
+  if (viewMode === 'simple') {
+    const simpleWindows = rhythm.windows.slice(0, 5);
+    const simpleWin = activeWin ?? simpleWindows[0] ?? null;
+    const simpleIdx = simpleWin ? simpleWindows.findIndex((w) => w.id === simpleWin.id) : -1;
+    const simplePrev =
+      simpleWindows.length > 1
+        ? simpleWindows[simpleIdx > 0 ? simpleIdx - 1 : simpleWindows.length - 1] ?? null
+        : null;
+    const simpleNext =
+      simpleWindows.length > 1
+        ? simpleWindows[
+            simpleIdx >= 0 && simpleIdx < simpleWindows.length - 1 ? simpleIdx + 1 : 0
+          ] ?? null
+        : null;
+
+    const cleanList = (items: string[]): string[] => {
+      const seen = new Set<string>();
+      const out: string[] = [];
+      for (const raw of items) {
+        const cleaned = stripOccultActionText(raw);
+        if (!cleaned || seen.has(cleaned)) continue;
+        seen.add(cleaned);
+        out.push(cleaned);
+      }
+      return out.slice(0, 3);
+    };
+
+    const simpleStance = simpleWin ? classifyPlainWindowStance(simpleWin) : null;
+    const simpleFocusHint = simpleWin ? buildPlainWindowFocusHint(simpleWin) : null;
+    const simpleDoList = simpleWin ? cleanList(simpleWin.doList) : [];
+    const simpleAvoidList = simpleWin ? cleanList(simpleWin.avoidList) : [];
+    const rawClosing =
+      simpleWin?.energyList[1] ?? simpleWin?.energyList[0] ?? simpleWin?.oneLineVerdict ?? '';
+    const simpleClosing = rawClosing ? stripOccultActionText(rawClosing) : '';
+
+    return (
+      <div className="obs-panel obs-panel-bronze simple-rhythm-root">
+        <div className="simple-rhythm-head">
+          <span className="simple-section-kicker">今年关键期</span>
+          <h3 className="serif simple-rhythm-title">未来一年重点看哪几天</h3>
+          <p className="simple-rhythm-sub">
+            {rhythm.observationGuard?.lifeStage === 'pre_birth'
+              ? '当前观测年份早于出生日期，切回今年即可查看你的专属年度节奏。'
+              : `已为你筛出未来一年最值得留意的 ${simpleWindows.length} 个关键时段，点选即可查看该怎么安排。`}
+          </p>
+        </div>
+
+        {simpleWindows.length > 0 && (
+          <div
+            ref={peaksRailRef}
+            className="simple-period-rail"
+            style={
+              {
+                '--simple-period-cols': String(Math.min(5, Math.max(2, simpleWindows.length))),
+              } as React.CSSProperties
+            }
+            role="group"
+            aria-label="未来一年关键时段"
+          >
+            {simpleWindows.map((win) => {
+              const stance = classifyPlainWindowStance(win);
+              const isAct = simpleWin?.id === win.id;
+              return (
+                <button
+                  key={win.id}
+                  ref={(el) => {
+                    if (el) peakButtonRefs.current.set(win.id, el);
+                    else peakButtonRefs.current.delete(win.id);
+                  }}
+                  type="button"
+                  aria-pressed={isAct}
+                  aria-controls="simple-period-hero-card"
+                  className={`simple-period-chip ${stance.toneClass} ${isAct ? 'active' : ''}`}
+                  onClick={() => selectWindow(win.id)}
+                >
+                  {win.isAnnualPeak && <span className="simple-period-crown">年度重点</span>}
+                  <span className="simple-period-date mono">{win.shortSpanLabel}</span>
+                  <span className={`simple-period-stance ${stance.toneClass}`}>
+                    {stance.badge}
+                  </span>
+                  <span className="simple-period-hook">{toPlainWindowHook(win.hookTitle)}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {simpleWin && simpleStance ? (
+          <article
+            id="simple-period-hero-card"
+            ref={heroCardRef}
+            className={`simple-period-hero ${simpleStance.toneClass}`}
+          >
+            <div className="simple-period-hero-top">
+              <div className="simple-period-hero-meta">
+                <span className="simple-period-hero-span mono">{simpleWin.fullSpanLabel}</span>
+                <span className={`simple-period-stance-pill ${simpleStance.toneClass}`}>
+                  {simpleStance.badge}
+                </span>
+                {simpleFocusHint && (
+                  <span className="simple-period-focus-pill">{simpleFocusHint}</span>
+                )}
+              </div>
+              <h4 className="serif simple-period-hero-title">
+                {toPlainWindowHook(simpleWin.hookTitle)}
+              </h4>
+              <p className="simple-period-verdict">
+                {stripOccultActionText(simpleWin.oneLineVerdict)}
+              </p>
+            </div>
+
+            <div className="simple-action-cols">
+              <div className="simple-action-box is-do">
+                <div className="simple-action-head">✓ 建议做</div>
+                <ul>
+                  {simpleDoList.map((item, i) => (
+                    <li key={`sdo-${i}`}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+              <div className="simple-action-box is-avoid">
+                <div className="simple-action-head">⚠ 避坑提醒</div>
+                <ul>
+                  {simpleAvoidList.map((item, i) => (
+                    <li key={`sav-${i}`}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            {simpleClosing && (
+              <div className="simple-closing-note">
+                <span className="simple-closing-label">✦ 总结</span>
+                <span>{simpleClosing}</span>
+              </div>
+            )}
+
+            {simpleWindows.length > 1 && simplePrev && simpleNext && (
+              <div className="simple-period-pager">
+                <button
+                  type="button"
+                  className="simple-period-pager-btn"
+                  onClick={() => selectWindow(simplePrev.id)}
+                >
+                  ← 上一时段（{simplePrev.shortSpanLabel}）
+                </button>
+                <button
+                  type="button"
+                  className="simple-period-pager-btn"
+                  onClick={() => selectWindow(simpleNext.id)}
+                >
+                  下一时段（{simpleNext.shortSpanLabel}）→
+                </button>
+              </div>
+            )}
+          </article>
+        ) : (
+          <div className="simple-period-empty">
+            当前观测范围内暂无特别波动时段，保持日常好节奏即可。
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="obs-panel obs-panel-bronze rhythm-v3-root">

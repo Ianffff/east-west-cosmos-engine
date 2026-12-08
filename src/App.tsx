@@ -19,9 +19,19 @@ import {
   saveBirthProfile,
   type SavedBirthProfile,
 } from './ui/savedProfiles';
+import {
+  loadStoredViewMode,
+  saveStoredViewMode,
+  type ViewMode,
+} from './ui/plainLanguage';
 import { buildShareableCosmosSummary, copyTextToClipboard } from './ui/shareSummary';
 
 const DEFAULT_PRESET = BIRTH_PRESETS[0]!;
+
+export interface AppProps {
+  /** V5.1 global view mode default ('simple' minimalist plain-language vs 'pro' full observatory) */
+  initialViewMode?: ViewMode;
+}
 
 function getSourceTagClass(tag: SourceTag): string {
   switch (tag) {
@@ -34,7 +44,9 @@ function getSourceTagClass(tag: SourceTag): string {
   }
 }
 
-export const App: React.FC = () => {
+export const App: React.FC<AppProps> = ({ initialViewMode }) => {
+  const [viewMode, setViewMode] = useState<ViewMode>(initialViewMode ?? 'simple');
+  const isSimple = viewMode === 'simple';
   const [birthInput, setBirthInput] = useState<BirthInput>(DEFAULT_PRESET.input);
   const [activePresetId, setActivePresetId] = useState<string | null>(DEFAULT_PRESET.id);
   const [referenceUtcIso, setReferenceUtcIso] = useState<string>(() => new Date().toISOString());
@@ -48,15 +60,28 @@ export const App: React.FC = () => {
   const [shareCopyStatus, setShareCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [posterOpen, setPosterOpen] = useState<boolean>(false);
   const shareTimerRef = useRef<number | null>(null);
+  const act2Ref = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setSavedProfiles(loadSavedProfiles(getBrowserLocalStorage()));
+    if (!initialViewMode) {
+      const stored = loadStoredViewMode();
+      if (stored) setViewMode(stored);
+    }
     return () => {
       if (shareTimerRef.current !== null && typeof window !== 'undefined') {
         window.clearTimeout(shareTimerRef.current);
       }
     };
-  }, []);
+  }, [initialViewMode]);
+
+  const handleToggleViewMode = (nextMode: ViewMode) => {
+    setViewMode(nextMode);
+    saveStoredViewMode(nextMode);
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
   const computation = useMemo<{ bundle: CosmosClientBundle | null; error: string | null }>(() => {
     try {
@@ -77,19 +102,34 @@ export const App: React.FC = () => {
 
   const isShowingStaleBundle = Boolean(computation.error && !computation.bundle && lastValidBundleRef.current);
 
-  // Only pulse & scroll the 3D stage when an explicit submit succeeds with zero errors (fixes C3)
+  // On explicit submit: Simple Mode scrolls straight to Screen 1 ("我是谁" / #act-2); Pro Mode pulses & scrolls 3D Stage
   useEffect(() => {
     if (pendingGenerateCount <= 0) return;
     if (!computation.error && computation.bundle) {
       setGenerationNonce((n) => n + 1);
+      if (isSimple && typeof window !== 'undefined') {
+        window.setTimeout(() => {
+          const el = act2Ref.current;
+          if (!el) return;
+          const topOffset = window.innerWidth <= 768 ? 58 : 16;
+          const targetTop = Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY - topOffset));
+          if (typeof window.scrollTo === 'function') {
+            window.scrollTo({ top: targetTop, behavior: 'smooth' });
+          } else if (typeof el.scrollIntoView === 'function') {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }, 50);
+      }
     }
     setPendingGenerateCount(0);
-  }, [pendingGenerateCount, computation.bundle, computation.error]);
+  }, [pendingGenerateCount, computation.bundle, computation.error, isSimple]);
 
   const activeBundle = computation.bundle ?? lastValidBundleRef.current;
   const culturalFootnotes = activeBundle?.snapshot.layer3?.culturalFootnotes ?? [];
   const generatedSummary = activeBundle
-    ? `八字 ${activeBundle.lifeFireV3.baziPillarsLabel}`
+    ? isSimple
+      ? `「${activeBundle.lifeFireV3.title}」`
+      : `八字 ${activeBundle.lifeFireV3.baziPillarsLabel}`
     : undefined;
   const staleBundleStamp = activeBundle
     ? (() => {
@@ -148,17 +188,34 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="cosmos-app">
-      {/* Calm Mobile-First Observatory Header */}
+    <div className={`cosmos-app ${isSimple ? 'mode-simple' : 'mode-pro'}`}>
+      {/* Calm Mobile-First Header with Prominent Mode Switch */}
       <header className="cosmos-header">
         <div className="cosmos-brand">
-          <h1 className="cosmos-title">乾坤星穹</h1>
+          <h1 className="cosmos-title">
+            {isSimple ? '乾坤星穹 · 你的出生星空与年度指南' : '乾坤星穹'}
+          </h1>
           <p className="cosmos-subtitle">
-            以真实天象为尺，映照独一无二的生命之火与年度关键节律
+            {isSimple
+              ? '输入出生时间地点，30 秒看懂你的专属天赋、性格底色与今年关键期'
+              : '以真实天象为尺，映照独一无二的生命之火与年度关键节律'}
           </p>
         </div>
         {activeBundle && (
           <div className="cosmos-header-actions">
+            <button
+              type="button"
+              className={`cosmos-mode-switch-pill ${isSimple ? 'to-pro' : 'to-simple'}`}
+              onClick={() => handleToggleViewMode(isSimple ? 'pro' : 'simple')}
+              aria-label={isSimple ? '切换到专业模式' : '切回极简版'}
+            >
+              <span className="share-label-desktop">
+                {isSimple ? '🔬 专业模式' : '✦ 切回极简版'}
+              </span>
+              <span className="share-label-mobile">
+                {isSimple ? '🔬 专业' : '✦ 极简'}
+              </span>
+            </button>
             <button
               type="button"
               className="cosmos-share-btn cosmos-poster-btn"
@@ -195,49 +252,58 @@ export const App: React.FC = () => {
         )}
       </header>
 
-      {/* Sticky 3-Act Navigation Bar (Direct child of .cosmos-app so sticky works smoothly on mobile) */}
+      {/* Sticky 3-Act Navigation Bar */}
       <nav className="act-nav" aria-label="三幕导航">
         <a href="#act-1" className="act-nav-link">
           <span className="act-nav-num">一</span>
-          <span>生命初始化</span>
+          <span>{isSimple ? '填生日' : '生命初始化'}</span>
         </a>
         <a href="#act-2" className="act-nav-link">
           <span className="act-nav-num">二</span>
-          <span>生命之火</span>
+          <span>{isSimple ? '我是谁' : '生命之火'}</span>
         </a>
         <a href="#act-3" className="act-nav-link">
           <span className="act-nav-num">三</span>
-          <span>时空流转</span>
+          <span>{isSimple ? '今年关键期' : '时空流转'}</span>
         </a>
       </nav>
 
-      {/* Lightweight Single-Line Reading Guide (Strict 3-Layer Visual Separation) */}
-      <div className="reading-guide-bar" aria-label="阅读层次说明">
-        <span className="reading-guide-item">
-          <span className="source-tag-pill source-tag-physical">[物理观测]</span>
-          <span>现代天文星历与历法实测</span>
-        </span>
-        <span className="reading-guide-item">
-          <span className="source-tag-pill source-tag-symbolic">[符号隐喻]</span>
-          <span>东西方传统时空文化刻度</span>
-        </span>
-        <span className="reading-guide-item">
-          <span className="source-tag-pill source-tag-action">[行动参考]</span>
-          <span>理性自我觉察与具体节奏建议</span>
-        </span>
-      </div>
-
-      {/* ACT 1: 生命初始化 (Birth Input + 3D Heliocentric Solar System / 3D Earth Sky Toggle) */}
-      <section id="act-1" className="cosmos-act" aria-labelledby="act-1-title">
-        <div className="act-header">
-          <div className="act-title-group">
-            <span className="act-index">一</span>
-            <h2 id="act-1-title" className="act-title">
-              生命初始化
-            </h2>
-            <p className="act-desc">输入出生时刻与城市，在 3D 太阳系日心全景中重现属于你的宇宙起点</p>
-          </div>
+      {/* Pro Mode Only: Reading Guide Bar (Removed in Simple Mode per A.1) */}
+      {!isSimple && (
+        <div className="reading-guide-bar" aria-label="阅读层次说明">
+          <span className="reading-guide-item">
+            <span className="source-tag-pill source-tag-physical">[物理观测]</span>
+            <span>现代天文星历与历法实测</span>
+          </span>
+          <span className="reading-guide-item">
+            <span className="source-tag-pill source-tag-symbolic">[符号隐喻]</span>
+            <span>东西方传统时空文化刻度</span>
+          </span>
+          <span className="reading-guide-item">
+            <span className="source-tag-pill source-tag-action">[行动参考]</span>
+            <span>理性自我觉察与具体节奏建议</span>
+          </span>
         </div>
+      )}
+
+      {/* ACT 1: 填生日 / 生命初始化 */}
+      <section id="act-1" className="cosmos-act" aria-labelledby="act-1-title">
+        {!isSimple && (
+          <div className="act-header">
+            <div className="act-title-group">
+              <span className="act-index">一</span>
+              <h2 id="act-1-title" className="act-title">
+                生命初始化
+              </h2>
+              <p className="act-desc">输入出生时刻与城市，在 3D 太阳系日心全景中重现属于你的宇宙起点</p>
+            </div>
+          </div>
+        )}
+        {isSimple && (
+          <h2 id="act-1-title" className="sr-only">
+            一 填生日
+          </h2>
+        )}
 
         <div className="act-stack">
           <BirthInputForm
@@ -253,38 +319,43 @@ export const App: React.FC = () => {
             onSelectSavedProfile={handleSelectSavedProfile}
             onSaveCurrentProfile={handleSaveCurrentProfile}
             onDeleteSavedProfile={handleDeleteSavedProfile}
+            viewMode={viewMode}
           />
 
           {isShowingStaleBundle && (
             <div className="obs-notice obs-notice-amber stale-chart-banner" role="status">
               <span className="pill-tag pill-amber">上次成功生成</span>
               <span>
-                上方新输入时刻校验未通过，下方当前保留「上次成功生成」的旧图谱（{staleBundleStamp}），修正参数后将自动重算。
+                上方新输入时刻校验未通过，下方当前保留「上次成功生成」的旧结果（{staleBundleStamp}），修正参数后将自动重算。
               </span>
             </div>
           )}
 
-          {activeBundle && (
+          {/* Pro Mode keeps full 3D Observatory Stage right under Act 1; Simple Mode moves Light 3D Easter Egg below Act 3 */}
+          {!isSimple && activeBundle && (
             <SolarSystem3DStage
               snapshot={activeBundle.snapshot}
               generationNonce={generationNonce}
+              viewMode="pro"
             />
           )}
         </div>
       </section>
 
-      {/* ACT 2: 生命之火 (Pure 4D Fine Aurora Silk Energy Field — Unique Per Person) */}
+      {/* ACT 2: 我是谁 & 我的核心特点 / 生命之火 */}
       {activeBundle && (
-        <section id="act-2" className="cosmos-act" aria-labelledby="act-2-title">
+        <section id="act-2" ref={act2Ref} className="cosmos-act" aria-labelledby="act-2-title">
           <div className="act-header">
             <div className="act-title-group">
               <span className="act-index">二</span>
               <h2 id="act-2-title" className="act-title">
-                生命之火
+                {isSimple ? '我是谁' : '生命之火'}
               </h2>
-              <p className="act-desc">
-                当刻太阳系星阵 × 五行八卦四维极光流形 — 无论舒展或锋芒，每一团生命之火皆为唯一
-              </p>
+              {!isSimple && (
+                <p className="act-desc">
+                  当刻太阳系星阵 × 五行八卦四维极光流形 — 无论舒展或锋芒，每一团生命之火皆为唯一
+                </p>
+              )}
             </div>
           </div>
 
@@ -294,22 +365,25 @@ export const App: React.FC = () => {
             natalProfile={activeBundle.natalProfileV4}
             currentFieldPercentages={activeBundle.currentFieldPercentages}
             onOpenPoster={() => setPosterOpen(true)}
+            viewMode={viewMode}
           />
         </section>
       )}
 
-      {/* ACT 3: 时空流转 (Annual Highlight Waveform + Result-First Style A Action Card) */}
+      {/* ACT 3: 未来一年重点看哪几天 / 时空流转 */}
       {activeBundle && (
         <section id="act-3" className="cosmos-act" aria-labelledby="act-3-title">
           <div className="act-header">
             <div className="act-title-group">
               <span className="act-index">三</span>
               <h2 id="act-3-title" className="act-title">
-                时空流转
+                {isSimple ? '今年关键期' : '时空流转'}
               </h2>
-              <p className="act-desc">
-                一眼看懂全年关键共振窗口 · 八字十神 × 紫微斗数 × 玄空飞星 × 星盘落宫 × 易学八卦全维合参 · 多脉同频重点关注
-              </p>
+              {!isSimple && (
+                <p className="act-desc">
+                  一眼看懂全年关键共振窗口 · 八字十神 × 紫微斗数 × 玄空飞星 × 星盘落宫 × 易学八卦全维合参 · 多脉同频重点关注
+                </p>
+              )}
             </div>
           </div>
 
@@ -320,12 +394,24 @@ export const App: React.FC = () => {
             transitMode={transitMode}
             onChangeReferenceDate={(iso) => setReferenceUtcIso(iso)}
             onChangeTransitMode={(mode) => setTransitMode(mode)}
+            viewMode={viewMode}
           />
         </section>
       )}
 
-      {/* Compact Collapsed Appendix: Cross-Cultural Footnotes Only */}
-      {culturalFootnotes.length > 0 && (
+      {/* Simple Mode: Light 3D Solar System Visual Easter Egg Below Screen 3 */}
+      {isSimple && activeBundle && (
+        <div className="cosmos-act simple-easter-act">
+          <SolarSystem3DStage
+            snapshot={activeBundle.snapshot}
+            generationNonce={generationNonce}
+            viewMode="simple"
+          />
+        </div>
+      )}
+
+      {/* Pro Mode Only: Compact Collapsed Appendix (Cross-Cultural Footnotes) */}
+      {!isSimple && culturalFootnotes.length > 0 && (
         <section className="appendix-footnotes-wrap" aria-label="跨文化历法科普注脚">
           <button
             type="button"
@@ -353,6 +439,31 @@ export const App: React.FC = () => {
           )}
         </section>
       )}
+
+      {/* Prominent Bottom Dual-Mode Switch Card */}
+      <section className="cosmos-mode-banner-wrap" aria-label="界面阅读模式切换">
+        <div className={`cosmos-mode-banner ${isSimple ? 'is-simple' : 'is-pro'}`}>
+          <div className="cosmos-mode-banner-copy">
+            <strong>
+              {isSimple
+                ? '🔬 想看更硬核的天文星历与五脉原盘？'
+                : '✦ 想回到 30 秒一眼看懂的清爽白话版？'}
+            </strong>
+            <p>
+              {isSimple
+                ? '一键切换到专业模式，查看 3D 太阳系演进滑块、真太阳时校准、八字/紫微/星盘/飞星原盘与十年大运。'
+                : '切回极简版，聚焦「我是谁、核心天赋、今年重点几天」三屏高信噪比解读与分享海报。'}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="obs-btn cosmos-mode-banner-btn"
+            onClick={() => handleToggleViewMode(isSimple ? 'pro' : 'simple')}
+          >
+            {isSimple ? '🔬 切换到专业模式' : '✦ 切回极简版'}
+          </button>
+        </div>
+      </section>
 
       <footer className="cosmos-footer">
         <div className="cosmos-footer-trust-card">
@@ -387,8 +498,12 @@ export const App: React.FC = () => {
             </div>
           )}
         </div>
-        <span>乾坤星穹 · 观测天象、对照历法、关照内心，一切选择始终归于你自己的理性与行动。</span>
-        <span>物理观测与文化隐喻严格分层 · 不提供宿命论断、医疗或投资建议</span>
+        <span>
+          {isSimple
+            ? '乾坤星穹 · 观测天象、关照内心，一切选择始终归于你自己的理性与行动（不提供宿命论断、医疗或投资建议）。'
+            : '乾坤星穹 · 观测天象、对照历法、关照内心，一切选择始终归于你自己的理性与行动。'}
+        </span>
+        {!isSimple && <span>物理观测与文化隐喻严格分层 · 不提供宿命论断、医疗或投资建议</span>}
       </footer>
 
       {activeBundle && (

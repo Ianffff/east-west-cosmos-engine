@@ -438,3 +438,57 @@
     padding: 6px 12px;
   }
 }
+
+/* ==========================================================================
+   Phase 2 (V5.1): Light 3D Birth-Sky Easter Egg Card (Minimalist Mode)
+   ========================================================================== */
+.simple-easter-egg-card {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-color: rgba(114, 161, 201, 0.34);
+  background:
+    radial-gradient(circle at 80% 10%, rgba(114, 161, 201, 0.1), transparent 52%),
+    var(--bg-panel);
+}
+
+.simple-easter-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.simple-easter-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  color: #f6eedc;
+}
+
+.simple-easter-caption {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #cddceb;
+}
+
+.solar-3d-shell-compact .solar-3d-viewport {
+  height: 340px;
+}
+
+.solar-3d-bar-compact {
+  justify-content: flex-end;
+}
+
+@media (max-width: 768px) {
+  .simple-easter-egg-card {
+    padding: 14px 12px;
+  }
+  .simple-easter-title {
+    font-size: 17px;
+  }
+  .solar-3d-shell-compact .solar-3d-viewport {
+    height: 290px;
+  }
+}

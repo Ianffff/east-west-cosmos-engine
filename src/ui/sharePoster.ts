@@ -1,11 +1,32 @@
 import type { LifeFireSignatureV3, WuXing } from '../../types/cosmos.schema';
 import type { CosmosClientBundle } from './cosmosClient';
 import { WUXING_META, WUXING_ORDER } from './cosmosClient';
+import {
+  buildPlainLifeFirePortrait,
+  buildPlainWindowFocusHint,
+  classifyPlainWindowStance,
+  sanitizePlainArchetype,
+  toPlainWindowHook,
+} from './plainLanguage';
 import { generateQrMatrix } from './qrMatrix';
 
 export const POSTER_WIDTH = 1080;
 export const POSTER_HEIGHT = 1920;
 export const DEFAULT_PUBLIC_SHARE_URL = 'https://qkxq.famli.cn/';
+
+/**
+ * Sanitizes poster download filename by removing `:`, `/`, `\`, parens, dots, and whitespace
+ * (fixes V4.8 residual filename issue on macOS/Windows/iOS).
+ */
+export function sanitizePosterFilename(rawSeed: string): string {
+  const safeSlug = rawSeed
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+  return `qiankun-xingqiong-poster-${safeSlug || 'share'}.png`;
+}
 
 const NURTURING_DIM_TITLES: Readonly<Record<string, { titleCn: string; archetype: string }>> = {
   career: { titleCn: '成长潜质', archetype: '循序舒展 · 稳步积蓄' },
@@ -38,6 +59,8 @@ export interface SharePosterModel {
   height: number;
   title: string;
   temperamentTag: string;
+  /** V5.1: 3 everyday plain-language trait tags replacing raw topological fingerprint codes */
+  traitTags?: [string, string, string];
   poeticSummary: string;
   fingerprintCode: string;
   dominantElement: WuXing;
@@ -47,6 +70,8 @@ export interface SharePosterModel {
   peakWindowLabel: string;
   peakWindowSpan: string;
   peakWindowHeadline: string;
+  /** V5.1: Clear semantic status label (🟢 顺风机会期 / 🟠 减速避坑期) replacing misleading scores */
+  peakWindowStatusLabel?: string;
   peakWindowScore: number | null;
   peakFocusText: string | null;
   qrUrl: string;
@@ -70,9 +95,10 @@ export function buildSharePosterModel(
   bundle: CosmosClientBundle,
   options: { shareUrl?: string } = {},
 ): SharePosterModel {
-  const { lifeFireV3, natalProfileV4, rhythmV3 } = bundle;
+  const { snapshot, lifeFireV3, natalProfileV4, rhythmV3 } = bundle;
   const lifeStage = rhythmV3.observationGuard?.lifeStage ?? 'adult';
   const isNurturing = lifeStage === 'infant_child';
+  const plainPortrait = buildPlainLifeFirePortrait(snapshot, lifeFireV3, natalProfileV4);
 
   const topStrengths: SharePosterStrengthItem[] = natalProfileV4.topStrengthIds
     .slice(0, 2)
@@ -91,24 +117,20 @@ export function buildSharePosterModel(
       return {
         titleCn: d.titleCn,
         score: d.score,
-        styleArchetype: d.styleArchetype,
+        styleArchetype: sanitizePlainArchetype(d.styleArchetype) || d.titleCn,
         accentHex: d.accentHex,
       };
     });
 
   const peakWin = rhythmV3.windows.find((w) => w.isAnnualPeak) ?? rhythmV3.windows[0] ?? null;
-  const peakFocus = peakWin?.synthesisV35?.convergence?.primaryFocus ?? null;
+  const peakStance = peakWin ? classifyPlainWindowStance(peakWin) : null;
 
   // For birth_year mode, keep only MM.dd – MM.dd span so birth year is never leaked onto the poster
   const safeWindowSpan = peakWin
     ? bundle.transitMode === 'birth_year'
       ? `${peakWin.shortSpanLabel}（共 ${peakWin.durationDays} 天）`
       : peakWin.fullSpanLabel
-    : '纯天象静观期';
-
-  const firstSentence =
-    lifeFireV3.poeticDescription.split('。')[0]?.trim() ||
-    '独一无二的生命能量拓扑，映照内在舒展与锋芒的专属节拍';
+    : '平稳静观期';
 
   const qrUrl = sanitizePublicShareUrl(options.shareUrl);
   const displayHost = qrUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
@@ -117,8 +139,9 @@ export function buildSharePosterModel(
     width: POSTER_WIDTH,
     height: POSTER_HEIGHT,
     title: lifeFireV3.title,
-    temperamentTag: lifeFireV3.temperamentTag,
-    poeticSummary: `${firstSentence}。`,
+    temperamentTag: plainPortrait.subtitle.slice(0, 18),
+    traitTags: plainPortrait.traitTags,
+    poeticSummary: plainPortrait.shortPortrait,
     fingerprintCode: lifeFireV3.fingerprintCode,
     dominantElement: lifeFireV3.dominantElement,
     secondaryElement: lifeFireV3.secondaryElement,
@@ -128,21 +151,27 @@ export function buildSharePosterModel(
       lifeStage === 'pre_birth'
         ? '纯粹天象背景参考'
         : isNurturing
-          ? '年度照护共振窗口'
-          : '年度最强共振窗口',
+          ? '年度照护重点期'
+          : '今年最值得关注的关键期',
     peakWindowSpan: safeWindowSpan,
     peakWindowHeadline:
       lifeStage === 'pre_birth'
         ? '当前观测区间早于出生日期，仅作纯天象参考'
-        : (peakWin?.hookTitle ?? '平稳蓄能 · 节奏自主'),
+        : peakWin
+          ? toPlainWindowHook(peakWin.hookTitle)
+          : '平稳蓄能 · 节奏自主',
+    peakWindowStatusLabel:
+      lifeStage === 'pre_birth'
+        ? '纯天象静观期'
+        : (peakStance?.badge ?? '🟢 顺风机会期'),
     peakWindowScore: lifeStage === 'pre_birth' ? null : (peakWin?.personalRelevanceScore ?? null),
     peakFocusText:
-      lifeStage === 'pre_birth' || !peakFocus
+      lifeStage === 'pre_birth' || !peakWin
         ? null
-        : `${peakFocus.domainCn} · 多脉共识度 ${peakFocus.score}%`,
+        : buildPlainWindowFocusHint(peakWin),
     qrUrl,
     displayHost,
-    footerNote: '纯本地天文星历推演 · 生辰绝不上传 · 理性自我觉察参考',
+    footerNote: '纯本地离线生成 · 生辰绝不上传 · 仅供理性自我觉察参考',
   };
 }
 
@@ -391,59 +420,60 @@ export function renderCosmosPosterToCanvas(
   }
   ctx.restore();
 
-  // 5. Poetic Life Fire Title, Temperament Pill & WuXing Bar
+  // 5. Poetic Persona Title, 3 Plain Trait Tags & Plain-Language Quote (Zero technical codes/jargon)
   ctx.textAlign = 'center';
   ctx.fillStyle = '#faf3e4';
   ctx.font = '700 50px "Noto Serif SC", "Songti SC", Georgia, serif';
   ctx.fillText(model.title, W / 2, 944);
 
-  // Temperament pill
-  ctx.font = '600 24px "PingFang SC", sans-serif';
-  const tagText = `${model.temperamentTag}  ·  唯一拓扑指纹 ${model.fingerprintCode}`;
-  const tagW = Math.min(860, ctx.measureText(tagText).width + 54);
-  ctx.fillStyle = 'rgba(104, 191, 168, 0.14)';
-  ctx.strokeStyle = 'rgba(104, 191, 168, 0.42)';
-  ctx.lineWidth = 1.5;
-  drawRoundedRect(ctx, W / 2 - tagW / 2, 988, tagW, 46, 23);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#8ee3cb';
-  ctx.fillText(tagText, W / 2, 1012);
-
-  // Poetic 2-line sentence
-  ctx.fillStyle = '#d8d0be';
-  ctx.font = '400 25px "PingFang SC", sans-serif';
-  const descLines = wrapChineseLines(ctx, model.poeticSummary, 880, 2);
-  descLines.forEach((line, idx) => {
-    ctx.fillText(line, W / 2, 1074 + idx * 36);
+  // 3 Plain Trait Tag Pills
+  const tags = model.traitTags ?? [model.temperamentTag];
+  ctx.font = '600 22px "PingFang SC", sans-serif';
+  const pillWidths = tags.map((t) => Math.min(280, ctx.measureText(t).width + 40));
+  const pillGap = 16;
+  const totalPillsW = pillWidths.reduce((a, b) => a + b, 0) + pillGap * Math.max(0, tags.length - 1);
+  let pillX = W / 2 - totalPillsW / 2;
+  tags.forEach((tag, idx) => {
+    const pw = pillWidths[idx]!;
+    ctx.fillStyle = idx === 0 ? 'rgba(212, 175, 112, 0.16)' : 'rgba(104, 191, 168, 0.14)';
+    ctx.strokeStyle = idx === 0 ? 'rgba(212, 175, 112, 0.48)' : 'rgba(104, 191, 168, 0.42)';
+    ctx.lineWidth = 1.5;
+    drawRoundedRect(ctx, pillX, 988, pw, 44, 22);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = idx === 0 ? '#f3ddb1' : '#8ee3cb';
+    ctx.fillText(tag, pillX + pw / 2, 1011);
+    pillX += pw + pillGap;
   });
 
-  // Compact 5-Element Mineral Proportion Strip
-  const wxStripX = 96;
-  const wxStripW = W - 192;
-  const wxY = 1152;
+  // Plain-language 2-line quote
+  ctx.fillStyle = '#ddd5c4';
+  ctx.font = '400 26px "PingFang SC", sans-serif';
+  const descLines = wrapChineseLines(ctx, model.poeticSummary, 880, 2);
+  descLines.forEach((line, idx) => {
+    ctx.fillText(line, W / 2, 1076 + idx * 38);
+  });
+
+  // Clean decorative mineral spectrum bar (pure visual energy aura, zero numeric code clutter)
+  const wxStripX = 148;
+  const wxStripW = W - 296;
+  const wxY = 1164;
   let wxCurX = wxStripX;
   for (const el of WUXING_ORDER) {
     const pct = Math.max(0, model.weights[el] ?? 0);
-    const segW = Math.max(24, (pct / 100) * wxStripW);
+    const segW = Math.max(20, (pct / 100) * wxStripW);
     ctx.fillStyle = WUXING_META[el].color;
-    drawRoundedRect(ctx, wxCurX, wxY, Math.max(8, segW - 6), 10, 5);
+    drawRoundedRect(ctx, wxCurX, wxY, Math.max(8, segW - 6), 8, 4);
     ctx.fill();
     wxCurX += segW;
   }
-  ctx.font = '500 21px "PingFang SC", sans-serif';
-  ctx.fillStyle = '#b9b09d';
-  const wxLegend = WUXING_ORDER.map((el) => `${WUXING_META[el].cn} ${(model.weights[el] ?? 0).toFixed(0)}%`).join(
-    '   ·   ',
-  );
-  ctx.fillText(wxLegend, W / 2, wxY + 34);
 
   // 6. Top-2 Natal Core Strengths Side-by-Side Plaques
   const cardPadX = 88;
   const cardGap = 24;
   const cardW = (W - cardPadX * 2 - cardGap) / 2;
-  const cardY = 1226;
-  const cardH = 196;
+  const cardY = 1214;
+  const cardH = 200;
 
   model.topStrengths.forEach((st, idx) => {
     const cx0 = cardPadX + idx * (cardW + cardGap);
@@ -462,51 +492,47 @@ export function renderCosmosPosterToCanvas(
     ctx.textAlign = 'left';
     ctx.fillStyle = '#d2ae70';
     ctx.font = '600 20px "PingFang SC", sans-serif';
-    ctx.fillText(idx === 0 ? '★ 本命核心长板 ①' : '★ 本命核心长板 ②', cx0 + 26, cardY + 42);
+    ctx.fillText(idx === 0 ? '★ 王牌天赋 ①' : '★ 王牌天赋 ②', cx0 + 26, cardY + 42);
 
     ctx.fillStyle = '#faf3e4';
     ctx.font = '700 32px "Noto Serif SC", "PingFang SC", serif';
-    ctx.fillText(st.titleCn, cx0 + 26, cardY + 96);
-
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#f1d394';
-    ctx.font = '700 40px "SFMono-Regular", Menlo, monospace';
-    ctx.fillText(`${st.score}`, cx0 + cardW - 26, cardY + 94);
+    ctx.fillText(st.titleCn, cx0 + 26, cardY + 98);
 
     ctx.textAlign = 'left';
     ctx.fillStyle = '#c8c0ae';
-    ctx.font = '400 22px "PingFang SC", sans-serif';
+    ctx.font = '400 23px "PingFang SC", sans-serif';
     const archLines = wrapChineseLines(ctx, st.styleArchetype, cardW - 52, 1);
-    ctx.fillText(archLines[0] ?? st.styleArchetype, cx0 + 26, cardY + 152);
+    ctx.fillText(archLines[0] ?? st.styleArchetype, cx0 + 26, cardY + 154);
   });
 
-  // 7. Annual Peak Resonance Window Card
-  const winY = 1448;
-  const winH = 176;
+  // 7. Annual Key Period Card (Clear Semantic Opportunity/Caution Badge — Zero Misleading 98/100!)
+  const winY = 1442;
+  const winH = 182;
+  const isCautionPoster = Boolean(model.peakWindowStatusLabel?.includes('避坑') || model.peakWindowStatusLabel?.includes('休息'));
   ctx.fillStyle = 'rgba(16, 22, 31, 0.92)';
-  ctx.strokeStyle = 'rgba(104, 191, 168, 0.38)';
+  ctx.strokeStyle = isCautionPoster ? 'rgba(222, 150, 82, 0.45)' : 'rgba(104, 191, 168, 0.42)';
   ctx.lineWidth = 1.6;
   drawRoundedRect(ctx, cardPadX, winY, W - cardPadX * 2, winH, 18);
   ctx.fill();
   ctx.stroke();
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#7ad4bc';
+  ctx.fillStyle = isCautionPoster ? '#ebb072' : '#7ad4bc';
   ctx.font = '600 22px "PingFang SC", sans-serif';
-  ctx.fillText(`✦ ${model.peakWindowLabel}`, cardPadX + 28, winY + 42);
+  ctx.fillText(`✦ ${model.peakWindowLabel}`, cardPadX + 28, winY + 44);
 
-  if (model.peakWindowScore !== null) {
+  if (model.peakWindowStatusLabel) {
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#e8c47e';
-    ctx.font = '600 24px "SFMono-Regular", Menlo, monospace';
-    ctx.fillText(`共振指数 ${model.peakWindowScore}/100`, W - cardPadX - 28, winY + 42);
+    ctx.fillStyle = isCautionPoster ? '#f1b97c' : '#89e4ca';
+    ctx.font = '600 23px "PingFang SC", sans-serif';
+    ctx.fillText(model.peakWindowStatusLabel, W - cardPadX - 28, winY + 44);
   }
 
   ctx.textAlign = 'left';
   ctx.fillStyle = '#faf3e4';
   ctx.font = '700 30px "Noto Serif SC", "PingFang SC", serif';
   const hookLines = wrapChineseLines(ctx, model.peakWindowHeadline, W - cardPadX * 2 - 56, 1);
-  ctx.fillText(hookLines[0] ?? model.peakWindowHeadline, cardPadX + 28, winY + 94);
+  ctx.fillText(hookLines[0] ?? model.peakWindowHeadline, cardPadX + 28, winY + 98);
 
   ctx.fillStyle = '#c9c1af';
   ctx.font = '400 22px "PingFang SC", sans-serif';
@@ -514,7 +540,7 @@ export function renderCosmosPosterToCanvas(
     ? `${model.peakWindowSpan}  ｜  ${model.peakFocusText}`
     : model.peakWindowSpan;
   const spanWrapped = wrapChineseLines(ctx, spanLine, W - cardPadX * 2 - 56, 1);
-  ctx.fillText(spanWrapped[0] ?? spanLine, cardPadX + 28, winY + 140);
+  ctx.fillText(spanWrapped[0] ?? spanLine, cardPadX + 28, winY + 144);
 
   // 8. Footer Colophon + Scannable QR Code Tile
   const footY = 1662;

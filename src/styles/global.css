@@ -824,6 +824,121 @@ body {
   line-height: 1.6;
 }
 
+/* Accessibility Utility */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Phase 2 (V5.1): Minimalist Plain-Language Mode & Dual-Mode Switcher */
+.cosmos-app.mode-simple {
+  max-width: 1080px;
+}
+
+.cosmos-mode-switch-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(114, 161, 201, 0.36);
+  background: rgba(114, 161, 201, 0.08);
+  color: #cfe0ef;
+  font-size: 12.5px;
+  font-weight: 500;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.cosmos-mode-switch-pill:hover {
+  border-color: rgba(114, 161, 201, 0.65);
+  background: rgba(114, 161, 201, 0.16);
+  color: #f3f7fb;
+}
+
+.cosmos-mode-switch-pill.to-simple {
+  border-color: rgba(210, 174, 112, 0.52);
+  background: rgba(210, 174, 112, 0.14);
+  color: #f4ddb0;
+}
+
+.cosmos-mode-switch-pill .btn-label-short {
+  display: none;
+}
+
+.cosmos-mode-banner-wrap {
+  margin: 22px 0 18px;
+}
+
+.cosmos-mode-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  padding: 18px 22px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(210, 174, 112, 0.34);
+  background:
+    radial-gradient(circle at 88% 20%, rgba(114, 161, 201, 0.12), transparent 55%),
+    linear-gradient(135deg, rgba(210, 174, 112, 0.09) 0%, rgba(15, 19, 27, 0.94) 100%);
+  box-shadow: var(--shadow-panel);
+}
+
+.cosmos-mode-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.cosmos-mode-banner-text strong {
+  font-size: 15.5px;
+  color: #f4e6c8;
+  letter-spacing: 0.02em;
+}
+
+.cosmos-mode-banner-text p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.cosmos-mode-banner-btn {
+  min-height: 44px;
+  padding: 8px 18px;
+  font-size: 13.5px;
+  font-weight: 600;
+  border-radius: 999px;
+  border-color: rgba(214, 174, 102, 0.62);
+  background: linear-gradient(135deg, rgba(214, 174, 102, 0.22), rgba(164, 126, 62, 0.14));
+  color: #fff3da;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cosmos-mode-banner-btn:hover {
+  border-color: rgba(232, 194, 120, 0.88);
+  background: linear-gradient(135deg, rgba(224, 184, 112, 0.3), rgba(176, 134, 68, 0.2));
+}
+
 /* Footer */
 .cosmos-footer {
   margin-top: 36px;
@@ -1038,9 +1153,49 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .cosmos-share-btn:not(.cosmos-header-share-btn) {
+  .cosmos-footer-share-actions .cosmos-share-btn {
     min-height: 44px;
     width: 100%;
+  }
+
+  .cosmos-app.mode-simple .cosmos-title {
+    font-size: 17.5px;
+    line-height: 1.28;
+  }
+
+  .cosmos-header-actions {
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .cosmos-header-actions .cosmos-poster-btn {
+    width: auto;
+    min-height: 38px;
+    padding: 0 9px;
+    font-size: 11.5px;
+  }
+
+  .cosmos-mode-switch-pill {
+    min-height: 38px;
+    padding: 0 9px;
+    font-size: 11.5px;
+  }
+
+  .cosmos-mode-switch-pill .btn-label-full {
+    display: none;
+  }
+
+  .cosmos-mode-switch-pill .btn-label-short {
+    display: inline;
+  }
+
+  .cosmos-mode-banner {
+    padding: 15px 14px;
+  }
+
+  .cosmos-mode-banner-btn {
+    width: 100%;
+    min-height: 46px;
   }
 
   .cosmos-footer-trust-card {

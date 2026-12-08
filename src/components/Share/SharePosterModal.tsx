@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import type { CosmosClientBundle } from '../../ui/cosmosClient';
-import { renderCosmosPosterToCanvas, type SharePosterModel } from '../../ui/sharePoster';
+import {
+  renderCosmosPosterToCanvas,
+  sanitizePosterFilename,
+  type SharePosterModel,
+} from '../../ui/sharePoster';
 import { buildShareableCosmosSummary, copyTextToClipboard } from '../../ui/shareSummary';
 import './SharePosterModal.css';
 
@@ -52,7 +56,7 @@ export const SharePosterModal: React.FC<SharePosterModalProps> = ({ open, bundle
     if (!posterDataUrl || typeof document === 'undefined') return;
     const a = document.createElement('a');
     a.href = posterDataUrl;
-    a.download = `qiankun-xingqiong-poster-${posterModel?.fingerprintCode.toLowerCase() ?? 'share'}.png`;
+    a.download = sanitizePosterFilename(posterModel?.fingerprintCode ?? 'share');
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -86,7 +90,7 @@ export const SharePosterModal: React.FC<SharePosterModalProps> = ({ open, bundle
               专属 9:16 星穹分享海报
             </h3>
             <p className="poster-modal-sub">
-              已隐去具体出生年月日时分 · 仅呈现生命之火、两大长板与年度窗口
+              已隐去具体出生日期与时刻 · 仅保留你的专属图腾、王牌天赋与今年关键期
             </p>
           </div>
           <button
