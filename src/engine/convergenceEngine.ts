@@ -17,6 +17,7 @@ import type {
   ZiWeiPalaceName,
   ZiWeiTransitOverlayV35,
 } from '../../types/cosmos.schema';
+import { resolveTenGodElement, resolveYiMaBranch } from './baziDynamicsEngine';
 
 const FOCUS_DOMAINS: readonly FocusDomainId[] = [
   'career',
@@ -193,8 +194,6 @@ const NURTURING_BAGUA_CUE: Readonly<Record<LaterHeavenBaguaId, string>> = {
   震: '震卦·生机舒展',
 };
 
-const YIMA_BRANCHES = new Set<string>(['寅', '申', '巳', '亥']);
-
 export interface DisciplineVoteExtractionInput {
   baziDynamics: BaZiPeriodDynamicsV35;
   ziweiOverlay: ZiWeiTransitOverlayV35;
@@ -202,8 +201,9 @@ export interface DisciplineVoteExtractionInput {
   westernDynamics: 'flow' | 'friction' | 'review' | 'reset';
   xuankongOverlay: XuanKongOverlayV4;
   baguaPrimary: LaterHeavenBaguaId;
-  easternStance: 'favorable' | 'neutral' | 'strained';
+  easternStance?: 'favorable' | 'neutral' | 'strained';
   balanceNeed?: BalanceNeedProfile;
+  westernTriggerPlanet?: string;
   lifeStage?: RhythmLifeStageV47;
 }
 
@@ -240,11 +240,23 @@ export function extractDisciplineVotesV4(
     westernDynamics,
     xuankongOverlay,
     baguaPrimary,
-    easternStance,
+    easternStance = 'neutral',
+    balanceNeed,
     lifeStage = 'adult',
   } = input;
   const isNurturing = lifeStage === 'infant_child';
   const votes: ConvergenceVoteV4[] = [];
+
+  // Helper: bind Ten God vote polarity directly to balanceNeed 喜忌 instead of hardcoding 七杀/劫财
+  const resolveTenGodPolarity = (god: BaZiTenGod, fallback: VotePolarityV4): VotePolarityV4 => {
+    if (balanceNeed) {
+      const godEl = resolveTenGodElement(baziDynamics.dayMasterElement, god);
+      if (balanceNeed.favorableElements.includes(godEl)) return 'catalytic_flow';
+      if (balanceNeed.unfavorableElements.includes(godEl)) return 'tension_calibration';
+    }
+    if (god === '七杀' || god === '劫财') return 'tension_calibration';
+    return fallback;
+  };
 
   // 1. BaZi Ten Gods & Branch Interactions (bazi — natal personalized channel)
   const baziFlowDefault: VotePolarityV4 =
@@ -257,10 +269,7 @@ export function extractDisciplineVotesV4(
     channelCn: '八字十神',
     traditionAxis: 'east_destiny',
     domain: lyDomain,
-    polarity:
-      lyGod === '七杀' || lyGod === '劫财' || easternStance === 'strained'
-        ? 'tension_calibration'
-        : 'catalytic_flow',
+    polarity: resolveTenGodPolarity(lyGod, baziFlowDefault),
     strength: 0.72,
     weight: CHANNEL_WEIGHT.bazi,
     badgeText: `八字·${lyGod}当令`,
@@ -273,7 +282,7 @@ export function extractDisciplineVotesV4(
       channelCn: '八字十神',
       traditionAxis: 'east_destiny',
       domain: TENGOD_TO_DOMAIN[lnGod],
-      polarity: lnGod === '七杀' || lnGod === '劫财' ? 'tension_calibration' : baziFlowDefault,
+      polarity: resolveTenGodPolarity(lnGod, baziFlowDefault),
       strength: 0.62,
       weight: CHANNEL_WEIGHT.bazi,
       badgeText: `八字·流年${lnGod}`,
@@ -293,6 +302,8 @@ export function extractDisciplineVotesV4(
       hitDomain = 'space_mobility';
     } else if (hit.affectedPillar.includes('时柱') || hit.label.includes('食')) {
       hitDomain = 'mindset_breakthrough';
+    } else if (hit.kind === 'branch_punish' && hit.label.includes('三刑')) {
+      hitDomain = 'wellbeing';
     }
     const pol: VotePolarityV4 = hit.tone === 'tension' ? 'tension_calibration' : 'catalytic_flow';
     votes.push({
@@ -301,7 +312,12 @@ export function extractDisciplineVotesV4(
       traditionAxis: 'east_destiny',
       domain: hitDomain,
       polarity: pol,
-      strength: hit.kind === 'branch_clash' || hit.kind === 'ten_god_combo' ? 0.86 : 0.74,
+      strength:
+        hit.kind === 'branch_clash' ||
+        hit.kind === 'ten_god_combo' ||
+        (hit.kind === 'branch_punish' && hit.label.includes('三刑'))
+          ? 0.86
+          : 0.74,
       weight: CHANNEL_WEIGHT.bazi,
       badgeText: formatCompactBaZiHitBadge(hit.label),
       evidenceBrief: hit.plainMeaning,
@@ -324,61 +340,119 @@ export function extractDisciplineVotesV4(
     });
   }
 
-  // YiMa (驿马) movement branch cue -> Space & Mobility
+  // P0-5: Personalized YiMa (三合局驿马) derived strictly from natal Year & Day branches
+  const yearBranch = baziDynamics.natalPillars[0]?.ganZhi[1] ?? '';
+  const dayBranch = baziDynamics.natalPillars[2]?.ganZhi[1] ?? '';
+  const personalYiMaSet = new Set(
+    [resolveYiMaBranch(yearBranch), resolveYiMaBranch(dayBranch)].filter(
+      (b): b is string => Boolean(b),
+    ),
+  );
   const lyBranch = baziDynamics.periodTenGods.liuyueLabel[1] ?? '';
-  if (YIMA_BRANCHES.has(lyBranch)) {
+  if (personalYiMaSet.has(lyBranch)) {
     votes.push({
       channel: 'bazi',
       channelCn: '八字十神',
       traditionAxis: 'east_destiny',
       domain: 'space_mobility',
       polarity: baziFlowDefault,
-      strength: 0.62,
+      strength: 0.66,
       weight: CHANNEL_WEIGHT.bazi,
       badgeText: `八字·${lyBranch}月驿马动`,
       evidenceBrief: isNurturing
-        ? '驿马星动，适合天气晴朗时短途户外见光，外出留足吃睡缓冲'
-        : '驿马星动，利于换场调研与梳理出行排期',
+        ? '流月引动本命驿马，适合天气晴朗时短途户外见光，外出留足吃睡缓冲'
+        : '流月引动本命驿马，利于换场调研与梳理出行排期',
     });
   }
 
-  // 2. Zi Wei Dou Shu (ziwei — natal personalized channel)
-  const annMingDomain = ZIWEI_PALACE_TO_DOMAIN[ziweiOverlay.liunianMingNatalPalace];
-  votes.push({
-    channel: 'ziwei',
-    channelCn: '紫微斗数',
-    traditionAxis: 'east_destiny',
-    domain: annMingDomain,
-    polarity: 'catalytic_flow',
-    strength: 0.64,
-    weight: CHANNEL_WEIGHT.ziwei,
-    badgeText: `紫微·流年入${ziweiOverlay.liunianMingNatalPalace}`,
-    evidenceBrief: `流年命宫走入本命「${ziweiOverlay.liunianMingNatalPalace}宫」`,
-  });
+  // 2. Zi Wei Dou Shu (ziwei — focused high-conviction votes, capped to prevent blanket flooding)
+  const ziweiCandidates: ConvergenceVoteV4[] = [];
+  const corePalaces = new Set<ZiWeiPalaceName>(['命宫', '官禄', '财帛', '夫妻', '疾厄']);
 
-  const sihuaPool = [
-    ...ziweiOverlay.annualSiHua.map((h) => ({ h, weightBoost: 0.84, prefix: '流年' })),
-    ...ziweiOverlay.monthlySiHua.map((h) => ({ h, weightBoost: 0.8, prefix: '流月' })),
-  ];
-  for (const { h, weightBoost, prefix } of sihuaPool) {
+  // 2a. Three-layer Stacked Resonances (本命 × 大限 × 流年叠宫 — highest conviction!)
+  for (const sr of ziweiOverlay.stackedResonances ?? []) {
+    const dom = ZIWEI_PALACE_TO_DOMAIN[sr.palace];
+    if (sr.polarity === 'dialectic') {
+      ziweiCandidates.push({
+        channel: 'ziwei',
+        channelCn: '紫微斗数',
+        traditionAxis: 'east_destiny',
+        domain: dom,
+        polarity: 'catalytic_flow',
+        strength: 0.88,
+        weight: CHANNEL_WEIGHT.ziwei,
+        badgeText: `紫微·叠宫禄动${sr.palace}`,
+        evidenceBrief: sr.summary,
+      });
+      ziweiCandidates.push({
+        channel: 'ziwei',
+        channelCn: '紫微斗数',
+        traditionAxis: 'east_destiny',
+        domain: dom,
+        polarity: 'tension_calibration',
+        strength: 0.88,
+        weight: CHANNEL_WEIGHT.ziwei,
+        badgeText: `紫微·叠宫忌警${sr.palace}`,
+        evidenceBrief: sr.summary,
+      });
+    } else {
+      ziweiCandidates.push({
+        channel: 'ziwei',
+        channelCn: '紫微斗数',
+        traditionAxis: 'east_destiny',
+        domain: dom,
+        polarity: sr.polarity === 'tension' ? 'tension_calibration' : 'catalytic_flow',
+        strength: 0.88,
+        weight: CHANNEL_WEIGHT.ziwei,
+        badgeText: `紫微·三层叠宫${sr.palace}`,
+        evidenceBrief: sr.summary,
+      });
+    }
+  }
+
+  // 2b. Annual SiHua: always emit 化禄 & 化忌; emit 化权 only for core palaces
+  for (const h of ziweiOverlay.annualSiHua) {
+    if (h.type === '化科') continue;
+    if (h.type === '化权' && !corePalaces.has(h.natalPalace)) continue;
     const dom = ZIWEI_PALACE_TO_DOMAIN[h.natalPalace];
     const pol: VotePolarityV4 = h.type === '化忌' ? 'tension_calibration' : 'catalytic_flow';
-    votes.push({
+    ziweiCandidates.push({
       channel: 'ziwei',
       channelCn: '紫微斗数',
       traditionAxis: 'east_destiny',
       domain: dom,
       polarity: pol,
-      strength: h.type === '化禄' || h.type === '化忌' ? weightBoost : 0.72,
+      strength: h.type === '化禄' || h.type === '化忌' ? 0.84 : 0.74,
       weight: CHANNEL_WEIGHT.ziwei,
       badgeText: `紫微·${h.star}${h.type}入${h.natalPalace}`,
-      evidenceBrief: `${prefix}${h.star}${h.type}照入本命${h.natalPalace}宫`,
+      evidenceBrief: `流年${h.star}${h.type}照入本命${h.natalPalace}宫`,
     });
   }
 
+  // 2c. Monthly SiHua: strictly 化禄 & 化忌 only (eliminates 11-vote carpet bombing)
+  for (const h of ziweiOverlay.monthlySiHua) {
+    if (h.type !== '化禄' && h.type !== '化忌') continue;
+    const dom = ZIWEI_PALACE_TO_DOMAIN[h.natalPalace];
+    const pol: VotePolarityV4 = h.type === '化忌' ? 'tension_calibration' : 'catalytic_flow';
+    ziweiCandidates.push({
+      channel: 'ziwei',
+      channelCn: '紫微斗数',
+      traditionAxis: 'east_destiny',
+      domain: dom,
+      polarity: pol,
+      strength: 0.78,
+      weight: CHANNEL_WEIGHT.ziwei,
+      badgeText: `紫微·流月${h.star}${h.type}`,
+      evidenceBrief: `流月${h.star}${h.type}照入本命${h.natalPalace}宫`,
+    });
+  }
+
+  // 2d. Opposite-Palace Hua-Ji Clashes: keep only highest-impact annual/daxian clash on core palaces
   for (const opp of ziweiOverlay.oppositeJiClashes ?? []) {
+    if (!opp.sourceLabel.startsWith('流年') && !opp.sourceLabel.startsWith('大限')) continue;
+    if (!corePalaces.has(opp.impactedPalace)) continue;
     const dom = ZIWEI_PALACE_TO_DOMAIN[opp.impactedPalace];
-    votes.push({
+    ziweiCandidates.push({
       channel: 'ziwei',
       channelCn: '紫微斗数',
       traditionAxis: 'east_destiny',
@@ -390,6 +464,20 @@ export function extractDisciplineVotesV4(
       evidenceBrief: opp.plainMeaning,
     });
   }
+
+  // Deduplicate ZiWei by (domain, polarity) and cap to top 5 focused high-conviction votes (<= 6)
+  const zwDedup = new Map<string, ConvergenceVoteV4>();
+  for (const z of ziweiCandidates) {
+    const key = `${z.domain}:${z.polarity}`;
+    const prev = zwDedup.get(key);
+    if (!prev || z.strength > prev.strength) {
+      zwDedup.set(key, z);
+    }
+  }
+  const focusedZiWei = [...zwDedup.values()]
+    .sort((a, b) => b.strength - a.strength)
+    .slice(0, 5);
+  votes.push(...focusedZiWei);
 
   // 3. Western Astrology Whole-Sign 12 Houses & Transit Dynamics (astro — natal personalized channel)
   const astroDomain = WESTERN_HOUSE_TO_DOMAIN[westernOverlay.natalHouseNumber] ?? 'career';
@@ -409,11 +497,10 @@ export function extractDisciplineVotesV4(
     evidenceBrief: `${westernOverlay.transitPlanetCn}落${westernOverlay.natalHouseTitle}，${westernOverlay.aspectSummary}`,
   });
 
-  // 4. XuanKong Flying Star Space-Time Layer (xuankong — public × personal Kua & balanceNeed)
+  // 4. XuanKong Flying Star Space-Time Layer (strictly bounded at w = 0.85, high-conviction cross-domain gating)
   const topPref = xuankongOverlay.preferredPalaces[0];
   const topQuiet = xuankongOverlay.quietPalaces[0];
   const isSpaceTension = Boolean(topQuiet && xuankongOverlay.quietPalaces.length >= 2);
-  // Primary home domain: space_mobility (weight 1.00)
   votes.push({
     channel: 'xuankong',
     channelCn: '玄空飞星',
@@ -421,7 +508,7 @@ export function extractDisciplineVotesV4(
     domain: 'space_mobility',
     polarity: isSpaceTension ? 'tension_calibration' : 'catalytic_flow',
     strength: xuankongOverlay.specialComboBadge ? 0.82 : 0.7,
-    weight: 1.0,
+    weight: CHANNEL_WEIGHT.xuankong,
     badgeText: isSpaceTension
       ? `玄空·${topQuiet!.directionCn}宜守静`
       : topPref
@@ -430,19 +517,35 @@ export function extractDisciplineVotesV4(
     evidenceBrief: xuankongOverlay.quickGlanceLine,
   });
 
-  // Cross-domain star-combo & personal-Kua signals (strictly bounded at w=0.85, never able to pass gate without >=2 natal channels!)
-  const hasOneFour = xuankongOverlay.palaces.some((p) => p.comboLabel?.includes('一四同宫'));
-  const hasDoubleNine = xuankongOverlay.palaces.some((p) => p.comboLabel?.includes('双九叠旺'));
-  const hasOneNine = xuankongOverlay.palaces.some((p) => p.comboLabel?.includes('一九合十'));
-  const hasSixEight = xuankongOverlay.palaces.some((p) => p.comboLabel?.includes('六八武辅'));
-  const hasOneSix = xuankongOverlay.palaces.some((p) => p.comboLabel?.includes('一六共宗'));
+  // Cross-domain star combos only fire when anchored in a personalized Kua palace, center palace, or high-conviction active/warning palace
+  const isHighConvictionPalace = (p: XuanKongOverlayV4['palaces'][number]) =>
+    p.isPersonalKuaMatch || p.palaceNumber === 5 || (p.state === 'favorable_active' && p.score >= 76);
+
+  const hasOneFour = xuankongOverlay.palaces.some(
+    (p) => isHighConvictionPalace(p) && p.comboLabel?.includes('一四同宫'),
+  );
+  const hasDoubleNine = xuankongOverlay.palaces.some(
+    (p) => isHighConvictionPalace(p) && p.comboLabel?.includes('双九叠旺'),
+  );
+  const hasOneNine = xuankongOverlay.palaces.some(
+    (p) => isHighConvictionPalace(p) && p.comboLabel?.includes('一九合十'),
+  );
+  const hasSixEight = xuankongOverlay.palaces.some(
+    (p) => isHighConvictionPalace(p) && p.comboLabel?.includes('六八武辅'),
+  );
+  const hasOneSix = xuankongOverlay.palaces.some(
+    (p) => isHighConvictionPalace(p) && p.comboLabel?.includes('一六共宗'),
+  );
   const hasDoubleFive = xuankongOverlay.palaces.some(
-    (p) => p.comboLabel?.includes('双五') || p.comboLabel?.includes('二五'),
+    (p) =>
+      (p.isPersonalKuaMatch || p.palaceNumber === 5 || p.isTaiSui || p.isSuiPo) &&
+      (p.comboLabel?.includes('双五') || p.comboLabel?.includes('二五')),
   );
   const kuaNineHit = xuankongOverlay.palaces.find(
     (p) =>
       p.isPersonalKuaMatch &&
-      p.state !== 'quiet_buffer' &&
+      p.state === 'favorable_active' &&
+      p.score >= 72 &&
       p.annualStar !== 5 &&
       p.monthlyStar !== 5 &&
       (p.annualStar === 9 || p.monthlyStar === 9),
@@ -450,7 +553,8 @@ export function extractDisciplineVotesV4(
   const kuaOneHit = xuankongOverlay.palaces.find(
     (p) =>
       p.isPersonalKuaMatch &&
-      p.state !== 'quiet_buffer' &&
+      p.state === 'favorable_active' &&
+      p.score >= 72 &&
       p.annualStar !== 5 &&
       p.monthlyStar !== 5 &&
       (p.annualStar === 1 || p.monthlyStar === 1),
@@ -592,8 +696,12 @@ export function computeMultiDisciplineConvergence(
   const rawClusters: Omit<ConvergenceOverlapClusterV4, 'rank'>[] = [];
 
   for (const domain of FOCUS_DOMAINS) {
-    // 1. Deduplicate: keep strictly the single strongest finite vote per channel (s >= 0.55)
-    const bestByChannel = new Map<DisciplineChannelId, ConvergenceVoteV4>();
+    // 1. Preserve intra-channel dialectic opposition (e.g. ZiWei 化禄 + 化忌 in the same palace/domain)
+    // while keeping strictly 1 counted channel per (channel, domain) pair (zero channel-count stuffing).
+    const channelPolarityMap = new Map<
+      DisciplineChannelId,
+      { flow?: ConvergenceVoteV4; tension?: ConvergenceVoteV4 }
+    >();
     for (const v of rawVotes) {
       if (
         v.domain !== domain ||
@@ -604,44 +712,86 @@ export function computeMultiDisciplineConvergence(
       ) {
         continue;
       }
-      const existing = bestByChannel.get(v.channel);
-      if (!existing || v.weight * v.strength > existing.weight * existing.strength) {
-        bestByChannel.set(v.channel, v);
+      const slot = channelPolarityMap.get(v.channel) ?? {};
+      if (v.polarity === 'catalytic_flow') {
+        if (!slot.flow || v.weight * v.strength > slot.flow.weight * slot.flow.strength) {
+          slot.flow = v;
+        }
+      } else {
+        if (!slot.tension || v.weight * v.strength > slot.tension.weight * slot.tension.strength) {
+          slot.tension = v;
+        }
       }
+      channelPolarityMap.set(v.channel, slot);
     }
 
-    const domainVotes = [...bestByChannel.values()];
-    const channelCount = domainVotes.length;
+    const channelCount = channelPolarityMap.size;
     if (channelCount === 0) continue;
 
+    const domainVotes: ConvergenceVoteV4[] = [];
     let wFlow = 0;
     let wTension = 0;
     const axes = new Set<string>();
     let natalChannelCount = 0;
+    let hasIntraChannelDialectic = false;
+    let hasZiWeiLuJiClash = false;
 
-    for (const v of domainVotes) {
-      const eff = v.weight * v.strength;
-      if (v.polarity === 'catalytic_flow') wFlow += eff;
-      else wTension += eff;
-      axes.add(v.traditionAxis);
-      if (NATAL_CHANNELS.has(v.channel)) natalChannelCount += 1;
+    for (const [channel, slot] of channelPolarityMap.entries()) {
+      const flow = slot.flow;
+      const tension = slot.tension;
+      const isBothStrong =
+        Boolean(flow && tension) && flow!.strength >= 0.72 && tension!.strength >= 0.72;
+
+      if (isBothStrong && flow && tension) {
+        hasIntraChannelDialectic = true;
+        if (channel === 'ziwei') hasZiWeiLuJiClash = true;
+        // Split weight across both polarities without inflating channelCount or total mass
+        wFlow += flow.weight * flow.strength * 0.55;
+        wTension += tension.weight * tension.strength * 0.55;
+        axes.add(flow.traditionAxis);
+        if (NATAL_CHANNELS.has(channel)) natalChannelCount += 1;
+        domainVotes.push({
+          ...tension,
+          strength: Math.max(flow.strength, tension.strength),
+          badgeText:
+            channel === 'ziwei'
+              ? '紫微·禄忌交战'
+              : `${flow.channelCn.slice(0, 2)}·顺逆交锋`,
+          evidenceBrief: `${flow.evidenceBrief}；同时${tension.evidenceBrief}`,
+        });
+      } else {
+        const winner =
+          flow && tension
+            ? flow.weight * flow.strength >= tension.weight * tension.strength
+              ? flow
+              : tension
+            : (flow ?? tension)!;
+        const eff = winner.weight * winner.strength;
+        if (winner.polarity === 'catalytic_flow') wFlow += eff;
+        else wTension += eff;
+        axes.add(winner.traditionAxis);
+        if (NATAL_CHANNELS.has(channel)) natalChannelCount += 1;
+        domainVotes.push(winner);
+      }
     }
 
     const wTotal = wFlow + wTension;
     const coherence = wTotal > 0 ? Math.abs(wFlow - wTension) / wTotal : 0;
 
-    // 2. Three honest states
+    // 2. Three honest states (intra-channel 化禄+化忌 forces explicit dialectic_turning!)
     let state: ConvergenceStateV4;
     let stateLabel: string;
-    if (coherence >= 0.55 && wFlow >= wTension) {
+    if (hasIntraChannelDialectic || coherence < 0.55) {
+      state = 'dialectic_turning';
+      stateLabel = hasZiWeiLuJiClash
+        ? '禄忌交战 · 吉凶参半'
+        : '动静交锋 · 破局关键点';
+    } else if (wFlow >= wTension) {
       state = 'catalytic_flow';
       stateLabel = '顺势催化同频';
-    } else if (coherence >= 0.55 && wTension > wFlow) {
+    } else {
       state = 'tension_calibration';
       stateLabel = '张力校准同频';
-    } else {
-      state = 'dialectic_turning';
-      stateLabel = '动静交锋 · 破局关键点';
     }
 
     // 3. Three-axis transparent score capped strictly at 99 (preserving 1% human agency)

@@ -425,10 +425,33 @@ export const DisciplineProofStrip: React.FC<{
             <span>
               流年命宫走入本命 <strong>「{ziweiOverlay.liunianMingNatalPalace}宫」</strong>（
               {ziweiOverlay.liunianMingBranch}宫 · 主星 {ziweiOverlay.liunianMingStars.join('·')}）
+              {ziweiOverlay.activeDaXian
+                ? ` · 当前行 ${ziweiOverlay.activeDaXian.startAge}–${ziweiOverlay.activeDaXian.endAge}岁「${ziweiOverlay.activeDaXian.ganZhi}大限」落${ziweiOverlay.activeDaXian.natalPalaceName}宫`
+                : ''}
             </span>
           </div>
+          {ziweiOverlay.daxianSiHua && ziweiOverlay.daxianSiHua.length > 0 && ziweiOverlay.activeDaXian && (
+            <div className="rhythm-sihua-section">
+              <div className="rhythm-sihua-label">
+                十年大限四化（{ziweiOverlay.activeDaXian.ganZhi} · {ziweiOverlay.activeDaXian.startAge}–{ziweiOverlay.activeDaXian.endAge}岁）
+              </div>
+              <div className="rhythm-sihua-mini-row">
+                {ziweiOverlay.daxianSiHua.map((h) => (
+                  <span key={`dx-${h.type}`} className="rhythm-sihua-mini">
+                    <em className={`rhythm-sihua-tag ${SIHUA_BADGE_CLASS[h.type] ?? ''}`}>
+                      {h.star}
+                      {h.type}
+                    </em>
+                    <span>入{h.natalPalace}宫</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="rhythm-sihua-section">
-            <div className="rhythm-sihua-label">流年四化（{ziweiOverlay.liunianGanZhi}）</div>
+            <div className="rhythm-sihua-label">
+              流年四化（{ziweiOverlay.ziweiLunarYearGanZhi ?? ziweiOverlay.liunianGanZhi} · 正月初一换岁）
+            </div>
             <div className="rhythm-sihua-grid">
               {ziweiOverlay.annualSiHua.map((h) => (
                 <div key={`ann-${h.type}`} className="rhythm-sihua-card">
@@ -463,6 +486,21 @@ export const DisciplineProofStrip: React.FC<{
               ))}
             </div>
           </div>
+          {ziweiOverlay.stackedResonances && ziweiOverlay.stackedResonances.length > 0 && (
+            <div className="rhythm-interactions-list">
+              {ziweiOverlay.stackedResonances.map((sr, idx) => (
+                <div
+                  key={`stack-${idx}`}
+                  className={`rhythm-hit-row tone-${sr.polarity === 'tension' ? 'tension' : sr.polarity === 'flow' ? 'flow' : 'catalyst'}`}
+                >
+                  <span className="rhythm-hit-badge">
+                    三层叠宫·{sr.palace}宫
+                  </span>
+                  <span>{sr.summary}</span>
+                </div>
+              ))}
+            </div>
+          )}
           {ziweiOverlay.oppositeJiClashes && ziweiOverlay.oppositeJiClashes.length > 0 && (
             <div className="rhythm-interactions-list">
               {ziweiOverlay.oppositeJiClashes.map((opp, idx) => (

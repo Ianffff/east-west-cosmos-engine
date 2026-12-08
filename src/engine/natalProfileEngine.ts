@@ -27,6 +27,10 @@ import {
   deriveLifeStage,
   deriveTenGod,
   formatLifeStageForProse,
+  resolveClassicalNatalPatternName,
+  resolveTaoHuaBranch,
+  resolveWealthTreasuryStatus,
+  resolveYiMaBranch,
 } from './baziDynamicsEngine';
 import { computePersonalKua, resolveBirthBaziYear } from './xuankongEngine';
 import { computeZiWeiChart } from './ziweiEngine';
@@ -437,10 +441,6 @@ const SIX_CLASHES = new Set<string>([
   '卯酉', '酉卯', '辰戌', '戌辰', '巳亥', '亥巳',
 ]);
 
-const TREASURY_BRANCHES = new Set<string>(['辰', '戌', '丑', '未']);
-const YIMA_BRANCHES = new Set<string>(['寅', '申', '巳', '亥']);
-const TAOHUA_BRANCHES = new Set<string>(['子', '午', '卯', '酉']);
-
 const DIGNITY_BONUS: Record<DignityStatus, number> = {
   domicile: 12,
   exaltation: 9,
@@ -449,12 +449,22 @@ const DIGNITY_BONUS: Record<DignityStatus, number> = {
   fall: -7,
 };
 
+const BRIGHTNESS_SCORE: Readonly<Record<string, number>> = {
+  庙: 5,
+  旺: 3,
+  得: 1,
+  利: 0,
+  平: 0,
+  不: -3,
+  陷: -5,
+};
+
 const STRONG_LIFE_STAGES = new Set<BaZiLifeStage>(['长生', '冠带', '临官', '帝旺', '养']);
 const REST_LIFE_STAGES = new Set<BaZiLifeStage>(['衰', '病', '死', '墓', '绝']);
 
 function clampScore(v: number): number {
   if (!Number.isFinite(v)) return 64;
-  return Math.max(44, Math.min(96, Math.round(v)));
+  return Math.max(30, Math.min(95, Math.round(v)));
 }
 
 function tierOf(score: number): NatalEnergyDimensionV4['tierLabel'] {
@@ -467,21 +477,47 @@ function getZiWeiPalace(chart: ZiWeiChartV35, name: ZiWeiPalaceName): ZiWeiPalac
   return chart.palaces.find((p) => p.name === name);
 }
 
+function getEffectiveMajorStars(palace?: ZiWeiPalaceV35): { stars: string[]; weight: number } {
+  if (!palace) return { stars: [], weight: 0.7 };
+  if (palace.majorStars.length > 0) {
+    return { stars: palace.majorStars, weight: 1.0 };
+  }
+  return { stars: palace.borrowedMajorStars ?? [], weight: 0.7 };
+}
+
 function getLeadStar(palace?: ZiWeiPalaceV35): string {
-  if (!palace) return '空宫（借对宫）';
-  const real = palace.majorStars.find((s) => ZIWEI_STAR_PROFILES[s] && s !== '空宫（借对宫）');
+  const { stars } = getEffectiveMajorStars(palace);
+  const real = stars.find((s) => ZIWEI_STAR_PROFILES[s] && s !== '空宫（借对宫）');
   return real ?? '空宫（借对宫）';
 }
 
 function starsLabel(palace?: ZiWeiPalaceV35): string {
-  if (!palace) return '空宫（借对宫）';
-  const maj = palace.majorStars.filter((s) => s !== '空宫（借对宫）');
-  return maj.length > 0 ? maj.join('·') : '空宫（灵动借势）';
+  if (!palace) return '空宫借势';
+  if (palace.majorStars.length > 0) {
+    return palace.majorStars.join('·');
+  }
+  const borrowed = palace.borrowedMajorStars ?? [];
+  return borrowed.length > 0 ? `借对宫${borrowed.join('·')}` : '空宫守静';
 }
 
 function hasAnyStar(palace: ZiWeiPalaceV35 | undefined, stars: readonly string[]): boolean {
   if (!palace) return false;
-  return [...palace.majorStars, ...palace.assistantStars].some((s) => stars.includes(s));
+  const eff = getEffectiveMajorStars(palace).stars;
+  return [...eff, ...palace.assistantStars].some((s) => stars.includes(s));
+}
+
+function palaceQualityDelta(palace?: ZiWeiPalaceV35): number {
+  if (!palace) return 0;
+  const { stars, weight } = getEffectiveMajorStars(palace);
+  let brightDelta = 0;
+  if (palace.majorStars.length > 0 && palace.majorStarBrightness) {
+    for (const s of stars) {
+      brightDelta += BRIGHTNESS_SCORE[palace.majorStarBrightness[s] ?? '平'] ?? 0;
+    }
+  }
+  const maleficPenalty = Math.min(6, (palace.maleficStars?.length ?? 0) * 2.2);
+  const auspBonus = Math.min(5, (palace.auspiciousStars?.length ?? 0) * 1.4);
+  return (brightDelta * 0.75 + auspBonus - maleficPenalty) * weight;
 }
 
 function getQiZheng(layer2: MetaphysicsFusionPayload, body: ClassicalSevenBodyId): QiZhengEntry | undefined {
@@ -495,14 +531,73 @@ function getResonanceWeight(
   return profiles[planet]?.resonanceWeight ?? 1.0;
 }
 
-function countBodiesInHouses(layer2: MetaphysicsFusionPayload, houses: readonly number[]): number {
-  let count = 0;
+const BENEFIC_BODIES = new Set<string>(['Sun', 'Moon', 'Venus', 'Jupiter', 'Mercury']);
+const MALEFIC_BODIES = new Set<string>(['Saturn', 'Mars', 'Pluto']);
+
+function scoreHouseOccupancy(layer2: MetaphysicsFusionPayload, houses: readonly number[]): number {
+  let score = 0;
   for (const h of layer2.wheelAlignment.wholeSignHouses) {
-    if (houses.includes(h.houseNumber)) {
-      count += h.bodiesInHouse.length;
+    if (!houses.includes(h.houseNumber)) continue;
+    for (const body of h.bodiesInHouse) {
+      if (BENEFIC_BODIES.has(body)) score += 2.6;
+      else if (MALEFIC_BODIES.has(body)) score -= 1.4;
+      else score += 0.5;
     }
   }
-  return count;
+  return Math.max(-5, Math.min(8, score));
+}
+
+interface NatalWesternAspectSummary {
+  sunSaturnHard: boolean;
+  moonHard: boolean;
+  venusHard: boolean;
+  mercuryHard: boolean;
+  hardTags: string[];
+}
+
+function computeNatalWesternAspects(layer1: PhysicalAstroPayload): NatalWesternAspectSummary {
+  const geo = layer1.geocentric;
+  const sep = (a: keyof typeof geo, b: keyof typeof geo): number => {
+    const d = Math.abs(geo[a].apparentEclipticLongitudeDeg - geo[b].apparentEclipticLongitudeDeg) % 360;
+    return d > 180 ? 360 - d : d;
+  };
+  const isHard = (a: keyof typeof geo, b: keyof typeof geo, orb = 7.5): { hit: boolean; deg: string } => {
+    const d = sep(a, b);
+    if (d <= orb) return { hit: true, deg: '合' }; // Malefic conjunction explicitly counted as tension!
+    if (Math.abs(d - 90) <= orb) return { hit: true, deg: '刑' };
+    if (Math.abs(d - 180) <= orb) return { hit: true, deg: '冲' };
+    return { hit: false, deg: '' };
+  };
+
+  const hardTags: string[] = [];
+  const ss = isHard('Sun', 'Saturn');
+  if (ss.hit) hardTags.push(`日土${ss.deg}`);
+  const mp = isHard('Moon', 'Pluto');
+  const ms = isHard('Moon', 'Saturn');
+  const mm = isHard('Moon', 'Mars');
+  if (mp.hit) hardTags.push(`月冥${mp.deg}`);
+  if (ms.hit) hardTags.push(`月土${ms.deg}`);
+  if (mm.hit) hardTags.push(`月火${mm.deg}`);
+  const vm = isHard('Venus', 'Mars');
+  const vs = isHard('Venus', 'Saturn');
+  const vp = isHard('Venus', 'Pluto');
+  if (vm.hit) hardTags.push(`金火${vm.deg}`);
+  if (vs.hit) hardTags.push(`金土${vs.deg}`);
+  if (vp.hit) hardTags.push(`金冥${vp.deg}`);
+  const mercS = isHard('Mercury', 'Saturn', 6.5);
+  const mercN = isHard('Mercury', 'Neptune', 6.5);
+  const mercU = isHard('Mercury', 'Uranus', 6.5);
+  if (mercS.hit) hardTags.push(`水土${mercS.deg}`);
+  if (mercN.hit) hardTags.push(`水海${mercN.deg}`);
+  if (mercU.hit) hardTags.push(`水天${mercU.deg}`);
+
+  return {
+    sunSaturnHard: ss.hit,
+    moonHard: mp.hit || ms.hit || mm.hit,
+    venusHard: vm.hit || vs.hit || vp.hit,
+    mercuryHard: mercS.hit || mercN.hit || mercU.hit,
+    hardTags,
+  };
 }
 
 function collectNatalTenGods(bazi: BaZiChart): Record<BaZiTenGod, number> {
@@ -561,7 +656,10 @@ export function computePersonalNatalProfileV4(
   existingZiWei?: ZiWeiChartV35,
 ): PersonalNatalProfileV4 {
   const { bazi, quantification, resonanceProfiles, balanceNeed, wheelAlignment } = layer2;
-  const ziwei = existingZiWei ?? computeZiWeiChart(layer1.time, layer1.input.ziHourSect ?? 2);
+  const isMale = layer1.input.gender === 'male';
+  const ziwei =
+    existingZiWei ??
+    computeZiWeiChart(layer1.time, layer1.input.ziHourSect ?? 2, layer1.input.gender);
   const birthYearBazi = resolveBirthBaziYear(layer1.input.year, bazi.pillars.year);
   const kua = computePersonalKua(birthYearBazi, layer1.input.gender);
 
@@ -571,6 +669,7 @@ export function computePersonalNatalProfileV4(
   const dmInfo = DAY_MASTER_PROFILE[dmStem] ?? DAY_MASTER_PROFILE['辛']!;
 
   const monthMainGod = deriveBranchMainTenGod(dmStem, bazi.pillars.month.branch);
+  const classicalPatternName = resolveClassicalNatalPatternName(bazi, balanceNeed);
   const dayBranchGod = deriveBranchMainTenGod(dmStem, bazi.pillars.day.branch);
   const hourStemGod = deriveTenGod(dmStem, bazi.pillars.hour.stem);
   const dayLifeStage = deriveLifeStage(dmStem, bazi.pillars.day.branch);
@@ -578,10 +677,33 @@ export function computePersonalNatalProfileV4(
   const tenGods = collectNatalTenGods(bazi);
   const pct = quantification.normalizedPercentages;
 
+  // Track revealed heavenly stems & month/day main branches for genuine pattern & conflict checks (no hidden residual faking!)
+  const revealedTenGods = new Set<BaZiTenGod>([
+    deriveTenGod(dmStem, bazi.pillars.year.stem),
+    deriveTenGod(dmStem, bazi.pillars.month.stem),
+    deriveTenGod(dmStem, bazi.pillars.hour.stem),
+  ]);
+  const prominentTenGods = new Set<BaZiTenGod>([
+    ...revealedTenGods,
+    monthMainGod,
+    dayBranchGod,
+  ]);
+  const isRevealedOrMonth = (g: BaZiTenGod) => revealedTenGods.has(g) || monthMainGod === g;
+
   const outputEl = GENERATES[dmEl]; // 食伤
   const wealthEl = CONTROLS[dmEl]; // 财星
   const careerEl = (Object.keys(CONTROLS) as WuXing[]).find((k) => CONTROLS[k] === dmEl) ?? 'metal'; // 官杀
   const resourceEl = (Object.keys(GENERATES) as WuXing[]).find((k) => GENERATES[k] === dmEl) ?? 'earth'; // 印星
+
+  const wealthPct = Number.isFinite(pct[wealthEl]) ? pct[wealthEl] : 20;
+  const outputPct = Number.isFinite(pct[outputEl]) ? pct[outputEl] : 20;
+  const resourcePct = Number.isFinite(pct[resourceEl]) ? pct[resourceEl] : 20;
+  const careerPct = Number.isFinite(pct[careerEl]) ? pct[careerEl] : 20;
+  const wealthSum = tenGods.正财 + tenGods.偏财;
+  const outputSum = tenGods.食神 + tenGods.伤官;
+  const peerSum = tenGods.比肩 + tenGods.劫财;
+  const resourceSum = tenGods.正印 + tenGods.偏印;
+  const isRegularChart = !balanceNeed.specialPattern || balanceNeed.specialPattern.type === 'regular';
 
   const sunQ = getQiZheng(layer2, 'Sun');
   const moonQ = getQiZheng(layer2, 'Moon');
@@ -590,6 +712,7 @@ export function computePersonalNatalProfileV4(
   const marsQ = getQiZheng(layer2, 'Mars');
   const jupQ = getQiZheng(layer2, 'Jupiter');
   const satQ = getQiZheng(layer2, 'Saturn');
+  const westernAspects = computeNatalWesternAspects(layer1);
 
   const ascHouse = wheelAlignment.wholeSignHouses[0];
   const ascSignCn = ascHouse?.zodiacCn ?? '天蝎座';
@@ -601,7 +724,7 @@ export function computePersonalNatalProfileV4(
   const moonHouseObj = wheelAlignment.wholeSignHouses.find((h) => h.houseNumber === moonQ?.houseNumber);
   const moonWestEl: WesternElement = moonHouseObj?.westernElement ?? 'water';
 
-  // Natal branch relations & special symbolic stars (财库 / 驿马 / 桃花 / 合冲)
+  // Natal branch relations & P0-5 exact ShenSha lookup (财库 / 三合局驿马 / 三合局桃花)
   const natalBranches = [
     bazi.pillars.year.branch,
     bazi.pillars.month.branch,
@@ -611,19 +734,83 @@ export function computePersonalNatalProfileV4(
   let harmonyCount = 0;
   let totalClashCount = 0;
   let dayClashCount = 0;
+  let monthClashCount = 0;
+  const seenBranchPair = new Set<string>();
   for (let i = 0; i < natalBranches.length; i += 1) {
     for (let j = i + 1; j < natalBranches.length; j += 1) {
       const pair = `${natalBranches[i]}${natalBranches[j]}`;
-      if (SIX_HARMONIES.has(pair)) harmonyCount += 1;
+      const normKey = [natalBranches[i]!, natalBranches[j]!].sort().join('');
+      if (SIX_HARMONIES.has(pair) && !seenBranchPair.has(`h:${normKey}`)) {
+        seenBranchPair.add(`h:${normKey}`);
+        harmonyCount += 1;
+      }
       if (SIX_CLASHES.has(pair)) {
         totalClashCount += 1;
         if (i === 2 || j === 2) dayClashCount += 1;
+        if (i === 1 || j === 1) monthClashCount += 1;
       }
     }
   }
-  const hasTreasury = natalBranches.some((b) => TREASURY_BRANCHES.has(b));
-  const hasYiMa = natalBranches.some((b) => YIMA_BRANCHES.has(b));
-  const hasTaoHua = natalBranches.some((b) => TAOHUA_BRANCHES.has(b));
+
+  // P0-5 exact ShenSha lookups
+  const wealthTreasury = resolveWealthTreasuryStatus(bazi, wealthPct);
+  const hasEffectiveTreasury =
+    wealthTreasury.status === 'sealed_treasury' || wealthTreasury.status === 'opened_treasury';
+  const yearBranch = natalBranches[0]!;
+  const dayBranch = natalBranches[2]!;
+  const yimaFromYear = resolveYiMaBranch(yearBranch);
+  const yimaFromDay = resolveYiMaBranch(dayBranch);
+  const hasYiMa = natalBranches.some(
+    (b, idx) => (idx !== 0 && b === yimaFromYear) || (idx !== 2 && b === yimaFromDay),
+  );
+  const taohuaFromYear = resolveTaoHuaBranch(yearBranch);
+  const taohuaFromDay = resolveTaoHuaBranch(dayBranch);
+  const hasTaoHua = natalBranches.some(
+    (b, idx) => (idx !== 0 && b === taohuaFromYear) || (idx !== 2 && b === taohuaFromDay),
+  );
+
+  // Lever 2: Real Natal Structural Conflict Diagnosis (伤官见官 / 枭神夺食 / 官杀混杂 / 阳刃逢冲 / 比劫夺财 / 财多身弱)
+  const natalConflicts: string[] = [];
+  const hasShangGuanJianGuan =
+    isRevealedOrMonth('伤官') &&
+    isRevealedOrMonth('正官') &&
+    !(revealedTenGods.has('正财') || revealedTenGods.has('偏财'));
+  if (hasShangGuanJianGuan) natalConflicts.push('伤官见官');
+
+  const hasXiaoShenDuoShi =
+    isRevealedOrMonth('偏印') &&
+    isRevealedOrMonth('食神') &&
+    !(revealedTenGods.has('偏财') || revealedTenGods.has('正财')) &&
+    balanceNeed.scores[resourceEl] < 0.25;
+  if (hasXiaoShenDuoShi) natalConflicts.push('枭神夺食');
+
+  const hasGuanShaHunZa =
+    prominentTenGods.has('正官') &&
+    prominentTenGods.has('七杀') &&
+    (revealedTenGods.has('正官') || revealedTenGods.has('七杀'));
+  if (hasGuanShaHunZa) natalConflicts.push('官杀混杂');
+
+  const hasYangRenClash =
+    bazi.dayMaster.yinYang === 'yang' &&
+    ((monthMainGod === '劫财' && monthClashCount > 0) ||
+      (dayBranchGod === '劫财' && dayClashCount > 0));
+  if (hasYangRenClash) natalConflicts.push('阳刃逢冲');
+
+  const hasBiJieDuoCai =
+    isRegularChart &&
+    peerSum >= 2.6 &&
+    wealthSum >= 0.8 &&
+    balanceNeed.scores[dmEl] <= -0.1;
+  if (hasBiJieDuoCai) natalConflicts.push('比劫夺财');
+
+  const hasCaiDuoShenRuo =
+    isRegularChart &&
+    (balanceNeed.dayMasterStrength === 'weak' || balanceNeed.dayMasterStrength === 'very_weak') &&
+    wealthPct >= 26 &&
+    balanceNeed.scores[wealthEl] <= -0.1;
+  if (hasCaiDuoShenRuo) natalConflicts.push('财多身弱');
+
+  const balanceBias = (el: WuXing) => (balanceNeed.scores[el] ?? 0) * 8;
 
   // ZiWei palaces & lead star profiles
   const zwMing = getZiWeiPalace(ziwei, '命宫');
@@ -666,37 +853,47 @@ export function computePersonalNatalProfileV4(
   const climateLabel = CLIMATE_CN[balanceNeed.seasonalClimate];
 
   // ============================================================================
-  // 1. 财富能量 (wealth)
+  // 1. 财富能量 (wealth — bound to balanceNeed, exact treasury, BiJie/CaiDuoShenRuo)
   // ============================================================================
-  const wealthPct = Number.isFinite(pct[wealthEl]) ? pct[wealthEl] : 20;
-  const outputPct = Number.isFinite(pct[outputEl]) ? pct[outputEl] : 20;
-  const wealthSum = tenGods.正财 + tenGods.偏财;
-  const outputSum = tenGods.食神 + tenGods.伤官;
-  const peerSum = tenGods.比肩 + tenGods.劫财;
   const wealthFav = balanceNeed.favorableElements.includes(wealthEl);
+  const wealthUnfav = balanceNeed.unfavorableElements.includes(wealthEl);
   const strongCarry =
+    !isRegularChart ||
     balanceNeed.dayMasterStrength === 'strong' ||
     balanceNeed.dayMasterStrength === 'very_strong' ||
     balanceNeed.dayMasterStrength === 'balanced';
   const zwWealthStrong = hasAnyStar(zwWealth, ['武曲', '天府', '太阴', '紫微', '天相', '太阳']);
   const zwWealthLuQuan = zwWealth?.natalSiHua.some((t) => t === '化禄' || t === '化权') ?? false;
   const zwWealthJi = zwWealth?.natalSiHua.includes('化忌') ?? false;
-  const h28Bodies = countBodiesInHouses(layer2, [2, 8]);
+  const h28Score = scoreHouseOccupancy(layer2, [2, 8]);
   const venusDig = venusQ ? DIGNITY_BONUS[venusQ.dignity] : 0;
   const jupDig = jupQ ? DIGNITY_BONUS[jupQ.dignity] : 0;
 
+  const wealthRawMass = Math.min(15, wealthPct * 0.42 + wealthSum * 2.6);
+  const wealthEffectiveMass = wealthUnfav && !strongCarry ? wealthRawMass * 0.15 : wealthRawMass;
+
   const wealthScore = clampScore(
-    49 +
-      Math.min(18, wealthPct * 0.55 + wealthSum * 3.4) +
-      (strongCarry ? 8 : -5) +
-      (wealthFav ? 7 : -2) +
-      (hasTreasury && wealthSum >= 1 ? 5 : 0) +
-      (zwWealthStrong ? 9 : 1) +
-      (zwWealthLuQuan ? 8 : 0) -
-      (zwWealthJi ? 7 : 0) +
-      (venusDig + jupDig) * 0.45 +
-      (getResonanceWeight(resonanceProfiles, 'Venus') - 1) * 9 +
-      Math.min(7, h28Bodies * 3.2),
+    55 +
+      wealthEffectiveMass +
+      balanceBias(wealthEl) +
+      (strongCarry ? 5 : -4) +
+      (wealthTreasury.status === 'opened_treasury'
+        ? 6
+        : wealthTreasury.status === 'sealed_treasury'
+          ? 4
+          : wealthTreasury.status === 'empty_treasury'
+            ? -2
+            : 0) -
+      (hasBiJieDuoCai ? 6 : 0) -
+      (hasCaiDuoShenRuo ? 6 : 0) -
+      (hasXiaoShenDuoShi ? 3 : 0) +
+      (zwWealthStrong ? 7 * getEffectiveMajorStars(zwWealth).weight : 0) +
+      palaceQualityDelta(zwWealth) * 0.55 +
+      (zwWealthLuQuan ? 7 : 0) -
+      (zwWealthJi ? 6 : 0) +
+      (venusDig + jupDig) * 0.38 +
+      (getResonanceWeight(resonanceProfiles, 'Venus') - 1) * 6 +
+      h28Score,
   );
 
   let wealthArchetype: string;
@@ -704,24 +901,29 @@ export function computePersonalNatalProfileV4(
   let wealthLever: string;
   let wealthWatch: string;
 
-  if (!strongCarry && wealthSum >= 2.2) {
-    wealthArchetype = '借台承财 · 团队放大';
-    wealthReadout = `原局财气丰沛（${WUXING_CN[wealthEl]}${wealthPct.toFixed(0)}%）但日主偏柔，紫微财帛宫「${starsLabel(zwWealth)}」${wealthLead.wealthTone}——最适合借成熟平台、专业分工或强搭档放大变现，不宜单打独斗硬扛重资产。`;
+  if (hasCaiDuoShenRuo || (!strongCarry && wealthSum >= 2.2)) {
+    wealthArchetype = '财多身弱 · 借台承财';
+    wealthReadout = `原局财气丰沛（${WUXING_CN[wealthEl]}${wealthPct.toFixed(0)}%）但日主偏柔形成承压，紫微财帛宫「${starsLabel(zwWealth)}」${wealthLead.wealthTone}——最适合借成熟平台、专业分工或强搭档放大变现，不宜单打独斗硬扛重资产。`;
     wealthLever = `采用「借船出海」策略：把你擅长的核心环节做成标准化交付，依托大平台流量或资源型合伙人收稳定分成，顺应「${favCue}」稳步做厚底仓。`;
     wealthWatch = `忌看到机会就独自重仓扛风险或垫资揽盘；任何需要前期重投入的合作，必须先设止损上限并有靠谱拍档共担。`;
-  } else if (outputSum >= 1.8 && wealthSum >= 0.8) {
+  } else if (hasBiJieDuoCai) {
+    wealthArchetype = '比劫夺财 · 明账守成';
+    wealthReadout = `原局比劫气盛且财星易受分流，紫微财帛「${starsLabel(zwWealth)}」${wealthLead.wealthTone}，靠同行协作与人脉开路，但钱财流转快，制度守财比盲目开源更关键。`;
+    wealthLever = `将亲密合作转为“明账清晰分润制”，优先做轻资产高周转业务，同时设置独立储备账户减少人情外流。`;
+    wealthWatch = `重中之重是防“为哥们义气借贷担保”或合伙前期口头约定不清；越是熟人一起赚钱，账目和退出机制越要白纸黑字写透。`;
+  } else if (outputSum >= 1.8 && wealthSum >= 0.8 && (wealthFav || balanceNeed.scores[outputEl] >= -0.05)) {
     wealthArchetype = '食伤生财 · 作品变现';
     wealthReadout = `命局构成「食伤生财」循环，紫微财帛「${starsLabel(zwWealth)}」${wealthLead.wealthTone}，金星落${venusQ?.zodiacCn ?? '金牛座'}第${venusQ?.houseNumber ?? 2}宫——你的收入高度与独特专业作品、内容输出及解题巧思正相关。`;
     wealthLever = `把你的隐性经验打包成可复用的课程、咨询产品、设计方案或技术作品集，持续拉高个人单位时间溢价，让作品替你 24 小时变现。`;
     wealthWatch = `食伤旺者易凭兴致接单或半途嫌麻烦弃坑；把爆款灵感跑完「收款→复盘→复购」闭环，比不断追下一个新点子多赚一倍。`;
   } else if (tenGods.偏财 > tenGods.正财 && tenGods.偏财 >= 1.2) {
-    wealthArchetype = hasTreasury ? '偏财入库 · 机会配置' : '偏财敏锐 · 跨界创收';
-    wealthReadout = `${dmStem}${dmElCn}日主透偏财${hasTreasury ? '且带四库蓄财之象' : ''}，紫微财帛「${starsLabel(zwWealth)}」${wealthLead.wealthTone}，配木星落第${jupQ?.houseNumber ?? 2}宫，对商业风口、副业延展与跨界资源撮合极敏锐。`;
+    wealthArchetype = hasEffectiveTreasury ? '偏财入库 · 机会配置' : '偏财敏锐 · 跨界创收';
+    wealthReadout = `${dmStem}${dmElCn}日主透偏财${wealthTreasury.labelCn ? `且见${wealthTreasury.labelCn}` : ''}，紫微财帛「${starsLabel(zwWealth)}」${wealthLead.wealthTone}，配木星落第${jupQ?.houseNumber ?? 2}宫，对商业风口、副业延展与跨界资源撮合极敏锐。`;
     wealthLever = `主业保稳的同时留 20% 精力切入高弹性副线或项目分红；每笔偏财落袋后立刻划出固定比例转入稳健蓄水池，防止财来财去。`;
     wealthWatch = `忌在行情火热或熟人热情鼓动下盲目加杠杆；偏财型命局最忌“赢三把后一把重仓回吐”，大额决策至少冷静隔夜再定。`;
   } else if (tenGods.正财 >= 1.2) {
     wealthArchetype = '正财得根 · 复利滚雪球';
-    wealthReadout = `正财稳立原局、紫微财帛「${starsLabel(zwWealth)}」${wealthLead.wealthTone}，金星在${venusQ?.zodiacCn ?? '金牛座'}第${venusQ?.houseNumber ?? 2}宫——属于越专注核心主业与长期信誉、资产曲线越陡峭的复利型基本盘。`;
+    wealthReadout = `正财稳立原局${wealthTreasury.labelCn ? `（${wealthTreasury.labelCn}）` : ''}、紫微财帛「${starsLabel(zwWealth)}」${wealthLead.wealthTone}，金星在${venusQ?.zodiacCn ?? '金牛座'}第${venusQ?.houseNumber ?? 2}宫——属于越专注核心主业与长期信誉、资产曲线越陡峭的复利型基本盘。`;
     wealthLever = `建立年度可量化涨薪/提价路径与强制储蓄和现金流分层纪律，围绕核心主业深挖 3 年以上专业护城河，收益会呈现稳健台阶式跃升。`;
     wealthWatch = `防因过于保守错过合理调价与优质跳槽/升级窗口，也忌因不好意思谈钱而长期低估自己专业交付的市场价值。`;
   } else if (peerSum >= 3.0) {
@@ -731,10 +933,19 @@ export function computePersonalNatalProfileV4(
     wealthWatch = `重中之重是防“为哥们义气借贷担保”或合伙前期口头约定不清；越是熟人一起赚钱，账目和退出机制越要白纸黑字写透。`;
   } else {
     wealthArchetype = '以名带利 · 专业换酬';
-    wealthReadout = `八字财星含蓄清纯、紫微财帛「${starsLabel(zwWealth)}」${wealthLead.wealthTone}，配合木星落第${jupQ?.houseNumber ?? 9}宫，你的高收入不靠追风口投机，而是靠建立稀缺权威、信任口碑与专业资格自然变现。`;
+    wealthReadout = `八字财星含蓄清纯${wealthTreasury.labelCn ? `（${wealthTreasury.labelCn}）` : ''}、紫微财帛「${starsLabel(zwWealth)}」${wealthLead.wealthTone}，配合木星落第${jupQ?.houseNumber ?? 9}宫，你的高收入不靠追风口投机，而是靠建立稀缺权威、信任口碑与专业资格自然变现。`;
     wealthLever = `先投资自身稀缺履历、专业认证与行业代表作，把“让人非找你不可”的信任度立起来，高客单报价与长期顾问机会会水到渠成。`;
     wealthWatch = `忌被旁人短期暴富故事扰乱节奏而盲目跨界投机，也别陷入只顾埋头精进却从不对外展示成果的“酒香巷太深”误区。`;
   }
+
+  const treasuryAnchorTag =
+    wealthTreasury.status === 'opened_treasury'
+      ? `/${wealthTreasury.tombBranch}财库逢冲`
+      : wealthTreasury.status === 'sealed_treasury'
+        ? `/${wealthTreasury.tombBranch}财库`
+        : wealthTreasury.status === 'empty_treasury'
+          ? `/有库无财`
+          : '';
 
   const wealthDim: NatalEnergyDimensionV4 = {
     id: 'wealth',
@@ -746,7 +957,7 @@ export function computePersonalNatalProfileV4(
     styleArchetype: wealthArchetype,
     oneLineReadout: wealthReadout,
     classicalAnchors: [
-      `八字·财(${WUXING_CN[wealthEl]})${wealthPct.toFixed(0)}%${hasTreasury ? '/带库' : ''}`,
+      `八字·财(${WUXING_CN[wealthEl]})${wealthPct.toFixed(0)}%${treasuryAnchorTag}${hasBiJieDuoCai ? '/比劫夺财' : hasCaiDuoShenRuo ? '/财多身弱' : ''}`,
       `紫微·财帛${starsLabel(zwWealth)}${zwWealthLuQuan ? '(禄权)' : zwWealthJi ? '(忌)' : ''}`,
       `星盘·金星${venusInfo.short}${venusQ?.houseNumber ?? 2}宫/木星${jupQ?.houseNumber ?? 2}宫`,
     ],
@@ -755,11 +966,11 @@ export function computePersonalNatalProfileV4(
   };
 
   // ============================================================================
-  // 2. 身体能量 (vitality — strictly non-medical rhythm & stamina awareness)
+  // 2. 身体能量 (vitality — fixed very_strong bug, bound to conflicts & Sun-Saturn)
   // ============================================================================
   const maxElPct = Math.max(pct.wood, pct.fire, pct.earth, pct.metal, pct.water);
   const minElPct = Math.min(pct.wood, pct.fire, pct.earth, pct.metal, pct.water);
-  const spreadPenalty = maxElPct - minElPct >= 34 ? -8 : maxElPct - minElPct >= 24 ? -2 : 7;
+  const spreadPenalty = maxElPct - minElPct >= 34 ? -6 : maxElPct - minElPct >= 24 ? -2 : 7;
   const climateBonus =
     balanceNeed.seasonalClimate === 'mild_balanced'
       ? 10
@@ -767,21 +978,33 @@ export function computePersonalNatalProfileV4(
         ? 2
         : -3;
   const stageBonus =
-    (STRONG_LIFE_STAGES.has(dayLifeStage) ? 9 : REST_LIFE_STAGES.has(dayLifeStage) ? -6 : 2) +
+    (STRONG_LIFE_STAGES.has(dayLifeStage) ? 8 : REST_LIFE_STAGES.has(dayLifeStage) ? -5 : 2) +
     (STRONG_LIFE_STAGES.has(monthLifeStage) ? 5 : -2);
   const sunDig = sunQ ? DIGNITY_BONUS[sunQ.dignity] : 0;
   const marsDig = marsQ ? DIGNITY_BONUS[marsQ.dignity] : 0;
   const zwHealthJi = zwHealth?.natalSiHua.includes('化忌') ?? false;
   const zwHealthKeLu = zwHealth?.natalSiHua.some((t) => t === '化科' || t === '化禄') ?? false;
+  const strengthVitalityBonus =
+    balanceNeed.dayMasterStrength === 'balanced'
+      ? 8
+      : balanceNeed.dayMasterStrength === 'strong'
+        ? 5
+        : balanceNeed.dayMasterStrength === 'very_strong'
+          ? 2
+          : -5;
 
   const vitalityScore = clampScore(
-    60 +
+    61 +
       spreadPenalty +
       climateBonus +
       stageBonus +
-      (balanceNeed.dayMasterStrength === 'balanced' ? 8 : balanceNeed.dayMasterStrength === 'strong' ? 5 : -5) -
-      totalClashCount * 3 +
-      (sunDig + marsDig) * 0.45 +
+      strengthVitalityBonus -
+      totalClashCount * 3 -
+      (hasXiaoShenDuoShi ? 6 : 0) -
+      (hasYangRenClash ? 7 : 0) -
+      (westernAspects.sunSaturnHard ? 5 : 0) +
+      palaceQualityDelta(zwHealth) * 0.65 +
+      (sunDig + marsDig) * 0.42 +
       (layer1.geocentric.Sun.isAboveHorizon ? 4 : -2) +
       (zwHealthKeLu ? 5 : 0) -
       (zwHealthJi ? 8 : 0),
@@ -820,25 +1043,35 @@ export function computePersonalNatalProfileV4(
   };
 
   // ============================================================================
-  // 3. 情感能量 (emotion)
+  // 3. 情感能量 (emotion — male 财星 vs female 官杀 + balanceNeed + Western aspects)
   // ============================================================================
   const zwSpouseWarm = hasAnyStar(zwSpouse, ['天同', '太阴', '天相', '天府', '太阳', '贪狼']);
   const zwSpouseIntense = hasAnyStar(zwSpouse, ['七杀', '破军', '廉贞', '武曲']);
   const moonDig = moonQ ? DIGNITY_BONUS[moonQ.dignity] : 0;
-  const h57Bodies = countBodiesInHouses(layer2, [5, 7]);
+  const h57Score = scoreHouseOccupancy(layer2, [5, 7]);
   const zwSpouseLu = zwSpouse?.natalSiHua.some((t) => t === '化禄' || t === '化科') ?? false;
   const zwSpouseJi = zwSpouse?.natalSiHua.includes('化忌') ?? false;
+  const spouseStarEl = isMale ? wealthEl : careerEl;
+  const spouseStarFav = balanceNeed.favorableElements.includes(spouseStarEl);
+  const genderEmotionPenalty = isMale
+    ? (hasBiJieDuoCai ? 6 : 0)
+    : (hasShangGuanJianGuan ? 8 : 0) + (hasGuanShaHunZa ? 5 : 0);
 
   const emotionScore = clampScore(
-    56 +
-      harmonyCount * 7 -
-      dayClashCount * 8 +
-      (hasTaoHua ? 5 : 0) +
-      (zwSpouseWarm ? 9 : zwSpouseIntense ? 1 : 4) +
+    60 +
+      harmonyCount * 5 -
+      dayClashCount * 6 +
+      balanceBias(spouseStarEl) * 0.65 +
+      (hasTaoHua ? 4 : 0) +
+      (zwSpouseWarm ? 8 * getEffectiveMajorStars(zwSpouse).weight : zwSpouseIntense ? 0 : 3) +
+      palaceQualityDelta(zwSpouse) * 0.6 +
       (zwSpouseLu ? 6 : 0) -
-      (zwSpouseJi ? 6 : 0) +
-      (venusDig + moonDig) * 0.65 +
-      Math.min(9, h57Bodies * 3.5),
+      (zwSpouseJi ? 6 : 0) -
+      genderEmotionPenalty -
+      (westernAspects.moonHard ? 5 : 0) -
+      (westernAspects.venusHard ? 4 : 0) +
+      (venusDig + moonDig) * 0.48 +
+      h57Score,
   );
 
   const dayBranchLoveMap: Record<BaZiTenGod, string> = {
@@ -855,15 +1088,28 @@ export function computePersonalNatalProfileV4(
   };
 
   const emotionArchetype =
-    zwSpouseIntense
-      ? '炙热鲜明 · 重灵魂共振'
-      : moonWestEl === 'water'
-        ? '深情细腻 · 重情感归属'
-        : moonWestEl === 'fire'
-          ? '明朗坦荡 · 重双向热情'
-          : moonWestEl === 'air'
-            ? '精神契合 · 重对话空间'
-            : '长情笃定 · 重日常兑现';
+    !isMale && (hasShangGuanJianGuan || hasGuanShaHunZa)
+      ? '标准严苛 · 独立磨合'
+      : isMale && hasBiJieDuoCai
+        ? '重义直率 · 须防分心'
+        : zwSpouseIntense
+          ? '炙热鲜明 · 重灵魂共振'
+          : moonWestEl === 'water'
+            ? '深情细腻 · 重情感归属'
+            : moonWestEl === 'fire'
+              ? '明朗坦荡 · 重双向热情'
+              : moonWestEl === 'air'
+                ? '精神契合 · 重对话空间'
+                : '长情笃定 · 重日常兑现';
+
+  const genderSpouseClause = isMale
+    ? `男命以财星（${WUXING_CN[wealthEl]}）观伴侣缘，${hasBiJieDuoCai ? '原局比劫较旺须留意界限感与情绪分担' : spouseStarFav ? '财星合局喜用，关系易互为助力' : '财星偏衡平，细水长流重在共同目标'}`
+    : `女命以官杀（${WUXING_CN[careerEl]}）观伴侣缘，${hasShangGuanJianGuan ? '原局见伤官见官，对伴侣原则与细节要求偏高' : hasGuanShaHunZa ? '原局官杀并见，择偶宜厘清核心标准防摇摆' : spouseStarFav ? '官杀合局喜用，易遇稳重互补之伴' : '重精神平等胜过单向迁就'}`;
+
+  const aspectEmotionCue =
+    westernAspects.moonHard || westernAspects.venusHard
+      ? `（本命见${westernAspects.hardTags.filter((t) => t.startsWith('月') || t.startsWith('金')).slice(0, 2).join('/')}张力相位）`
+      : '';
 
   const emotionDim: NatalEnergyDimensionV4 = {
     id: 'emotion',
@@ -873,32 +1119,32 @@ export function computePersonalNatalProfileV4(
     tierLabel: tierOf(emotionScore),
     accentHex: '#df8aa0',
     styleArchetype: emotionArchetype,
-    oneLineReadout: `${dayBranchLoveMap[dayBranchGod]}；紫微夫妻宫坐「${starsLabel(zwSpouse)}」（${spouseLead.loveTone}），月亮在${moonQ?.zodiacCn ?? '巨蟹座'}——${moonInfo.moonNeed}。`,
+    oneLineReadout: `${dayBranchLoveMap[dayBranchGod]}；${genderSpouseClause}；紫微夫妻宫坐「${starsLabel(zwSpouse)}」（${spouseLead.loveTone}），月亮在${moonQ?.zodiacCn ?? '巨蟹座'}${aspectEmotionCue}——${moonInfo.moonNeed}。`,
     classicalAnchors: [
-      `八字·日支${bazi.pillars.day.branch}(${dayBranchGod})${dayClashCount > 0 ? '/日支逢冲' : ''}`,
-      `紫微·夫妻${starsLabel(zwSpouse)}`,
-      `星盘·月${moonInfo.short}/金${venusInfo.short}`,
+      `八字·${isMale ? '男命财星' : '女命官杀'}(${WUXING_CN[spouseStarEl]})/日支${bazi.pillars.day.branch}(${dayBranchGod})${hasTaoHua ? '/带桃花' : ''}${dayClashCount > 0 ? '/日支逢冲' : ''}`,
+      `紫微·夫妻${starsLabel(zwSpouse)}${zwSpouseJi ? '(忌)' : ''}`,
+      `星盘·月${moonInfo.short}/金${venusInfo.short}${westernAspects.moonHard ? '/月硬相位' : ''}`,
     ],
     leverageAdvice: `金星落${venusQ?.zodiacCn ?? '金牛座'}配月亮${moonInfo.short}：你表达爱意最自然的方式是把「${moonInfo.moonNeed}」主动讲给伴侣听，同时发挥「${spouseLead.loveTone}」特质，用具体约定而非猜测建立深度安全感。`,
     blindspotWatch:
-      dayClashCount > 0 || zwSpouseJi
-        ? `原局日支「${bazi.pillars.day.branch}(${dayBranchGod})」逢冲或夫妻宫见化忌，压力大时易把对外界的疲惫转成对最亲近人的挑剔；遇分歧先冷静 30 分钟再谈感受，能避开八成无谓内耗。`
-        : zwSpouseIntense
-          ? `夫妻宫坐「${starsLabel(zwSpouse)}」配月亮${moonInfo.short}，感情里气场偏强、标准偏高，切忌在争执中比谁语气更硬；把锋芒留给外界打拼，在亲密关系里先示弱一句话往往能瞬间破冰。`
-          : moonWestEl === 'water'
-            ? `月亮${moonInfo.short}配日支「${dayBranchGod}」内心极细腻，最怕把没说出口的期待攒成暗自委屈；温和直白地说出“我现在需要你怎样回应”，比等对方猜中轻松十倍。`
-            : moonWestEl === 'air'
-              ? `月亮${moonInfo.short}配「${starsLabel(zwSpouse)}」习惯先讲道理再谈情绪，容易在伴侣需要安慰时不小心切换到分析模式；先接住情绪、再聊解决办法更添默契。`
-              : moonWestEl === 'fire'
-                ? `月亮${moonInfo.short}配日支「${dayBranchGod}」直率热烈，情绪上来时容易脱口而出重话；说气话前先停 3 秒，守住尊重底线就能让热情成为关系的加分项。`
-                : `月亮${moonInfo.short}配「${starsLabel(zwSpouse)}」重实际付出却不爱挂在嘴边，久而久之容易让对方觉得偏冷淡；偶尔用一句肯定或小仪式表达在乎，情感浓度会立刻升温。`,
+      !isMale && hasShangGuanJianGuan
+        ? `原局见「伤官见官」叠加夫妻宫「${starsLabel(zwSpouse)}」，容易一眼看穿伴侣短板并忍不住直言挑刺；把挑剔转为建设性表达，留给彼此三分体面与缓冲最能护住感情温度。`
+        : dayClashCount > 0 || zwSpouseJi || westernAspects.moonHard
+          ? `原局日支逢冲、夫妻宫化忌或月亮带硬相位，压力大时易把对外界的疲惫转成对最亲近人的防御或挑剔；遇分歧先冷静 30 分钟再谈感受，能避开八成无谓内耗。`
+          : zwSpouseIntense
+            ? `夫妻宫坐「${starsLabel(zwSpouse)}」配月亮${moonInfo.short}，感情里气场偏强、标准偏高，切忌在争执中比谁语气更硬；把锋芒留给外界打拼，在亲密关系里先示弱一句话往往能瞬间破冰。`
+            : moonWestEl === 'water'
+              ? `月亮${moonInfo.short}配日支「${dayBranchGod}」内心极细腻，最怕把没说出口的期待攒成暗自委屈；温和直白地说出“我现在需要你怎样回应”，比等对方猜中轻松十倍。`
+              : moonWestEl === 'air'
+                ? `月亮${moonInfo.short}配「${starsLabel(zwSpouse)}」习惯先讲道理再谈情绪，容易在伴侣需要安慰时不小心切换到分析模式；先接住情绪、再聊解决办法更添默契。`
+                : moonWestEl === 'fire'
+                  ? `月亮${moonInfo.short}配日支「${dayBranchGod}」直率热烈，情绪上来时容易脱口而出重话；说气话前先停 3 秒，守住尊重底线就能让热情成为关系的加分项。`
+                  : `月亮${moonInfo.short}配「${starsLabel(zwSpouse)}」重实际付出却不爱挂在嘴边，久而久之容易让对方觉得偏冷淡；偶尔用一句肯定或小仪式表达在乎，情感浓度会立刻升温。`,
   };
 
   // ============================================================================
-  // 4. 逻辑思维 (logic)
+  // 4. 逻辑思维 (logic — bound to resource/output balanceNeed, 枭神夺食 & Mercury aspects)
   // ============================================================================
-  const resourcePct = pct[resourceEl];
-  const resourceSum = tenGods.正印 + tenGods.偏印;
   const mercDig = mercQ ? DIGNITY_BONUS[mercQ.dignity] : 0;
   const zwLogicStar =
     hasAnyStar(zwMing, ['天机', '巨门', '紫微', '天梁', '文昌', '文曲']) ||
@@ -906,17 +1152,21 @@ export function computePersonalNatalProfileV4(
   const hasKeNatal = ziwei.natalSiHua.some(
     (h) => h.type === '化科' && (h.natalPalace === '命宫' || h.natalPalace === '福德' || h.natalPalace === '官禄'),
   );
-  const h39Bodies = countBodiesInHouses(layer2, [3, 9]);
+  const h39Score = scoreHouseOccupancy(layer2, [3, 9]);
+  const logicBalanceBonus = (balanceBias(resourceEl) + balanceBias(outputEl)) * 0.45;
 
   const logicScore = clampScore(
-    52 +
-      Math.min(18, (resourceSum + outputSum) * 3.4) +
-      mercDig * 0.95 +
-      (getResonanceWeight(resonanceProfiles, 'Mercury') - 1) * 11 +
-      (zwLogicStar ? 10 : 1) +
+    54 +
+      Math.min(16, (resourceSum + outputSum) * 2.9) +
+      logicBalanceBonus -
+      (hasXiaoShenDuoShi ? 8 : 0) -
+      (westernAspects.mercuryHard ? 4 : 0) +
+      mercDig * 0.85 +
+      (getResonanceWeight(resonanceProfiles, 'Mercury') - 1) * 9 +
+      (zwLogicStar ? 9 : 1) +
       (hasKeNatal ? 7 : 0) +
-      Math.min(8, h39Bodies * 3) +
-      (mercQ?.isRetrograde ? 3 : 0),
+      h39Score +
+      (mercQ?.isRetrograde ? 2 : 0),
   );
 
   let logicArchetype: string;
@@ -948,7 +1198,7 @@ export function computePersonalNatalProfileV4(
     styleArchetype: logicArchetype,
     oneLineReadout: `${logicBaziPhrase}；水星落${mercQ?.zodiacCn ?? '双子座'}第${mercQ?.houseNumber ?? 3}宫（${mercQ?.dignityCn ?? '游走'}${mercQ?.isRetrograde ? '·逆行深思' : ''}）——${mercInfo.mercuryStyle}。`,
     classicalAnchors: [
-      `八字·印${resourcePct.toFixed(0)}%/食伤${outputPct.toFixed(0)}%`,
+      `八字·印${resourcePct.toFixed(0)}%/食伤${outputPct.toFixed(0)}%${hasXiaoShenDuoShi ? '/枭神夺食' : ''}`,
       `紫微·命${starsLabel(zwMing)}${hasKeNatal ? '/带化科' : ''}`,
       `星盘·水星${mercInfo.short}${mercQ?.houseNumber ?? 3}宫`,
     ],
@@ -957,19 +1207,29 @@ export function computePersonalNatalProfileV4(
   };
 
   // ============================================================================
-  // 5. 核心天赋 (talent)
+  // 5. 核心天赋 (talent — fixes 化忌 falsely adding +8, respects borrowed stars 0.7x)
   // ============================================================================
   const sortedElements = (Object.keys(pct) as WuXing[]).sort((a, b) => pct[b] - pct[a]);
   const peakEl = sortedElements[0]!;
-  const mingHasSiHua = ziwei.natalSiHua.some(
-    (h) => h.natalPalace === '命宫' || h.natalPalace === ziwei.shenPalaceName,
+  const mingPosSiHua = ziwei.natalSiHua.some(
+    (h) =>
+      (h.natalPalace === '命宫' || h.natalPalace === ziwei.shenPalaceName) &&
+      (h.type === '化禄' || h.type === '化权' || h.type === '化科'),
   );
+  const mingHasJi = ziwei.natalSiHua.some(
+    (h) =>
+      (h.natalPalace === '命宫' || h.natalPalace === ziwei.shenPalaceName) && h.type === '化忌',
+  );
+  const mingEff = getEffectiveMajorStars(zwMing);
   const talentScore = clampScore(
-    61 +
-      Math.min(16, (topResonance.resonanceWeight - 0.8) * 28) +
-      (ziwei.mingMajorStars.filter((s) => !s.includes('借对宫') && !s.includes('空宫')).length >= 2 ? 7 : 3) +
-      (mingHasSiHua ? 8 : 2) +
-      (pct[peakEl] >= 30 ? 6 : 2),
+    60 +
+      Math.min(15, (topResonance.resonanceWeight - 0.8) * 24) +
+      (mingEff.stars.length >= 2 ? 6 * mingEff.weight : 2 * mingEff.weight) +
+      palaceQualityDelta(zwMing) * 0.7 +
+      (mingPosSiHua ? 7 : 0) -
+      (mingHasJi ? 6 : 0) +
+      (balanceNeed.favorableElements.includes(peakEl) ? 5 : -2) +
+      (pct[peakEl] >= 30 ? 4 : 1),
   );
 
   const talentDim: NatalEnergyDimensionV4 = {
@@ -980,9 +1240,9 @@ export function computePersonalNatalProfileV4(
     tierLabel: tierOf(talentScore),
     accentHex: '#c8a6f0',
     styleArchetype: mingLead.talent,
-    oneLineReadout: `${dmStem}${dmElCn}日主（${dmInfo.imagery}）配「月令${monthMainGod}格」，紫微「${starsLabel(zwMing)}」守命、身宫落${ziwei.shenPalaceName}——${mingLead.talentStyle}，叠加本命最强星体共振「${planetCnMap[topResonance.planet]}」。`,
+    oneLineReadout: `${dmStem}${dmElCn}日主（${dmInfo.imagery}）配「${classicalPatternName}」，紫微「${starsLabel(zwMing)}」守命、身宫落${ziwei.shenPalaceName}——${mingLead.talentStyle}，叠加本命最强星体共振「${planetCnMap[topResonance.planet]}」。`,
     classicalAnchors: [
-      `八字·${dmStem}${dmElCn}/月令${monthMainGod}`,
+      `八字·${dmStem}${dmElCn}/${classicalPatternName}`,
       `紫微·${starsLabel(zwMing)}守命`,
       `星盘·${planetCnMap[topResonance.planet]}共振${topResonance.resonanceWeight.toFixed(2)}×`,
     ],
@@ -991,28 +1251,57 @@ export function computePersonalNatalProfileV4(
   };
 
   // ============================================================================
-  // 6. 事业格局 (career)
+  // 6. 事业格局 (career — strict revealed-stem pattern check, balanceNeed & conflicts!)
   // ============================================================================
-  const careerPct = pct[careerEl];
   const zwCareerStrong = hasAnyStar(zwCareer, ['紫微', '太阳', '武曲', '天府', '七杀', '破军', '天相', '廉贞']);
   const zwCareerQuanKe = zwCareer?.natalSiHua.some((t) => t === '化权' || t === '化科' || t === '化禄') ?? false;
-  const h110Bodies = countBodiesInHouses(layer2, [1, 10]);
+  const zwCareerJi = zwCareer?.natalSiHua.includes('化忌') ?? false;
+  const h110Score = scoreHouseOccupancy(layer2, [1, 10]);
   const satDig = satQ ? DIGNITY_BONUS[satQ.dignity] : 0;
 
-  const hasShaYin = tenGods.七杀 >= 1 && resourceSum >= 1.2;
-  const hasShiZhiSha = tenGods.食神 >= 1 && tenGods.七杀 >= 1;
-  const hasShangPeiYin = tenGods.伤官 >= 1 && resourceSum >= 1.2;
-  const hasCaiGuan = wealthSum >= 1.2 && (tenGods.正官 >= 1 || tenGods.七杀 >= 1);
+  // Strict classical pattern formation: requires revealed stems or month-main qi (no hidden residual faking!)
+  const hasShaYin =
+    isRevealedOrMonth('七杀') &&
+    (isRevealedOrMonth('正印') || isRevealedOrMonth('偏印')) &&
+    balanceNeed.scores[resourceEl] >= -0.05 &&
+    !hasGuanShaHunZa;
+  const hasShiZhiSha =
+    isRevealedOrMonth('食神') &&
+    isRevealedOrMonth('七杀') &&
+    balanceNeed.scores[outputEl] >= -0.05;
+  const hasShangPeiYin =
+    isRevealedOrMonth('伤官') &&
+    isRevealedOrMonth('正印') &&
+    balanceNeed.scores[resourceEl] >= -0.05 &&
+    !hasShangGuanJianGuan;
+  const hasCaiGuan =
+    (isRevealedOrMonth('正财') || isRevealedOrMonth('偏财')) &&
+    isRevealedOrMonth('正官') &&
+    (strongCarry || balanceNeed.scores[careerEl] >= 0) &&
+    !hasShangGuanJianGuan;
+
+  const careerPowerUnfav =
+    isRegularChart &&
+    (balanceNeed.dayMasterStrength === 'weak' || balanceNeed.dayMasterStrength === 'very_weak') &&
+    balanceNeed.unfavorableElements.includes(careerEl);
+  const rawPowerMass = Math.min(13, (tenGods.正官 + tenGods.七杀) * 3.1 + careerPct * 0.22);
+  const careerEffectiveMass = careerPowerUnfav ? rawPowerMass * 0.15 : rawPowerMass;
 
   const careerScore = clampScore(
-    52 +
-      Math.min(15, (tenGods.正官 + tenGods.七杀) * 3.8 + careerPct * 0.3) +
-      (hasShaYin || hasShiZhiSha || hasShangPeiYin || hasCaiGuan ? 8 : 0) +
-      (zwCareerStrong ? 9 : 2) +
-      (zwCareerQuanKe ? 8 : 0) +
-      satDig * 0.65 +
-      (getResonanceWeight(resonanceProfiles, 'Saturn') - 1) * 7 +
-      Math.min(9, h110Bodies * 3.2),
+    57 +
+      careerEffectiveMass +
+      balanceBias(careerEl) * 0.65 +
+      (hasShaYin || hasShiZhiSha || hasShangPeiYin || hasCaiGuan ? 8 : 0) -
+      (hasShangGuanJianGuan ? 9 : 0) -
+      (hasGuanShaHunZa ? 6 : 0) -
+      (westernAspects.sunSaturnHard ? 5 : 0) +
+      (zwCareerStrong ? 8 * getEffectiveMajorStars(zwCareer).weight : 1) +
+      palaceQualityDelta(zwCareer) * 0.6 +
+      (zwCareerQuanKe ? 7 : 0) -
+      (zwCareerJi ? 7 : 0) +
+      satDig * 0.48 +
+      (getResonanceWeight(resonanceProfiles, 'Saturn') - 1) * 5 +
+      h110Score,
   );
 
   let careerArchetype: string;
@@ -1020,31 +1309,47 @@ export function computePersonalNatalProfileV4(
   let careerLever: string;
   let careerWatch: string;
 
-  if (hasShaYin) {
+  if (hasShangGuanJianGuan) {
+    careerArchetype = isMale ? '破格革新 · 专业自立' : '独立破局 · 忌硬碰规则';
+    careerPatternNote = `原局显见「伤官见官」张力，天生不甘被僵化流程束缚，${isMale ? '更宜凭过硬技术壁垒与独立作品掌握话语权' : '女命见此尤重自我专业主权，走独立专家或弹性创新赛道更舒展'}`;
+    careerLever = `把你的尖锐洞察聚焦到产品革新、专业顾问或独立内容产出（${careerLead.careerTone}），用无可替代的结果说话，减少消耗在办公室政治上的精力。`;
+    careerWatch = `职场中极忌情绪上头直接否定权威或当众拆台；先拿出可落地的替代方案再沟通分歧，能保住口碑并化解大半阻力。`;
+  } else if (hasGuanShaHunZa) {
+    careerArchetype = '双线承压 · 取清定轨';
+    careerPatternNote = `原局「官杀混杂」提示外部要求与多头目标并至，${isMale ? '核心课题在于删繁就简、锁定一条高壁垒主线' : '女命见此尤须分清责任边界，避免同时扛下过多外部期待'}`;
+    careerLever = `配合官禄宫「${starsLabel(zwCareer)}」（${careerLead.careerTone}），每半年只锚定 1 条核心主线与 1 项代表作，用聚焦清格放大职业加速度。`;
+    careerWatch = `忌在多份机会或不同上级期待之间左右摇摆；明确自己的主战场与拒绝清单，才能把压力转为资历。`;
+  } else if (hasShaYin) {
     careerArchetype = '杀印相生 · 越压越稳';
-    careerPatternNote = '原局带「杀印相生」格局，越是棘手复杂的高压考题越能激发你的统御与专业权威';
+    careerPatternNote = '原局透干成「杀印相生」格局，越是棘手复杂的高压考题越能激发你的统御与专业权威';
     careerLever = `大胆竞聘或承接带管理职责、行业壁垒高的关键岗位，配合紫微官禄「${starsLabel(zwCareer)}」（${careerLead.careerTone}），把经验与资历做成难以替代的护城河。`;
     careerWatch = `忌在压力之下事必躬亲替下属背锅；定期向上对齐目标权重，把 80% 精力锁死在决定晋升与话语权的硬成果上。`;
   } else if (hasShiZhiSha) {
     careerArchetype = '食神制杀 · 巧破硬局';
-    careerPatternNote = '原局带「食神制杀」灵气，擅长用方法论与专业巧劲化解高压难题，危机处常现个人高光';
+    careerPatternNote = '原局透干成「食神制杀」灵气，擅长用方法论与专业巧劲化解高压难题，危机处常现个人高光';
     careerLever = `切入高难度问题诊断、产品破局或一线攻坚赛道（${careerLead.careerTone}），用漂亮解法一战立威比按部就班熬资历快得多。`;
     careerWatch = `防解决了核心难题后对日常枯燥收尾失去耐心；把成功经验固化为标准SOP交由团队承接，才能腾出手攻下一城。`;
   } else if (hasShangPeiYin) {
     careerArchetype = '伤官配印 · 专家立身';
-    careerPatternNote = '原局带「伤官配印」才气，既有颠覆旧套路的锐度又有体系学识托底，天生适合做意见领袖或顶级专家';
+    careerPatternNote = '原局透干成「伤官配印」才气，既有颠覆旧套路的锐度又有体系学识托底，天生适合做意见领袖或顶级专家';
     careerLever = `坚持走“稀缺专业IP + 权威作品输出”路线（${careerLead.careerTone}），凭不可替代的专业判断力直接赢得高议价权。`;
     careerWatch = `职场中忌因一眼看穿低效流程而公开呛声；学会用“建设性替代方案”代替单纯挑刺，阻力会瞬间小一半。`;
   } else if (hasCaiGuan) {
     careerArchetype = '财官相生 · 平台借势';
-    careerPatternNote = '原局「财官相生」，商业敏感度与组织规则感平衡良好，在成熟机构或合作平台中上升通道顺畅';
+    careerPatternNote = '原局透干成「财官相生」，商业敏感度与组织规则感平衡良好，在成熟机构或合作平台中上升通道顺畅';
     careerLever = `善用组织资源、业绩数据与向上管理（${careerLead.careerTone}），把个人专业交付精准对齐到老板/客户的营收指标上。`;
     careerWatch = `防因顾忌规则过多而错过独立拓盘的窗口；每半年为自己打造 1 项可带走的个人核心资产（人脉、案例或方法论）。`;
   } else {
     careerArchetype = tenGods.七杀 >= 1 ? '独立攻坚 · 自主开局' : '纵深沉淀 · 厚积薄发';
-    careerPatternNote = `${dmInfo.careerDrive}，以月柱「${bazi.pillars.month.ganZhi}（${monthMainGod}）」为事业底盘`;
+    careerPatternNote = `${dmInfo.careerDrive}，以「${classicalPatternName}（月柱${bazi.pillars.month.ganZhi}）」为事业底盘`;
     careerLever = `紧扣官禄宫「${starsLabel(zwCareer)}」（${careerLead.careerTone}），土星落第${satQ?.houseNumber ?? 10}宫提示“前期慢热、后期稳赢”，死磕 1 条高复利赛道最能拉开身位。`;
-    careerWatch = `忌同时铺开多条互不协同的战线消耗战力；每季度只围绕 1 个真正抬高身价的标志性结果排日程。`;
+    careerWatch = zwCareerJi
+      ? `官禄宫「${starsLabel(zwCareer)}」带化忌且土星落第${satQ?.houseNumber ?? 10}宫，推进「${classicalPatternName}」主线时易因过度完美主义拖慢节奏，关键节点先交付 80 分可用版再迭代。`
+      : westernAspects.sunSaturnHard
+        ? `本命日土硬相位叠加「${classicalPatternName}」格局，职场前期易背负过重自我苛求；定期复盘阶段成果，别把外部反馈延迟误判为能力不足。`
+        : tenGods.七杀 >= 1
+          ? `「${classicalPatternName}」配官禄「${starsLabel(zwCareer)}」行动力锐利，但忌同时铺开多条高耗能战线；每季度锁死 1 个真正抬高身价的硬结果最划算。`
+          : `「${classicalPatternName}」配土星落第${satQ?.houseNumber ?? 10}宫，偏重稳扎稳打却易在窗口期犹豫观望；主动对外展示「${starsLabel(zwCareer)}」成果，能更快拿到关键资源。`;
   }
 
   const careerDim: NatalEnergyDimensionV4 = {
@@ -1055,10 +1360,10 @@ export function computePersonalNatalProfileV4(
     tierLabel: tierOf(careerScore),
     accentHex: '#e39a54',
     styleArchetype: careerArchetype,
-    oneLineReadout: `${careerPatternNote}；紫微官禄宫坐「${starsLabel(zwCareer)}」（${careerLead.careerTone}），土星镇守第${satQ?.houseNumber ?? 10}宫。`,
+    oneLineReadout: `${careerPatternNote}；紫微官禄宫坐「${starsLabel(zwCareer)}」（${careerLead.careerTone}），土星镇守第${satQ?.houseNumber ?? 10}宫${westernAspects.sunSaturnHard ? '（日土硬相位磨砺定力）' : ''}。`,
     classicalAnchors: [
-      `八字·月柱${bazi.pillars.month.ganZhi}(${monthMainGod})`,
-      `紫微·官禄${starsLabel(zwCareer)}`,
+      `八字·${classicalPatternName}/月柱${bazi.pillars.month.ganZhi}${hasShangGuanJianGuan ? '/伤官见官' : hasGuanShaHunZa ? '/官杀混杂' : ''}`,
+      `紫微·官禄${starsLabel(zwCareer)}${zwCareerJi ? '(忌)' : ''}`,
       `星盘·土星${satQ?.houseNumber ?? 10}宫/火星${marsQ?.houseNumber ?? 1}宫`,
     ],
     leverageAdvice: careerLever,
@@ -1066,30 +1371,34 @@ export function computePersonalNatalProfileV4(
   };
 
   // ============================================================================
-  // 7. 贵人社交 (social)
+  // 7. 贵人社交 (social — exact YiMa, 天魁/天钺/左辅/右弼, balanceNeed)
   // ============================================================================
   const hasFuBi =
-    hasAnyStar(zwMing, ['左辅', '右弼']) ||
-    hasAnyStar(zwFriends, ['左辅', '右弼']) ||
-    hasAnyStar(zwTravel, ['左辅', '右弼']);
+    hasAnyStar(zwMing, ['左辅', '右弼', '天魁', '天钺']) ||
+    hasAnyStar(zwFriends, ['左辅', '右弼', '天魁', '天钺']) ||
+    hasAnyStar(zwTravel, ['左辅', '右弼', '天魁', '天钺']);
   const zwSocialActive = hasAnyStar(zwTravel, ['太阳', '贪狼', '天同', '天相', '太阴', '天府']);
-  const h711Bodies = countBodiesInHouses(layer2, [7, 11]);
+  const h711Score = scoreHouseOccupancy(layer2, [7, 11]);
+  const socialBalanceBonus = (balanceBias(resourceEl) + balanceBias(dmEl)) * 0.35;
 
   const socialScore = clampScore(
-    52 +
-      harmonyCount * 7 -
+    55 +
+      harmonyCount * 5 -
       totalClashCount * 3 +
-      (hasFuBi ? 9 : 0) +
+      socialBalanceBonus +
+      (hasFuBi ? 8 : 0) +
       (hasYiMa ? 4 : 0) +
-      (zwSocialActive ? 8 : 2) +
-      Math.min(11, (tenGods.正印 + tenGods.比肩 + tenGods.偏财) * 2.6) +
-      jupDig * 0.6 +
-      Math.min(9, h711Bodies * 3.4),
+      (zwSocialActive ? 7 * getEffectiveMajorStars(zwTravel).weight : 1) +
+      palaceQualityDelta(zwTravel) * 0.6 +
+      Math.min(9, (tenGods.正印 + tenGods.比肩 + tenGods.偏财) * 2.2) -
+      (westernAspects.venusHard ? 4 : 0) +
+      jupDig * 0.55 +
+      h711Score,
   );
 
   const socialArchetype =
     hasFuBi
-      ? '辅弼聚势 · 贵人相携'
+      ? '魁钺辅弼 · 贵人相携'
       : ascHouse?.westernElement === 'air' || ascHouse?.westernElement === 'fire'
         ? '破冰链接 · 广域磁场'
         : hasYiMa
@@ -1104,10 +1413,10 @@ export function computePersonalNatalProfileV4(
     tierLabel: tierOf(socialScore),
     accentHex: '#67c7c0',
     styleArchetype: socialArchetype,
-    oneLineReadout: `上升「${ascSignCn}」展现「${ascInfo.ascStyle}」，紫微迁移/交友宫见「${starsLabel(zwTravel)} / ${starsLabel(zwFriends)}」${hasFuBi ? '并获左辅/右弼加持' : ''}${hasYiMa ? '，且八字带驿马星动，异地或跨界圈层常藏助力' : ''}。`,
+    oneLineReadout: `上升「${ascSignCn}」展现「${ascInfo.ascStyle}」，紫微迁移/交友宫见「${starsLabel(zwTravel)} / ${starsLabel(zwFriends)}」${hasFuBi ? '并获魁钺/辅弼加持' : ''}${hasYiMa ? '，且八字带三合驿马星动，异地或跨界圈层常藏助力' : ''}。`,
     classicalAnchors: [
       `八字·年柱${bazi.pillars.year.ganZhi}/${harmonyCount > 0 ? `${harmonyCount}组地支合` : hasYiMa ? '驿马外拓' : '独立清气'}`,
-      `紫微·迁移${starsLabel(zwTravel)}${hasFuBi ? '(辅弼)' : ''}`,
+      `紫微·迁移${starsLabel(zwTravel)}${hasFuBi ? '(贵人星)' : ''}`,
       `星盘·上升${ascInfo.short}/木星${jupQ?.houseNumber ?? 11}宫`,
     ],
     leverageAdvice: ascInfo.ascStrategy,
@@ -1120,27 +1429,35 @@ export function computePersonalNatalProfileV4(
   };
 
   // ============================================================================
-  // 8. 抗压回血 (resilience)
+  // 8. 抗压回血 (resilience — bound to resource balanceNeed, conflicts & Moon/Saturn)
   // ============================================================================
   const zwFortuneCalm = hasAnyStar(zwFortune, ['天府', '天梁', '天同', '太阴', '紫微', '天相']);
   const zwFortuneJi = zwFortune?.natalSiHua.includes('化忌') ?? false;
-  const h412Bodies = countBodiesInHouses(layer2, [4, 12]);
+  const h412Score = scoreHouseOccupancy(layer2, [4, 12]);
+  const resEffectiveMass =
+    balanceNeed.unfavorableElements.includes(resourceEl)
+      ? Math.min(5, resourceSum * 1.2)
+      : Math.min(12, resourceSum * 3.1);
 
   const resilienceScore = clampScore(
-    55 +
-      spreadPenalty * 0.8 +
-      (zwFortuneCalm ? 10 : 2) -
-      (zwFortuneJi ? 7 : 0) +
-      Math.min(13, resourceSum * 3.5) +
-      satDig * 0.55 +
+    57 +
+      spreadPenalty * 0.75 +
+      (zwFortuneCalm ? 9 * getEffectiveMajorStars(zwFortune).weight : 1) +
+      palaceQualityDelta(zwFortune) * 0.7 -
+      (zwFortuneJi ? 8 : 0) -
+      (hasYangRenClash ? 6 : 0) -
+      (hasGuanShaHunZa ? 5 : 0) -
+      (westernAspects.moonHard ? 6 : 0) +
+      resEffectiveMass +
+      satDig * 0.5 +
       (dayLifeStage === '养' || dayLifeStage === '长生' || dayLifeStage === '墓' || dayLifeStage === '临官'
-        ? 6
+        ? 5
         : 0) +
-      Math.min(6, h412Bodies * 2.5),
+      h412Score,
   );
 
   const resilienceArchetype =
-    zwFortuneJi
+    zwFortuneJi || westernAspects.moonHard
       ? '高敏深省 · 须设减压阀'
       : resourceSum >= 2.2
         ? '内观自愈 · 越稳越强'
@@ -1190,7 +1507,7 @@ export function computePersonalNatalProfileV4(
   const top2 = sortedByScore[1]!;
 
   const identity: NatalIdentityCardV4 = {
-    dayMasterLabel: `${dmStem}${dmElCn}日主 · 月令${monthMainGod}格`,
+    dayMasterLabel: `${dmStem}${dmElCn}日主 · ${classicalPatternName}`,
     strengthAndClimateLabel: `${STRENGTH_CN[balanceNeed.dayMasterStrength]} · ${climateLabel}（${favCue}）`,
     ziweiCoreLabel: `${starsLabel(zwMing)}守命 · ${ziwei.bureauName} · 身宫在${ziwei.shenPalaceName}`,
     westernBigThreeLabel: `${sunInfo.short}日 · ${moonInfo.short}月 · ${ascInfo.short}升`,
@@ -1204,8 +1521,9 @@ export function computePersonalNatalProfileV4(
     dimensions,
     topStrengthIds,
     growthFocusId,
+    natalConflicts,
     tag: '[符号隐喻]',
     classicalRef:
-      '合参《渊海子平》十天干格局与寒暖调候、《紫微斗数全书》十四主星十二宫、古典西洋整宫星盘与《八宅明镜》命卦（仅作自我觉察参考，非宿命论断或医疗/投资建议）',
+      '合参《子平真诠》《穷通宝鉴》十天干格局与寒暖调候、《紫微斗数全书》十四主星庙旺与辅煞十二宫、古典西洋整宫星盘真实相位与《八宅明镜》命卦（仅作自我觉察参考，非宿命论断或医疗/投资建议）',
   };
 }

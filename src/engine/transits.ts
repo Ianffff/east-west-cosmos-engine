@@ -5,7 +5,11 @@ import type {
   BirthInput,
   ExactAspectDeg,
   FivePlanetId,
+  GeocentricBodyId,
   NatalAspectTarget,
+  OuterNatalAspectTarget,
+  OuterPlanetId,
+  OuterTransitAspectEvent,
   PhysicalAstroPayload,
   RetrogradeWindow,
   TransitAspectEvent,
@@ -32,6 +36,8 @@ const MAX_RETROGRADE_EXTENSION_DAYS = 200;
 const EXACT_TOLERANCE_DEG = 1e-7;
 
 const FIVE_PLANETS: readonly FivePlanetId[] = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];
+const OUTER_PLANETS: readonly OuterPlanetId[] = ['Uranus', 'Neptune', 'Pluto'];
+const OUTER_STEP_DAYS = 5.0;
 
 const PLANET_ORDER: Record<FivePlanetId, number> = {
   Mercury: 0,
@@ -39,6 +45,12 @@ const PLANET_ORDER: Record<FivePlanetId, number> = {
   Mars: 2,
   Jupiter: 3,
   Saturn: 4,
+};
+
+const OUTER_PLANET_ORDER: Record<OuterPlanetId, number> = {
+  Uranus: 0,
+  Neptune: 1,
+  Pluto: 2,
 };
 
 const NATAL_TARGETS: readonly NatalAspectTarget[] = [
@@ -50,6 +62,21 @@ const NATAL_TARGETS: readonly NatalAspectTarget[] = [
   'Jupiter',
   'Saturn',
   'ASC',
+  'MC',
+];
+
+const OUTER_NATAL_TARGETS: readonly OuterNatalAspectTarget[] = [
+  'Sun',
+  'Moon',
+  'Mercury',
+  'Venus',
+  'Mars',
+  'Jupiter',
+  'Saturn',
+  'ASC',
+  'MC',
+  'DSC',
+  'IC',
 ];
 
 interface AspectSpec {
@@ -233,9 +260,9 @@ function findRetrogradesForPlanet(
 }
 
 function buildMonotonicSamples(
-  planet: FivePlanetId,
+  planet: GeocentricBodyId,
   grid: readonly number[],
-  inRangeStationsMs: number[],
+  inRangeStationsMs: readonly number[],
 ): GridSample[] {
   // Add the longitude extrema so a fast turnaround can yield two crossings within one grid interval.
   const times = [...new Set([...grid, ...inRangeStationsMs])].sort((a, b) => a - b);
@@ -246,7 +273,7 @@ function buildMonotonicSamples(
 }
 
 function findLongitudeCrossings(
-  planet: FivePlanetId,
+  planet: GeocentricBodyId,
   samples: readonly GridSample[],
   targetLonDeg: number,
 ): number[] {
@@ -312,10 +339,14 @@ function findIngressesForPlanet(
   return events;
 }
 
-function resolveNatalTargetLongitude(natal: BirthEphemerisSnapshot, target: NatalAspectTarget): number {
-  if (target === 'ASC') {
-    return natal.horizon.ascendantLonDeg;
-  }
+function resolveNatalTargetLongitude(
+  natal: BirthEphemerisSnapshot,
+  target: OuterNatalAspectTarget,
+): number {
+  if (target === 'ASC') return natal.horizon.ascendantLonDeg;
+  if (target === 'MC') return natal.horizon.midheavenLonDeg;
+  if (target === 'DSC') return natal.horizon.descendantLonDeg;
+  if (target === 'IC') return natal.horizon.imumCoeliLonDeg;
   return natal.geocentric[target].apparentEclipticLongitudeDeg;
 }
 
@@ -372,6 +403,67 @@ function findAspectsForPlanet(
   return events;
 }
 
+function findInRangeStationsForBody(
+  body: GeocentricBodyId,
+  grid: readonly number[],
+): number[] {
+  if (grid.length < 2) return [];
+  const speeds = grid.map((ms) => computeGeocentricLongitudeSpeedDegPerDay(body, ms));
+  const stations: number[] = [];
+  for (let i = 0; i < grid.length - 1; i += 1) {
+    const s1 = speeds[i]!;
+    const s2 = speeds[i + 1]!;
+    if (s1 === 0) {
+      stations.push(grid[i]!);
+    } else if ((s1 > 0 && s2 < 0) || (s1 < 0 && s2 > 0)) {
+      stations.push(
+        bisectZero((tMs) => computeGeocentricLongitudeSpeedDegPerDay(body, tMs), grid[i]!, grid[i + 1]!),
+      );
+    }
+  }
+  return stations;
+}
+
+function findOuterAspectsForPlanet(
+  planet: OuterPlanetId,
+  samples: readonly GridSample[],
+  natal: BirthEphemerisSnapshot,
+  inRangeStationsMs: readonly number[],
+): OuterTransitAspectEvent[] {
+  const events: OuterTransitAspectEvent[] = [];
+  const { ms: startMs, lonDeg: lonAtStartDeg } = samples[0]!;
+  const lonShortlyAfterStartDeg = getApparentGeocentricLongitudeDeg(planet, startMs + 1000);
+  const stations = new Set(inRangeStationsMs);
+
+  for (const natalTarget of OUTER_NATAL_TARGETS) {
+    const natalLonDeg = resolveNatalTargetLongitude(natal, natalTarget);
+    for (const spec of ASPECT_SPECS) {
+      const targetLonDeg = normalizeAngleDeg(natalLonDeg + spec.offsetDeg);
+      for (const exactMs of findLongitudeCrossings(planet, samples, targetLonDeg)) {
+        const transitLonDeg = getApparentGeocentricLongitudeDeg(planet, exactMs);
+        events.push({
+          transitPlanet: planet,
+          natalTarget,
+          aspectDeg: spec.aspectDeg,
+          exactUtcIso: new Date(exactMs).toISOString(),
+          transitLonDeg,
+          natalLonDeg,
+          orbDegAtExact: aspectOrbDeg(natalLonDeg, transitLonDeg, spec.aspectDeg),
+          phaseAtRangeStart: resolvePhaseAtRangeStart(
+            natalLonDeg,
+            spec.aspectDeg,
+            lonAtStartDeg,
+            lonShortlyAfterStartDeg,
+          ),
+          isTransitRetrograde:
+            !stations.has(exactMs) && computeGeocentricLongitudeSpeedDegPerDay(planet, exactMs) < 0,
+        });
+      }
+    }
+  }
+  return events;
+}
+
 function parseRangeUtc(iso: string): number {
   const date = DateTime.fromISO(iso, { zone: 'utc', setZone: true });
   if (!date.isValid || date.offset !== 0) {
@@ -398,6 +490,7 @@ export function computeTransits(
   const retrogrades: RetrogradeWindow[] = [];
   const ingresses: ZodiacIngressEvent[] = [];
   const aspects: TransitAspectEvent[] = [];
+  const outerAspects: OuterTransitAspectEvent[] = [];
 
   for (const planet of FIVE_PLANETS) {
     const stepDays = resolvePlanetStepDays(planet, range.stepDays);
@@ -411,6 +504,15 @@ export function computeTransits(
     const samples = buildMonotonicSamples(planet, grid, inRangeStationsMs);
     ingresses.push(...findIngressesForPlanet(planet, samples, inRangeStationsMs));
     aspects.push(...findAspectsForPlanet(planet, samples, natal, inRangeStationsMs));
+  }
+
+  // Exact outer-planet (Uranus / Neptune / Pluto) transits against natal 4 angles & classical bodies
+  const outerStepMs = Math.round(OUTER_STEP_DAYS * MILLIS_PER_DAY);
+  const outerGrid = buildUniformGrid(startMs, endMs, outerStepMs);
+  for (const outerPlanet of OUTER_PLANETS) {
+    const outerStations = findInRangeStationsForBody(outerPlanet, outerGrid);
+    const outerSamples = buildMonotonicSamples(outerPlanet, outerGrid, outerStations);
+    outerAspects.push(...findOuterAspectsForPlanet(outerPlanet, outerSamples, natal, outerStations));
   }
 
   retrogrades.sort(
@@ -428,6 +530,13 @@ export function computeTransits(
       a.natalTarget.localeCompare(b.natalTarget) ||
       a.aspectDeg - b.aspectDeg,
   );
+  outerAspects.sort(
+    (a, b) =>
+      a.exactUtcIso.localeCompare(b.exactUtcIso) ||
+      OUTER_PLANET_ORDER[a.transitPlanet] - OUTER_PLANET_ORDER[b.transitPlanet] ||
+      a.natalTarget.localeCompare(b.natalTarget) ||
+      a.aspectDeg - b.aspectDeg,
+  );
 
   return {
     range: {
@@ -438,6 +547,7 @@ export function computeTransits(
     retrogrades,
     ingresses,
     aspects,
+    outerAspects,
   };
 }
 

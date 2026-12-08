@@ -186,6 +186,7 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
     draft.gender !== value.gender ||
     (draft.ziHourSect ?? 2) !== (value.ziHourSect ?? 2) ||
     (draft.ambiguousTimePreference ?? 'earlier') !== (value.ambiguousTimePreference ?? 'earlier') ||
+    Boolean(draft.southernHemisphereClimateMirror) !== Boolean(value.southernHemisphereClimateMirror) ||
     (draft.ianaTimezoneOverride ?? '').trim() !== (value.ianaTimezoneOverride ?? '').trim() ||
     (draft.locationName ?? '').trim() !== (value.locationName ?? '').trim() ||
     Math.abs(draft.latitude - value.latitude) > 1e-4 ||
@@ -1383,6 +1384,45 @@ export const BirthInputForm: React.FC<BirthInputFormProps> = ({
                       仅在历史夏令时结束回拨一小时的重叠时段生效，日常时刻无影响。
                     </span>
                   </div>
+
+                  {draft.latitude < -23.4367 && (
+                    <div className="option-block">
+                      <span className="option-label">南半球季节气候镜像（实验性）</span>
+                      <div className="seg-group" role="radiogroup" aria-label="南半球气候镜像开关">
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={!draft.southernHemisphereClimateMirror}
+                          className={`seg-btn ${!draft.southernHemisphereClimateMirror ? 'active' : ''}`}
+                          onClick={() =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              southernHemisphereClimateMirror: false,
+                            }))
+                          }
+                        >
+                          默认（北半球原典月令）
+                        </button>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={Boolean(draft.southernHemisphereClimateMirror)}
+                          className={`seg-btn ${draft.southernHemisphereClimateMirror ? 'active' : ''}`}
+                          onClick={() =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              southernHemisphereClimateMirror: true,
+                            }))
+                          }
+                        >
+                          实验开启（南半球气候对冲）
+                        </button>
+                      </div>
+                      <span className="option-subnote">
+                        仅对南回归线以南（纬度 &lt; -23.44°）生效，用于对比测试南半球冬夏倒置调候。
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Technical Boundary Verification Cases (Moved out of C-end main preset bar) */}

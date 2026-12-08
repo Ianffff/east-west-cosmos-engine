@@ -63,6 +63,11 @@ export interface BirthInput {
    * (e.g. 1991-09-15 01:30 Asia/Shanghai). Defaults to 'earlier'.
    */
   ambiguousTimePreference?: 'earlier' | 'later';
+  /**
+   * Optional experimental Southern Hemisphere seasonal climate mirror (for latitude < -23.4367°).
+   * Defaults to false so standard Northern-origin classical pillars & climate tables remain default.
+   */
+  southernHemisphereClimateMirror?: boolean;
 }
 
 export interface TransitQueryRange {
@@ -267,7 +272,8 @@ export interface ZodiacIngressEvent {
 }
 
 export type ExactAspectDeg = 0 | 90 | 120 | 180;
-export type NatalAspectTarget = ClassicalSevenBodyId | 'ASC';
+export type NatalAspectTarget = ClassicalSevenBodyId | 'ASC' | 'MC';
+export type OuterNatalAspectTarget = ClassicalSevenBodyId | 'ASC' | 'MC' | 'DSC' | 'IC';
 export type AspectPhase = 'applying' | 'exact' | 'separating';
 
 export interface TransitAspectEvent {
@@ -288,11 +294,31 @@ export interface TransitAspectEvent {
   isTransitRetrograde: boolean;
 }
 
+export interface OuterTransitAspectEvent {
+  transitPlanet: OuterPlanetId;
+  natalTarget: OuterNatalAspectTarget;
+  aspectDeg: ExactAspectDeg;
+  /** Exact ISO 8601 UTC when angular separation equals aspectDeg (< 1 min precision) */
+  exactUtcIso: string;
+  /** Outer transit planet apparent ecliptic longitude at exact moment [0, 360) */
+  transitLonDeg: number;
+  /** Natal target ecliptic longitude [0, 360) */
+  natalLonDeg: number;
+  /** Residual orb in degrees at exactUtcIso (expected < 0.01°) */
+  orbDegAtExact: number;
+  /** Applying vs separating relative to query range start (or evaluation instant) */
+  phaseAtRangeStart: AspectPhase;
+  /** True if transit planet is retrograde at exactUtcIso */
+  isTransitRetrograde: boolean;
+}
+
 export interface TransitBundle {
   range: TransitQueryRange;
   retrogrades: RetrogradeWindow[];
   ingresses: ZodiacIngressEvent[];
   aspects: TransitAspectEvent[];
+  /** V5.0 exact outer-planet (Uranus/Neptune/Pluto) transits to natal 4 angles & classical bodies */
+  outerAspects?: OuterTransitAspectEvent[];
 }
 
 export interface BirthEphemerisSnapshot {
@@ -403,6 +429,8 @@ export interface BaZiChart {
     startAgeYears: number;
     startAgeMonths: number;
     startAgeDays: number;
+    /** Exact hour component from lunar-javascript getYun(genderCode, 2) */
+    startAgeHours?: number;
     startDateIso: string;
     cycles: DaYunCycle[];
   };
@@ -481,6 +509,30 @@ export interface PlanetResonanceProfile {
 
 export type DayMasterStrength = 'very_weak' | 'weak' | 'balanced' | 'strong' | 'very_strong';
 export type SeasonalClimate = 'cold_wet' | 'cold_dry' | 'warm_damp' | 'hot_dry' | 'mild_balanced';
+export type BaZiSpecialPatternType =
+  | 'regular'
+  | 'follow_wealth'
+  | 'follow_power'
+  | 'follow_output'
+  | 'follow_momentum'
+  | 'dominant_one'
+  | 'transform_qi';
+
+export interface BaZiSpecialPatternInfo {
+  type: BaZiSpecialPatternType;
+  labelCn: string;
+  /** True for borderline quasi-follow charts (假从) where dual-track confidence guidance applies */
+  isQuasiFollow: boolean;
+  confidenceNote: string;
+  dominantElements: WuXing[];
+}
+
+export interface BaZiTiaoHouReference {
+  dayMasterStem: string;
+  monthBranch: string;
+  primaryGods: WuXing[];
+  noteCn: string;
+}
 
 /**
  * Dimension 2 (Climate & Balance Need): What elemental energy actually harmonizes the chart.
@@ -488,7 +540,7 @@ export type SeasonalClimate = 'cold_wet' | 'cold_dry' | 'warm_damp' | 'hot_dry' 
  */
 export interface BalanceNeedProfile {
   dayMasterStrength: DayMasterStrength;
-  /** Support ratio (Resource + Peer) / Total in [0, 1] */
+  /** Support ratio (Resource + Peer, excluding Day Stem itself) in [0, 1] */
   dayMasterSupportRatio: number;
   seasonalClimate: SeasonalClimate;
   climateNote: string;
@@ -498,10 +550,17 @@ export interface BalanceNeedProfile {
   /** Signed balance preference per WuXing in [-1, 1]; positive = helpful, negative = aggravating */
   scores: Record<WuXing, number>;
   /**
-   * Diagnostic guardrail: true when the lowest-percentage WuXing is NOT placed in favorableElements
-   * (e.g., scorching summer Wu-month fire-dry chart where scarce Wood would fuel fire).
+   * Diagnostic guardrail: true when any scarce element is genuinely rejected (score <= 0 and not in favorableElements).
    */
   antiNaiveDeficiencyTriggered: boolean;
+  /** V5.0 explicit list of scarce elements rejected by climate/pattern logic (guaranteed disjoint from favorableElements) */
+  rejectedScarceElements?: WuXing[];
+  /** V5.0 pre-routed special pattern (从格/假从格/专旺格/化气格 vs 扶抑正格) */
+  specialPattern?: BaZiSpecialPatternInfo;
+  /** V5.0 《穷通宝鉴》 10-stem × 12-month climate tuning reference */
+  tiaoHouReference?: BaZiTiaoHouReference;
+  /** V5.0 earth humidity diagnostic separating wet earth (辰/丑) vs dry earth (未/戌) */
+  earthHumidity?: 'wet' | 'dry' | 'mixed';
 }
 
 export interface WholeSignHouseEntry {
@@ -909,6 +968,12 @@ export interface RhythmWindowV3 {
   synthesisV35?: MultiDisciplineSynthesisV35;
   /** V4.7 age-stage context for window guidance */
   lifeStage?: RhythmLifeStageV47;
+  /** V5.0 outer planet trigger if an outer-planet exact transit anchors or amplifies this window */
+  outerTriggerPlanet?: OuterPlanetId;
+  /** V5.0 explicit Eastern DaYun/LiuNian/ZiWei driver summary contributing to window selection & polarity */
+  easternDriverSummary?: string;
+  /** V5.0 indicates window archetype & headline were reconciled after 5-discipline arbitration */
+  polarityReconciled?: boolean;
 }
 
 export interface RhythmDayCurvePointV3 {
@@ -1065,6 +1130,29 @@ export interface ZiWeiSiHuaHit {
   plainMeaning: string;
 }
 
+export type ZiWeiStarBrightness = '庙' | '旺' | '得' | '利' | '平' | '不' | '陷';
+
+export interface ZiWeiDaXianCycle {
+  index: number;
+  startAge: number;
+  endAge: number;
+  branch: string;
+  stem: string;
+  ganZhi: string;
+  natalPalaceName: ZiWeiPalaceName;
+  majorStars: string[];
+  isBorrowed: boolean;
+  siHua: ZiWeiSiHuaHit[];
+}
+
+export interface ZiWeiStackedResonance {
+  palace: ZiWeiPalaceName;
+  branch: string;
+  layers: string[];
+  polarity: 'flow' | 'tension' | 'dialectic';
+  summary: string;
+}
+
 export interface ZiWeiPalaceV35 {
   branch: string;
   stem: string;
@@ -1074,6 +1162,15 @@ export interface ZiWeiPalaceV35 {
   assistantStars: string[];
   natalSiHua: ZiWeiSiHuaType[];
   isBodyPalace: boolean;
+  /** V5.0 borrowed opposite-palace real major stars (70% effective weight when palace has 0 natal major stars) */
+  borrowedMajorStars?: string[];
+  isBorrowedEmptyPalace?: boolean;
+  /** V5.0 14 major stars × 12 branches brightness table (庙/旺/得/利/平/不/陷) */
+  majorStarBrightness?: Record<string, ZiWeiStarBrightness>;
+  /** V5.0 auspicious assistants (文昌/文曲/左辅/右弼/天魁/天钺/禄存/天马) */
+  auspiciousStars?: string[];
+  /** V5.0 classical six malefics (擎羊/陀罗/火星/铃星/地空/地劫) */
+  maleficStars?: string[];
 }
 
 export interface ZiWeiChartV35 {
@@ -1089,6 +1186,14 @@ export interface ZiWeiChartV35 {
   shenMajorStars: string[];
   palaces: ZiWeiPalaceV35[];
   natalSiHua: ZiWeiSiHuaHit[];
+  /** V5.0 SiHua convention marker & Lunar-New-Year stem-branch */
+  sihuaSchool?: 'quanshu' | 'zhongzhou';
+  lunarYearGanZhi?: string;
+  lunarBirthYear?: number;
+  lateZiAdvanced?: boolean;
+  isClockwiseDaXian?: boolean;
+  /** V5.0 10-year DaXian cycles with DaXian stem SiHua */
+  daxianCycles?: ZiWeiDaXianCycle[];
 }
 
 export interface ZiWeiTransitOverlayV35 {
@@ -1107,6 +1212,13 @@ export interface ZiWeiTransitOverlayV35 {
     impactedPalace: ZiWeiPalaceName;
     plainMeaning: string;
   }>;
+  /** V5.0 active 10-year DaXian cycle & DaXian SiHua */
+  activeDaXian?: ZiWeiDaXianCycle | null;
+  daxianSiHua?: ZiWeiSiHuaHit[];
+  /** V5.0 Natal × DaXian × Annual 3-layer palace resonance hits */
+  stackedResonances?: ZiWeiStackedResonance[];
+  /** V5.0 Lunar-New-Year (正月初一) annual GanZhi used by ZiWei (distinct from BaZi Lichun year) */
+  ziweiLunarYearGanZhi?: string;
   summaryNarrative: string;
   classicalRef: string;
 }
@@ -1309,7 +1421,7 @@ export interface NatalEnergyDimensionV4 {
   id: NatalDimensionId;
   titleCn: string;
   icon: string;
-  /** Deterministic calibrated score [44, 96] reflecting native emphasis (never 0 or 100) */
+  /** Deterministic calibrated score [30, 95] reflecting native emphasis & balanceNeed alignment */
   score: number;
   tierLabel: '原生高能长板' | '稳健均衡底盘' | '敏锐蓄能区';
   accentHex: string;
@@ -1330,6 +1442,8 @@ export interface PersonalNatalProfileV4 {
   dimensions: NatalEnergyDimensionV4[];
   topStrengthIds: NatalDimensionId[];
   growthFocusId: NatalDimensionId;
+  /** V5.0 diagnosed real natal structural tensions (e.g. 伤官见官 / 枭神夺食 / 官杀混杂 / 阳刃逢冲 / 比劫夺财) */
+  natalConflicts?: string[];
   tag: '[符号隐喻]';
   classicalRef: string;
 }

@@ -32,12 +32,34 @@ export const BalanceNeedPanel: React.FC<BalanceNeedPanelProps> = ({
   balanceNeed,
   quantification,
 }) => {
-  // Identify lowest-percentage element purely for transparent diagnostic explanation
-  const lowestElement = [...WUXING_ORDER].sort(
-    (a, b) => quantification.normalizedPercentages[a] - quantification.normalizedPercentages[b],
-  )[0]!;
-  const lowestMeta = WUXING_META[lowestElement];
-  const lowestPct = quantification.normalizedPercentages[lowestElement];
+  // P0-2: Only cite elements explicitly rejected by balanceNeed (never an element in favorableElements)
+  const rejectedElements = (
+    balanceNeed.rejectedScarceElements && balanceNeed.rejectedScarceElements.length > 0
+      ? balanceNeed.rejectedScarceElements
+      : [...WUXING_ORDER]
+          .sort((a, b) => quantification.normalizedPercentages[a] - quantification.normalizedPercentages[b])
+          .filter((el) => !balanceNeed.favorableElements.includes(el) && balanceNeed.scores[el] <= 0)
+  ).filter((el) => !balanceNeed.favorableElements.includes(el));
+
+  const rejectedPrimary = rejectedElements[0] ?? null;
+  const rejectedMeta = rejectedPrimary ? WUXING_META[rejectedPrimary] : null;
+  const rejectedPct = rejectedPrimary ? quantification.normalizedPercentages[rejectedPrimary] : 0;
+  const specialPattern = balanceNeed.specialPattern;
+  const isSpecialChart = Boolean(specialPattern && specialPattern.type !== 'regular');
+
+  const guardrailReason = (() => {
+    if (!rejectedMeta) return '';
+    if (isSpecialChart && specialPattern) {
+      return `当前命局进入「${specialPattern.labelCn}」特殊格局，须顺旺势取喜，若强行补足占比偏低的「${rejectedMeta.cn}」反而逆势破格`;
+    }
+    if (balanceNeed.seasonalClimate === 'hot_dry') {
+      return `当前盛夏炎燥格局下，盲目补足「${rejectedMeta.cn}」易加剧燥热失衡（如火炎土燥之局木旺生火将火上浇油）`;
+    }
+    if (balanceNeed.seasonalClimate === 'cold_wet') {
+      return `当前寒湿水旺格局下，盲目补足「${rejectedMeta.cn}」易加重阴寒滞重（如水冷金寒之局寒金再生冻水）`;
+    }
+    return `结合日主强弱（${STRENGTH_LABELS[balanceNeed.dayMasterStrength]}）与气候状态后，补足「${rejectedMeta.cn}」会打破原局扶抑与调候平衡`;
+  })();
 
   return (
     <div className="obs-panel obs-panel-bronze">
@@ -66,8 +88,14 @@ export const BalanceNeedPanel: React.FC<BalanceNeedPanelProps> = ({
               {STRENGTH_LABELS[balanceNeed.dayMasterStrength]}
             </span>
             <span className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-              生扶占比 (印+比): {(balanceNeed.dayMasterSupportRatio * 100).toFixed(1)}%
+              生扶占比 (印+比，不含日干): {(balanceNeed.dayMasterSupportRatio * 100).toFixed(1)}%
             </span>
+            {isSpecialChart && specialPattern && (
+              <span style={{ fontSize: 11, color: '#d4b16a', marginTop: 2 }}>
+                格局分流：{specialPattern.labelCn}
+                {specialPattern.isQuasiFollow ? '（临界假从 · 双轨提示）' : ''}
+              </span>
+            )}
           </div>
 
           <div className="climate-metric-box">
@@ -78,6 +106,11 @@ export const BalanceNeedPanel: React.FC<BalanceNeedPanelProps> = ({
             <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
               {balanceNeed.climateNote}
             </span>
+            {balanceNeed.tiaoHouReference && !isSpecialChart && (
+              <span style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                {balanceNeed.tiaoHouReference.noteCn}
+              </span>
+            )}
           </div>
         </div>
 
@@ -151,15 +184,15 @@ export const BalanceNeedPanel: React.FC<BalanceNeedPanelProps> = ({
           </span>
         </div>
 
-        {/* Anti-Naive-Deficiency Guardrail Explanation (Redline 4) */}
-        {balanceNeed.antiNaiveDeficiencyTriggered && (
+        {/* Anti-Naive-Deficiency Guardrail Explanation (Redline 4 & P0-2 Safe) */}
+        {balanceNeed.antiNaiveDeficiencyTriggered && rejectedMeta && (
           <div className="anti-naive-callout" role="note">
             <div className="anti-naive-title">
               <span className="layer-badge layer-badge-2">逻辑护栏</span>
-              <span>为何占比最低的「{lowestMeta.cn}（{lowestPct.toFixed(1)}%）」不等于需要补足？</span>
+              <span>为何占比偏低的「{rejectedMeta.cn}（{rejectedPct.toFixed(1)}%）」不等于需要补足？</span>
             </div>
             <p className="anti-naive-text">
-              机械的“缺啥补啥”会忽略季节气候与生克传导。当前命局中「{lowestMeta.cn}」虽量化占比最低（{lowestPct.toFixed(1)}%），但在综合日主强弱（{STRENGTH_LABELS[balanceNeed.dayMasterStrength]}）与气候状态（{balanceNeed.climateNote}）后，盲目补足「{lowestMeta.cn}」反而会加剧失衡（例如盛夏午月火炎土燥之局，木旺生火将火上浇油）。因此系统严格拒绝将其列入喜用五行，转而优先推荐「
+              机械的“缺啥补啥”会忽略格局顺逆、季节气候与生克传导。当前命局中「{rejectedMeta.cn}」虽量化占比偏低（{rejectedPct.toFixed(1)}%），但{guardrailReason}。因此系统明确不将其列入喜用五行，转而优先推荐「
               {balanceNeed.favorableElements.map((e) => WUXING_META[e].cn).join('、')}」进行调候平衡。
             </p>
           </div>

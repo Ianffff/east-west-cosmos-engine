@@ -37,6 +37,7 @@ const TARGET_LABEL: Record<NatalAspectTarget, string> = {
   Jupiter: '木星',
   Saturn: '土星',
   ASC: '上升点',
+  MC: '中天(MC)',
 };
 
 const ASPECT_NAME_CN: Record<ExactAspectDeg, string> = {

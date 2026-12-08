@@ -1,14 +1,18 @@
 // @ts-expect-error lunar-javascript does not ship TypeScript declarations
 import { Solar as RawSolar } from 'lunar-javascript';
 import type {
+  Gender,
   RhythmLifeStageV47,
   TimeResolution,
   ZiHourSect,
   ZiWeiChartV35,
+  ZiWeiDaXianCycle,
   ZiWeiPalaceName,
   ZiWeiPalaceV35,
   ZiWeiSiHuaHit,
   ZiWeiSiHuaType,
+  ZiWeiStackedResonance,
+  ZiWeiStarBrightness,
   ZiWeiTransitOverlayV35,
 } from '../../types/cosmos.schema';
 
@@ -242,9 +246,117 @@ export function locateZiWeiStarIndex(lunarDay: number, bureauNumber: 2 | 3 | 4 |
   return x % 2 === 1 ? (base - x + 24) % 12 : (base + x) % 12;
 }
 
-function parseTrueSolarYmdHms(time: TimeResolution): [number, number, number, number, number, number] {
-  const tst = time.trueSolarTime;
-  return [tst.year, tst.month, tst.day, tst.hour, tst.minute, tst.second];
+/**
+ * Canonical 《紫微斗数全书》 14 Major Stars × 12 Branches Brightness Table (子=0 .. 亥=11).
+ */
+const STAR_BRIGHTNESS_TABLE: Readonly<Record<string, readonly ZiWeiStarBrightness[]>> = {
+  紫微: ['平', '庙', '庙', '旺', '得', '旺', '庙', '庙', '旺', '平', '得', '旺'],
+  天机: ['庙', '陷', '得', '旺', '利', '平', '庙', '陷', '得', '旺', '利', '平'],
+  太阳: ['陷', '不', '旺', '庙', '旺', '旺', '庙', '得', '得', '平', '不', '陷'],
+  武曲: ['旺', '庙', '得', '利', '庙', '平', '旺', '庙', '得', '利', '庙', '平'],
+  天同: ['旺', '不', '利', '平', '平', '庙', '陷', '不', '旺', '平', '平', '庙'],
+  廉贞: ['平', '利', '庙', '平', '利', '陷', '平', '利', '庙', '平', '利', '陷'],
+  天府: ['庙', '庙', '庙', '得', '庙', '得', '旺', '庙', '得', '旺', '庙', '得'],
+  太阴: ['庙', '庙', '旺', '陷', '陷', '陷', '不', '不', '利', '旺', '旺', '庙'],
+  贪狼: ['旺', '庙', '平', '利', '庙', '陷', '旺', '庙', '平', '利', '庙', '陷'],
+  巨门: ['旺', '不', '庙', '庙', '陷', '旺', '旺', '不', '庙', '庙', '陷', '旺'],
+  天相: ['庙', '庙', '庙', '陷', '得', '得', '得', '得', '庙', '陷', '得', '得'],
+  天梁: ['庙', '旺', '庙', '庙', '旺', '陷', '庙', '旺', '陷', '得', '旺', '陷'],
+  七杀: ['旺', '庙', '庙', '旺', '得', '平', '旺', '庙', '庙', '旺', '得', '平'],
+  破军: ['庙', '旺', '得', '陷', '旺', '平', '庙', '旺', '得', '陷', '旺', '平'],
+};
+
+/** 《紫微斗数全书》天魁/天钺按年干安星表（甲戊庚牛羊、乙己鼠猴乡、丙丁猪鸡位、壬癸兔蛇藏、六辛逢马虎） */
+const KUI_YUE_BY_STEM: Readonly<Record<string, readonly [number, number]>> = {
+  甲: [1, 7],
+  戊: [1, 7],
+  庚: [1, 7],
+  乙: [0, 8],
+  己: [0, 8],
+  丙: [11, 9],
+  丁: [11, 9],
+  壬: [3, 5],
+  癸: [3, 5],
+  辛: [6, 2],
+};
+
+/** 禄存按年干安星表（擎羊=+1顺一位，陀罗=-1逆一位） */
+const LUCUN_BY_STEM: Readonly<Record<string, number>> = {
+  甲: 2,
+  乙: 3,
+  丙: 5,
+  丁: 6,
+  戊: 5,
+  己: 6,
+  庚: 8,
+  辛: 9,
+  壬: 11,
+  癸: 0,
+};
+
+/** 天马按年支三合局安星表 */
+const TIANMA_BY_BRANCH: Readonly<Record<string, number>> = {
+  寅: 8, 午: 8, 戌: 8,
+  申: 2, 子: 2, 辰: 2,
+  巳: 11, 酉: 11, 丑: 11,
+  亥: 5, 卯: 5, 未: 5,
+};
+
+/** 火星/铃星起宫基址（再顺数至生时） */
+const HUOXING_BASE_BY_BRANCH: Readonly<Record<string, number>> = {
+  寅: 1, 午: 1, 戌: 1,
+  申: 2, 子: 2, 辰: 2,
+  巳: 3, 酉: 3, 丑: 3,
+  亥: 9, 卯: 9, 未: 9,
+};
+
+const LINGXING_BASE_BY_BRANCH: Readonly<Record<string, number>> = {
+  寅: 3, 午: 3, 戌: 3,
+  申: 10, 子: 10, 辰: 10,
+  巳: 10, 酉: 10, 丑: 10,
+  亥: 10, 卯: 10, 未: 10,
+};
+
+function utcIsoToUtcPlus8Parts(utcIso: string): {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+} {
+  const ms = Date.parse(utcIso);
+  const dt = new Date((Number.isFinite(ms) ? ms : 0) + 8 * 3_600_000);
+  return {
+    year: dt.getUTCFullYear(),
+    month: dt.getUTCMonth() + 1,
+    day: dt.getUTCDate(),
+    hour: dt.getUTCHours(),
+    minute: dt.getUTCMinutes(),
+    second: dt.getUTCSeconds(),
+  };
+}
+
+/**
+ * Resolves exact Chinese Lunar New Year (正月初一) stem-branch for ZiWei annual transit,
+ * anchored on UTC+8 astronomical conjunction (strictly separate from BaZi Lichun boundary).
+ */
+export function resolveZiWeiLunarYear(probeUtcIso: string): {
+  lunarYear: number;
+  stem: string;
+  branch: string;
+  ganZhi: string;
+} {
+  const p = utcIsoToUtcPlus8Parts(probeUtcIso);
+  const lunar = Solar.fromYmdHms(p.year, p.month, p.day, p.hour, p.minute, p.second).getLunar();
+  const stem = lunar.getYearGan();
+  const branch = lunar.getYearZhi();
+  return {
+    lunarYear: lunar.getYear(),
+    stem,
+    branch,
+    ganZhi: `${stem}${branch}`,
+  };
 }
 
 function hourToBranchIndex(hour: number): number {
@@ -276,9 +388,10 @@ function resolveSiHuaHits(
         : undefined;
     const starCue = starMap[star] ?? '能量聚焦';
     const domain = domainMap[palace.name];
+    const palaceLabel = (name: string) => (name.endsWith('宫') ? name : `${name}宫`);
     const annualPart =
       annualPalace && annualPalace !== palace.name
-        ? `（同时映照流年${annualPalace}宫）`
+        ? `（同时映照流年${palaceLabel(annualPalace)}）`
         : '';
     return {
       type,
@@ -286,29 +399,49 @@ function resolveSiHuaHits(
       natalPalace: palace.name,
       annualPalace,
       branch: palace.branch,
-      plainMeaning: `${star}${type}入本命${palace.name}宫${annualPart}：在「${domain}」引动${starCue}，${toneMap[type].meaning}。`,
+      plainMeaning: `${star}${type}入本命${palaceLabel(palace.name)}${annualPart}：在「${domain}」引动${starCue}，${toneMap[type].meaning}。`,
     };
   });
 }
 
 export function computeZiWeiChart(
   time: TimeResolution,
-  ziHourSect: ZiHourSect = 2,
+  _ziHourSect: ZiHourSect = 2,
+  gender: Gender = 'female',
 ): ZiWeiChartV35 {
-  const [y, m, d, hh, mm, ss] = parseTrueSolarYmdHms(time);
-  const solar = Solar.fromYmdHms(y, m, d, hh, mm, ss);
-  // Under sect 1, 23:00-23:59 belongs to the next lunar day
-  const lunar = ziHourSect === 1 && hh >= 23 ? solar.nextDay(1).getLunar() : solar.getLunar();
+  // P0-3: Anchor lunar date, leap month, and lunar year stem strictly on UTC+8 astronomical conjunction (定朔)
+  // while deriving Shichen hour branch from local birthplace True Solar Time.
+  const utc8 = utcIsoToUtcPlus8Parts(time.utcIso);
+  const tst = time.trueSolarTime;
+  const hourBranchIdx = hourToBranchIndex(tst.hour);
+
+  // P0-3: Classical ZiWei late-Zi (23:00-23:59 local TST) advances to the next lunar day independently
+  // of BaZi ziHourSect=2, guarded against double-advancing western overseas timezones where UTC+8
+  // has already crossed midnight (e.g. London 2024-02-09 23:30 UTC -> UTC+8 2024-02-10 07:30).
+  const utc8DateKey = utc8.year * 10000 + utc8.month * 100 + utc8.day;
+  const tstDateKey = tst.year * 10000 + tst.month * 100 + tst.day;
+  const lateZiAdvanced = tst.hour >= 23 && utc8DateKey <= tstDateKey;
+
+  const baseSolar = Solar.fromYmdHms(
+    utc8.year,
+    utc8.month,
+    utc8.day,
+    utc8.hour,
+    utc8.minute,
+    utc8.second,
+  );
+  const lunar = lateZiAdvanced ? baseSolar.nextDay(1).getLunar() : baseSolar.getLunar();
 
   const rawMonth = lunar.getMonth();
   const isLeap = rawMonth < 0;
   const absMonth = Math.abs(rawMonth);
   const lunarDay = lunar.getDay();
+  const lunarBirthYear = lunar.getYear();
 
   // Standard Three-Harmony leap-month rule: day 1-15 stays in base month, 16+ shifts to next month
   const effectiveMonth = isLeap ? (lunarDay <= 15 ? absMonth : (absMonth % 12) + 1) : absMonth;
-  const hourBranchIdx = hourToBranchIndex(hh);
   const yearStem = lunar.getYearGan();
+  const yearBranch = lunar.getYearZhi();
   const yearStemIdx = Math.max(0, STEMS.indexOf(yearStem as (typeof STEMS)[number]));
 
   // 1. Ming Palace & Shen Palace
@@ -329,6 +462,9 @@ export function computeZiWeiChart(
       name: palaceName,
       majorStars: [],
       assistantStars: [],
+      auspiciousStars: [],
+      maleficStars: [],
+      majorStarBrightness: {},
       natalSiHua: [],
       isBodyPalace: bIdx === shenIdx,
     };
@@ -338,15 +474,29 @@ export function computeZiWeiChart(
   const mingPalace = palaceByBranch[mingIdx]!;
   const bureau = NAYIN_BUREAU_BY_PAIR[mingPalace.ganZhi] ?? { num: 4 as const, name: '金四局' };
 
-  // 4. Place 14 Major Stars (紫微星系 6 星 + 天府星系 8 星)
+  // 4. Place 14 Major Stars (紫微星系 6 星 + 天府星系 8 星) + Canonical Brightness (庙旺得利平不陷)
   const ziweiIdx = locateZiWeiStarIndex(lunarDay, bureau.num);
   const tianfuIdx = (4 - ziweiIdx + 12) % 12;
 
   const addMajor = (idx: number, star: string) => {
-    palaceByBranch[(idx + 24) % 12]!.majorStars.push(star);
+    const normIdx = ((idx % 12) + 12) % 12;
+    const palace = palaceByBranch[normIdx]!;
+    palace.majorStars.push(star);
+    const bright = STAR_BRIGHTNESS_TABLE[star]?.[normIdx] ?? '平';
+    if (palace.majorStarBrightness) {
+      palace.majorStarBrightness[star] = bright;
+    }
   };
-  const addAssist = (idx: number, star: string) => {
-    palaceByBranch[(idx + 24) % 12]!.assistantStars.push(star);
+  const addAuspicious = (idx: number, star: string) => {
+    const normIdx = ((idx % 12) + 12) % 12;
+    const palace = palaceByBranch[normIdx]!;
+    palace.assistantStars.push(star);
+    palace.auspiciousStars?.push(star);
+  };
+  const addMalefic = (idx: number, star: string) => {
+    const normIdx = ((idx % 12) + 12) % 12;
+    const palace = palaceByBranch[normIdx]!;
+    palace.maleficStars?.push(star);
   };
 
   // ZiWei group (counter-clockwise)
@@ -367,23 +517,78 @@ export function computeZiWeiChart(
   addMajor(tianfuIdx + 6, '七杀');
   addMajor(tianfuIdx + 10, '破军');
 
-  // 4 Classical Assistants needed for complete 10-stem SiHua resolution
-  addAssist(10 - hourBranchIdx, '文昌');
-  addAssist(4 + hourBranchIdx, '文曲');
-  addAssist(4 + (effectiveMonth - 1), '左辅');
-  addAssist(10 - (effectiveMonth - 1), '右弼');
+  // 8 Classical Auspicious Stars (文昌/文曲/左辅/右弼/天魁/天钺/禄存/天马)
+  addAuspicious(10 - hourBranchIdx, '文昌');
+  addAuspicious(4 + hourBranchIdx, '文曲');
+  addAuspicious(4 + (effectiveMonth - 1), '左辅');
+  addAuspicious(10 - (effectiveMonth - 1), '右弼');
+  const [kuiIdx, yueIdx] = KUI_YUE_BY_STEM[yearStem] ?? [1, 7];
+  addAuspicious(kuiIdx, '天魁');
+  addAuspicious(yueIdx, '天钺');
+  const lucunIdx = LUCUN_BY_STEM[yearStem] ?? 2;
+  addAuspicious(lucunIdx, '禄存');
+  addAuspicious(TIANMA_BY_BRANCH[yearBranch] ?? 2, '天马');
 
-  // 5. Natal SiHua (生年四化)
+  // 6 Classical Malefic Stars (擎羊/陀罗/火星/铃星/地空/地劫)
+  addMalefic(lucunIdx + 1, '擎羊');
+  addMalefic(lucunIdx + 11, '陀罗');
+  addMalefic((HUOXING_BASE_BY_BRANCH[yearBranch] ?? 1) + hourBranchIdx, '火星');
+  addMalefic((LINGXING_BASE_BY_BRANCH[yearBranch] ?? 10) + hourBranchIdx, '铃星');
+  addMalefic(11 + hourBranchIdx, '地劫');
+  addMalefic(11 - hourBranchIdx, '地空');
+
+  // 5. Empty Palace Real Borrowing (借对宫真实主星，70% 有效权重)
+  for (let bIdx = 0; bIdx < 12; bIdx += 1) {
+    const p = palaceByBranch[bIdx]!;
+    if (p.majorStars.length === 0) {
+      const opp = palaceByBranch[(bIdx + 6) % 12]!;
+      p.isBorrowedEmptyPalace = true;
+      p.borrowedMajorStars = [...opp.majorStars];
+    } else {
+      p.isBorrowedEmptyPalace = false;
+      p.borrowedMajorStars = [];
+    }
+  }
+
+  // 6. Natal SiHua (生年四化)
   const natalSiHua = resolveSiHuaHits(yearStem, palaceByBranch);
   for (const hit of natalSiHua) {
     const p = palaceByBranch.find((item) => item.branch === hit.branch);
     if (p) p.natalSiHua.push(hit.type);
   }
 
+  // 7. 10-Year DaXian Cycles (阳男阴女顺行、阴男阳女逆行，起限岁数 = 五行局数)
+  const isYangYear = yearStemIdx % 2 === 0;
+  const isClockwiseDaXian =
+    (isYangYear && gender === 'male') || (!isYangYear && gender === 'female');
+  const daxianCycles: ZiWeiDaXianCycle[] = Array.from({ length: 12 }, (_, idx) => {
+    const step = isClockwiseDaXian ? idx : -idx;
+    const bIdx = ((mingIdx + step) % 12 + 12) % 12;
+    const pal = palaceByBranch[bIdx]!;
+    const startAge = bureau.num + idx * 10;
+    const endAge = startAge + 9;
+    const isBorrowed = pal.majorStars.length === 0;
+    const majorStars = isBorrowed
+      ? (pal.borrowedMajorStars ?? []).map((s) => `借${s}`)
+      : [...pal.majorStars];
+    return {
+      index: idx,
+      startAge,
+      endAge,
+      branch: pal.branch,
+      stem: pal.stem,
+      ganZhi: pal.ganZhi,
+      natalPalaceName: pal.name,
+      majorStars,
+      isBorrowed,
+      siHua: resolveSiHuaHits(pal.stem, palaceByBranch),
+    };
+  });
+
   const shenPalace = palaceByBranch[shenIdx]!;
   const monthCn = lunar.getMonthInChinese();
   const monthLabel = isLeap && !monthCn.startsWith('闰') ? `闰${monthCn}` : monthCn;
-  const lunarDateLabel = `农历${lunar.getYearGan()}${lunar.getYearZhi()}年${monthLabel}月${lunar.getDayInChinese()} ${BRANCHES[hourBranchIdx]}时`;
+  const lunarDateLabel = `农历${yearStem}${yearBranch}年${monthLabel}月${lunar.getDayInChinese()} ${BRANCHES[hourBranchIdx]}时`;
 
   // Order palaces logically from 命宫 CCW for readable display
   const orderedPalaces = Array.from(
@@ -391,40 +596,70 @@ export function computeZiWeiChart(
     (_, k) => palaceByBranch[(mingIdx - k + 12) % 12]!,
   );
 
+  const mingMajorStars =
+    mingPalace.majorStars.length > 0
+      ? [...mingPalace.majorStars]
+      : (mingPalace.borrowedMajorStars ?? []).length > 0
+        ? (mingPalace.borrowedMajorStars ?? []).map((s) => `借对宫${s}`)
+        : ['空宫守静'];
+  const shenMajorStars =
+    shenPalace.majorStars.length > 0
+      ? [...shenPalace.majorStars]
+      : (shenPalace.borrowedMajorStars ?? []).length > 0
+        ? (shenPalace.borrowedMajorStars ?? []).map((s) => `借对宫${s}`)
+        : ['空宫守静'];
+
   return {
-    schoolNote: '通行《紫微斗数全书》三合派安星与十干四化（闰月前半归上月、后半归下月）',
+    schoolNote:
+      '通行《紫微斗数全书》三合派安星与十干四化（注：与中州派仅个别四化微异；东八区定朔、晚子时独立进次日、流年按正月初一换岁）',
     lunarDateLabel,
     bureauName: bureau.name,
     bureauNumber: bureau.num,
     mingBranch: mingPalace.branch,
     mingGanZhi: mingPalace.ganZhi,
-    mingMajorStars:
-      mingPalace.majorStars.length > 0 ? [...mingPalace.majorStars] : ['借对宫迁移主星'],
+    mingMajorStars,
     shenBranch: shenPalace.branch,
     shenPalaceName: shenPalace.name,
-    shenMajorStars:
-      shenPalace.majorStars.length > 0 ? [...shenPalace.majorStars] : ['借对宫主星'],
+    shenMajorStars,
     palaces: orderedPalaces,
     natalSiHua,
+    sihuaSchool: 'quanshu',
+    lunarYearGanZhi: `${yearStem}${yearBranch}`,
+    lunarBirthYear,
+    lateZiAdvanced,
+    isClockwiseDaXian,
+    daxianCycles,
   };
 }
 
 export function computeZiWeiTransitOverlay(
   chart: ZiWeiChartV35,
   period: {
-    liunian: { stem: string; branch: string; ganZhi: string };
+    liunian: { year?: number; stem: string; branch: string; ganZhi: string };
     liuyue: { stem: string; branch: string; ganZhi: string };
   },
   lifeStage: RhythmLifeStageV47 = 'adult',
+  options?: {
+    probeUtcIso?: string;
+    useLunarYearBoundary?: boolean;
+  },
 ): ZiWeiTransitOverlayV35 {
   const isNurturing = lifeStage === 'infant_child';
   const domainMap = isNurturing ? NURTURING_PALACE_DOMAIN_CN : PALACE_DOMAIN_CN;
+
+  // Distinguish ZiWei Lunar-New-Year (正月初一) annual cycle from BaZi Lichun year when probeUtcIso is provided
+  const lunarYearInfo = options?.probeUtcIso ? resolveZiWeiLunarYear(options.probeUtcIso) : null;
+  const effectiveLiunian =
+    lunarYearInfo && options?.useLunarYearBoundary !== false
+      ? { stem: lunarYearInfo.stem, branch: lunarYearInfo.branch, ganZhi: lunarYearInfo.ganZhi }
+      : period.liunian;
+
   const annualMingIdx = Math.max(
     0,
-    BRANCHES.indexOf(period.liunian.branch as (typeof BRANCHES)[number]),
+    BRANCHES.indexOf(effectiveLiunian.branch as (typeof BRANCHES)[number]),
   );
   const annualMingPalace =
-    chart.palaces.find((p) => p.branch === period.liunian.branch) ?? chart.palaces[0]!;
+    chart.palaces.find((p) => p.branch === effectiveLiunian.branch) ?? chart.palaces[0]!;
   const oppBranch = BRANCHES[(annualMingIdx + 6) % 12]!;
   const oppPalace = chart.palaces.find((p) => p.branch === oppBranch);
 
@@ -435,8 +670,31 @@ export function computeZiWeiTransitOverlay(
         ? oppPalace.majorStars.map((s) => `借${s}`)
         : ['空宫守静'];
 
+  // Resolve active 10-year DaXian by virtual age (虚岁)
+  let activeDaXian: ZiWeiDaXianCycle | null = null;
+  if (chart.daxianCycles && chart.daxianCycles.length > 0) {
+    const refLunarYear =
+      lunarYearInfo?.lunarYear ??
+      period.liunian.year ??
+      (chart.lunarBirthYear ? chart.lunarBirthYear + 30 : null);
+    if (refLunarYear !== null && chart.lunarBirthYear !== undefined) {
+      const virtualAge = Math.max(1, refLunarYear - chart.lunarBirthYear + 1);
+      activeDaXian =
+        chart.daxianCycles.find((c) => virtualAge >= c.startAge && virtualAge <= c.endAge) ??
+        (virtualAge < chart.daxianCycles[0]!.startAge
+          ? chart.daxianCycles[0]!
+          : chart.daxianCycles[chart.daxianCycles.length - 1]!);
+    } else {
+      activeDaXian = chart.daxianCycles[0]!;
+    }
+  }
+
+  const daxianSiHua = activeDaXian
+    ? resolveSiHuaHits(activeDaXian.stem, chart.palaces, annualMingIdx, isNurturing)
+    : [];
+
   const annualSiHua = resolveSiHuaHits(
-    period.liunian.stem,
+    effectiveLiunian.stem,
     chart.palaces,
     annualMingIdx,
     isNurturing,
@@ -453,11 +711,14 @@ export function computeZiWeiTransitOverlay(
   const annJi = annualSiHua[3];
   const monLu = monthlySiHua[0];
   const monJi = monthlySiHua[3];
+  const dxJi = daxianSiHua[3];
 
-  // V4.0 Opposite-Palace Hua-Ji Clashes (对宫化忌冲照: e.g. 迁移冲命、夫妻冲官禄、父母冲疾厄)
+  // Opposite-Palace Hua-Ji Clashes (对宫化忌冲照: 大限/流年/流月)
   const oppositeJiClashes: NonNullable<ZiWeiTransitOverlayV35['oppositeJiClashes']> = [];
+  const seenClashKey = new Set<string>();
   const jiCandidates = [
-    annJi ? { hit: annJi, sourceLabel: `流年${period.liunian.ganZhi}` } : null,
+    annJi ? { hit: annJi, sourceLabel: `流年${effectiveLiunian.ganZhi}` } : null,
+    dxJi && activeDaXian ? { hit: dxJi, sourceLabel: `大限${activeDaXian.ganZhi}` } : null,
     monJi ? { hit: monJi, sourceLabel: `流月${period.liuyue.ganZhi}` } : null,
   ];
   for (const entry of jiCandidates) {
@@ -467,23 +728,74 @@ export function computeZiWeiTransitOverlay(
     const oppBr = BRANCHES[(bIdx + 6) % 12]!;
     const oppPalaceObj = chart.palaces.find((p) => p.branch === oppBr);
     if (!oppPalaceObj) continue;
+    const key = `${entry.sourceLabel}:${entry.hit.natalPalace}`;
+    if (seenClashKey.has(key)) continue;
+    seenClashKey.add(key);
     oppositeJiClashes.push({
       sourceLabel: entry.sourceLabel,
       star: entry.hit.star,
       fromPalace: entry.hit.natalPalace,
       impactedPalace: oppPalaceObj.name,
       plainMeaning: isNurturing
-        ? `${entry.sourceLabel}${entry.hit.star}化忌落「${entry.hit.natalPalace}宫」并遥冲对宫「${oppPalaceObj.name}宫」（${domainMap[oppPalaceObj.name]}），提示照护者在这方面多留意起居冷暖与作息留白。`
-        : `${entry.sourceLabel}${entry.hit.star}化忌落「${entry.hit.natalPalace}宫」并遥冲对宫「${oppPalaceObj.name}宫」（${domainMap[oppPalaceObj.name]}），提示在这条对宫轴线上提前做好细节核查与节奏留白。`,
+        ? `${entry.sourceLabel}${entry.hit.star}化忌落「${entry.hit.natalPalace}宫」并遥冲对宫「${oppPalaceObj.name}宫」的${domainMap[oppPalaceObj.name]}，提示照护者多留意起居冷暖与作息留白。`
+        : `${entry.sourceLabel}${entry.hit.star}化忌落「${entry.hit.natalPalace}宫」并遥冲对宫「${oppPalaceObj.name}宫」的${domainMap[oppPalaceObj.name]}，提示在这条对宫轴线上提前做好细节核查与节奏留白。`,
     });
   }
 
+  // Three-Layer Stacked Resonance (本命 × 大限 × 流年叠宫引动)
+  const stackedResonances: ZiWeiStackedResonance[] = [];
+  const palaceHits = new Map<
+    ZiWeiPalaceName,
+    { branch: string; layers: string[]; hasFlow: boolean; hasTension: boolean }
+  >();
+  const addLayerHit = (palace: ZiWeiPalaceName, branch: string, label: string, isTension: boolean) => {
+    const entry = palaceHits.get(palace) ?? { branch, layers: [], hasFlow: false, hasTension: false };
+    entry.layers.push(label);
+    if (isTension) entry.hasTension = true;
+    else entry.hasFlow = true;
+    palaceHits.set(palace, entry);
+  };
+  for (const h of chart.natalSiHua) {
+    if (h.type === '化禄' || h.type === '化忌') {
+      addLayerHit(h.natalPalace, h.branch, `生年${h.star}${h.type}`, h.type === '化忌');
+    }
+  }
+  for (const h of daxianSiHua) {
+    if (h.type === '化禄' || h.type === '化权' || h.type === '化忌') {
+      addLayerHit(h.natalPalace, h.branch, `大限${h.star}${h.type}`, h.type === '化忌');
+    }
+  }
+  for (const h of annualSiHua) {
+    if (h.type === '化禄' || h.type === '化权' || h.type === '化忌') {
+      addLayerHit(h.natalPalace, h.branch, `流年${h.star}${h.type}`, h.type === '化忌');
+    }
+  }
+  for (const [palace, info] of palaceHits.entries()) {
+    if (info.layers.length < 2) continue;
+    const polarity: 'flow' | 'tension' | 'dialectic' =
+      info.hasFlow && info.hasTension ? 'dialectic' : info.hasTension ? 'tension' : 'flow';
+    const moodText =
+      polarity === 'dialectic'
+        ? '形成禄忌交战与吉凶参半的张力焦点'
+        : polarity === 'tension'
+          ? '形成多层次叠忌校准压力'
+          : '形成跨层次叠禄顺势共振';
+    stackedResonances.push({
+      palace,
+      branch: info.branch,
+      layers: info.layers,
+      polarity,
+      summary: `本命「${palace}宫」同见${info.layers.join('、')}，${moodText}。`,
+    });
+  }
+
+  const dxPrefix = activeDaXian
+    ? `当前行${activeDaXian.startAge}–${activeDaXian.endAge}岁「${activeDaXian.ganZhi}大限」落本命${activeDaXian.natalPalaceName}宫；`
+    : '';
   const luText = annLu
-    ? `流年${annLu.star}化禄照亮本命「${annLu.natalPalace}宫」（${domainMap[annLu.natalPalace]}）`
+    ? `流年${annLu.star}化禄照亮本命「${annLu.natalPalace}宫」的${domainMap[annLu.natalPalace]}`
     : '';
-  const quanText = annQuan
-    ? `、${annQuan.star}化权赋能「${annQuan.natalPalace}宫」`
-    : '';
+  const quanText = annQuan ? `、${annQuan.star}化权赋能「${annQuan.natalPalace}宫」` : '';
   const jiText = annJi
     ? isNurturing
       ? `；同时${annJi.star}化忌落在「${annJi.natalPalace}宫」，提示照护者在${domainMap[annJi.natalPalace]}上多加细心照看、放慢节奏。`
@@ -495,18 +807,24 @@ export function computeZiWeiTransitOverlay(
         ? `细看「${period.liuyue.ganZhi}流月」，${monLu.star}化禄温和滋养「${monLu.natalPalace}宫」，${monJi.star}化忌则提醒「${monJi.natalPalace}宫」放缓节拍、多给安稳休养。`
         : `细看「${period.liuyue.ganZhi}流月」，${monLu.star}化禄引动「${monLu.natalPalace}宫」作为近期突破口，${monJi.star}化忌则提醒「${monJi.natalPalace}宫」放缓节奏留白。`
       : '';
+  const stackText =
+    stackedResonances.length > 0 ? `三层叠宫提示：${stackedResonances[0]!.summary}` : '';
 
-  const summaryNarrative = `本命${chart.bureauName}、${chart.mingMajorStars.join('·')}守命；${period.liunian.ganZhi}流年命宫走入本命「${annualMingPalace.name}宫」（主星${liunianMingStars.join('·')}），${luText}${quanText}${jiText}${monText}`;
+  const summaryNarrative = `本命${chart.bureauName}、${chart.mingMajorStars.join('·')}守命；${dxPrefix}${effectiveLiunian.ganZhi}流年命宫走入本命「${annualMingPalace.name}宫」（主星${liunianMingStars.join('·')}），${luText}${quanText}${jiText}${monText}${stackText}`;
 
   return {
-    liunianGanZhi: period.liunian.ganZhi,
+    liunianGanZhi: effectiveLiunian.ganZhi,
     liuyueGanZhi: period.liuyue.ganZhi,
-    liunianMingBranch: period.liunian.branch,
+    liunianMingBranch: effectiveLiunian.branch,
     liunianMingNatalPalace: annualMingPalace.name,
     liunianMingStars,
     annualSiHua,
     monthlySiHua,
     oppositeJiClashes,
+    activeDaXian,
+    daxianSiHua,
+    stackedResonances,
+    ziweiLunarYearGanZhi: lunarYearInfo?.ganZhi ?? effectiveLiunian.ganZhi,
     summaryNarrative,
     classicalRef: chart.schoolNote,
   };

@@ -99,17 +99,79 @@ const CHANGSHENG_START_BRANCH: Readonly<Record<string, number>> = {
   癸: 3, // 卯
 };
 
-const STEM_COMBINES: Readonly<Record<string, { label: string; elementCn: string; tone: string }>> = {
-  甲己: { label: '甲己合土', elementCn: '土', tone: '把原本分散的念头收束为扎实可落地的协议' },
-  己甲: { label: '甲己合土', elementCn: '土', tone: '把原本分散的念头收束为扎实可落地的协议' },
-  乙庚: { label: '乙庚合金', elementCn: '金', tone: '以柔化刚，适合通过果断取舍敲定边界与契约' },
-  庚乙: { label: '乙庚合金', elementCn: '金', tone: '以柔化刚，适合通过果断取舍敲定边界与契约' },
-  丙辛: { label: '丙辛合水', elementCn: '水', tone: '既有热忱又不失冷静周全，适合借智慧斡旋破题' },
-  辛丙: { label: '丙辛合水', elementCn: '水', tone: '既有热忱又不失冷静周全，适合借智慧斡旋破题' },
-  丁壬: { label: '丁壬合木', elementCn: '木', tone: '灵感与条理互相点亮，利于构思新方案与长期成长' },
-  壬丁: { label: '丁壬合木', elementCn: '木', tone: '灵感与条理互相点亮，利于构思新方案与长期成长' },
-  戊癸: { label: '戊癸合火', elementCn: '火', tone: '厚积薄发、唤醒行动力，把酝酿已久的构想推向台前' },
-  癸戊: { label: '戊癸合火', elementCn: '火', tone: '厚积薄发、唤醒行动力，把酝酿已久的构想推向台前' },
+const STEM_COMBINES: Readonly<
+  Record<string, { label: string; element: WuXing; elementCn: string; tone: string; unfavTone: string }>
+> = {
+  甲己: {
+    label: '甲己合土',
+    element: 'earth',
+    elementCn: '土',
+    tone: '把原本分散的念头收束为扎实可落地的协议',
+    unfavTone: '土气合重易增迟滞牵绊，推进节奏宜化繁为简、防过度观望',
+  },
+  己甲: {
+    label: '甲己合土',
+    element: 'earth',
+    elementCn: '土',
+    tone: '把原本分散的念头收束为扎实可落地的协议',
+    unfavTone: '土气合重易增迟滞牵绊，推进节奏宜化繁为简、防过度观望',
+  },
+  乙庚: {
+    label: '乙庚合金',
+    element: 'metal',
+    elementCn: '金',
+    tone: '以柔化刚，适合通过果断取舍敲定边界与契约',
+    unfavTone: '金气合绊易生刚硬拉扯，沟通时留出缓冲余地更省力',
+  },
+  庚乙: {
+    label: '乙庚合金',
+    element: 'metal',
+    elementCn: '金',
+    tone: '以柔化刚，适合通过果断取舍敲定边界与契约',
+    unfavTone: '金气合绊易生刚硬拉扯，沟通时留出缓冲余地更省力',
+  },
+  丙辛: {
+    label: '丙辛合水',
+    element: 'water',
+    elementCn: '水',
+    tone: '既有热忱又不失冷静周全，适合借智慧斡旋破题',
+    unfavTone: '水势合重易增情绪起伏与思虑牵绊，先抓主线少纠结细枝末节',
+  },
+  辛丙: {
+    label: '丙辛合水',
+    element: 'water',
+    elementCn: '水',
+    tone: '既有热忱又不失冷静周全，适合借智慧斡旋破题',
+    unfavTone: '水势合重易增情绪起伏与思虑牵绊，先抓主线少纠结细枝末节',
+  },
+  丁壬: {
+    label: '丁壬合木',
+    element: 'wood',
+    elementCn: '木',
+    tone: '灵感与条理互相点亮，利于构思新方案与长期成长',
+    unfavTone: '木气助燃或耗泄过旺，宜收敛多余分支以免精力分散',
+  },
+  壬丁: {
+    label: '丁壬合木',
+    element: 'wood',
+    elementCn: '木',
+    tone: '灵感与条理互相点亮，利于构思新方案与长期成长',
+    unfavTone: '木气助燃或耗泄过旺，宜收敛多余分支以免精力分散',
+  },
+  戊癸: {
+    label: '戊癸合火',
+    element: 'fire',
+    elementCn: '火',
+    tone: '厚积薄发、唤醒行动力，把酝酿已久的构想推向台前',
+    unfavTone: '火气合旺易显急躁偏热，关键节点先降温核对再出手更稳妥',
+  },
+  癸戊: {
+    label: '戊癸合火',
+    element: 'fire',
+    elementCn: '火',
+    tone: '厚积薄发、唤醒行动力，把酝酿已久的构想推向台前',
+    unfavTone: '火气合旺易显急躁偏热，关键节点先降温核对再出手更稳妥',
+  },
 };
 
 const NURTURING_STEM_COMBINE_TONE: Readonly<Record<string, string>> = {
@@ -118,6 +180,14 @@ const NURTURING_STEM_COMBINE_TONE: Readonly<Record<string, string>> = {
   丙辛合水: '既有暖意又不失从容，利于轻松安抚与亲子呼应',
   丁壬合木: '好奇心与专注力互相点亮，利于绘本共读与温和启蒙',
   戊癸合火: '厚积舒展、活力渐生，适合白天适龄户外见光与轻柔互动',
+};
+
+const NURTURING_STEM_COMBINE_UNFAV_TONE: Readonly<Record<string, string>> = {
+  甲己合土: '节拍略偏沉闷，白天多做轻柔互动帮助舒展情绪',
+  乙庚合金: '作息衔接偶有小别扭，耐心温和引导胜过硬性催促',
+  丙辛合水: '睡前易略显敏感，减少刺激并保持熟悉安睡氛围',
+  丁壬合木: '精力外放较快，傍晚提前柔和收心更助好眠',
+  戊癸合火: '活力偏旺略显躁动，注意补水降温与规律午休',
 };
 
 const BRANCH_ELEMENT: Readonly<Record<string, WuXing>> = {
@@ -295,19 +365,19 @@ const SIX_CLASHES: Readonly<Record<string, string>> = {
   亥巳: '巳亥冲',
 };
 
-const SIX_HARMONIES: Readonly<Record<string, { label: string; elementCn: string }>> = {
-  子丑: { label: '子丑合土', elementCn: '土' },
-  丑子: { label: '子丑合土', elementCn: '土' },
-  寅亥: { label: '寅亥合木', elementCn: '木' },
-  亥寅: { label: '寅亥合木', elementCn: '木' },
-  卯戌: { label: '卯戌合火', elementCn: '火' },
-  戌卯: { label: '卯戌合火', elementCn: '火' },
-  辰酉: { label: '辰酉合金', elementCn: '金' },
-  酉辰: { label: '辰酉合金', elementCn: '金' },
-  巳申: { label: '巳申合水', elementCn: '水' },
-  申巳: { label: '巳申合水', elementCn: '水' },
-  午未: { label: '午未合土', elementCn: '土' },
-  未午: { label: '午未合土', elementCn: '土' },
+const SIX_HARMONIES: Readonly<Record<string, { label: string; element: WuXing; elementCn: string }>> = {
+  子丑: { label: '子丑合土', element: 'earth', elementCn: '土' },
+  丑子: { label: '子丑合土', element: 'earth', elementCn: '土' },
+  寅亥: { label: '寅亥合木', element: 'wood', elementCn: '木' },
+  亥寅: { label: '寅亥合木', element: 'wood', elementCn: '木' },
+  卯戌: { label: '卯戌合火', element: 'fire', elementCn: '火' },
+  戌卯: { label: '卯戌合火', element: 'fire', elementCn: '火' },
+  辰酉: { label: '辰酉合金', element: 'metal', elementCn: '金' },
+  酉辰: { label: '辰酉合金', element: 'metal', elementCn: '金' },
+  巳申: { label: '巳申合水', element: 'water', elementCn: '水' },
+  申巳: { label: '巳申合水', element: 'water', elementCn: '水' },
+  午未: { label: '午未合土', element: 'earth', elementCn: '土' },
+  未午: { label: '午未合土', element: 'earth', elementCn: '土' },
 };
 
 const TRIPLE_HARMONIES: ReadonlyArray<{
@@ -321,6 +391,175 @@ const TRIPLE_HARMONIES: ReadonlyArray<{
   { branches: ['寅', '午', '戌'], element: 'fire', elementCn: '火', label: '寅午戌火局' },
   { branches: ['巳', '酉', '丑'], element: 'metal', elementCn: '金', label: '巳酉丑金局' },
 ];
+
+const SAN_HUI_MEETINGS: ReadonlyArray<{
+  branches: readonly [string, string, string];
+  element: WuXing;
+  elementCn: string;
+  label: string;
+}> = [
+  { branches: ['寅', '卯', '辰'], element: 'wood', elementCn: '木', label: '寅卯辰三会木方' },
+  { branches: ['巳', '午', '未'], element: 'fire', elementCn: '火', label: '巳午未三会火方' },
+  { branches: ['申', '酉', '戌'], element: 'metal', elementCn: '金', label: '申酉戌三会金方' },
+  { branches: ['亥', '子', '丑'], element: 'water', elementCn: '水', label: '亥子丑三会水方' },
+];
+
+const FULL_SAN_XING_GROUPS: ReadonlyArray<{
+  branches: readonly [string, string, string];
+  label: string;
+  adultMeaning: string;
+  childMeaning: string;
+}> = [
+  {
+    branches: ['寅', '巳', '申'],
+    label: '寅巳申无恩三刑',
+    adultMeaning: '岁运与原局凑齐寅巳申三刑，人际协作与方案推进易现反复博弈，重要决定先留书面纪要、放慢节奏更稳。',
+    childMeaning: '节气交替叠加起居小变动，照护者放缓日程、多留意冷暖与睡眠安稳即可平稳度过。',
+  },
+  {
+    branches: ['丑', '戌', '未'],
+    label: '丑戌未恃势三刑',
+    adultMeaning: '岁运与原局凑齐丑戌未三刑，内部积压的固执与旧账容易浮上台面，主动清理冗余比硬扛更省力。',
+    childMeaning: '湿燥交替易牵动饮食脾胃与作息节奏，保持清淡饮食与固定安睡习惯最舒心。',
+  },
+];
+
+// ============================================================================
+// P0-5 Authoritative Classical ShenSha & Pattern Utilities (Shared SSOT)
+// ============================================================================
+
+const TAOHUA_BY_BRANCH: Readonly<Record<string, string>> = {
+  申: '酉', 子: '酉', 辰: '酉',
+  寅: '卯', 午: '卯', 戌: '卯',
+  巳: '午', 酉: '午', 丑: '午',
+  亥: '子', 卯: '子', 未: '子',
+};
+
+const YIMA_BY_BRANCH: Readonly<Record<string, string>> = {
+  申: '寅', 子: '寅', 辰: '寅',
+  寅: '申', 午: '申', 戌: '申',
+  巳: '亥', 酉: '亥', 丑: '亥',
+  亥: '巳', 卯: '巳', 未: '巳',
+};
+
+const WEALTH_TOMB_BY_ELEMENT: Readonly<Record<WuXing, string>> = {
+  wood: '未',  // 金日主财木 -> 亥卯未木库在未
+  fire: '戌',  // 水日主财火 -> 寅午戌火库在戌
+  metal: '丑', // 火日主财金 -> 巳酉丑金库在丑
+  water: '辰', // 土日主财水 -> 申子辰水库在辰
+  earth: '戌', // 木日主财土 -> 火土同宫正宗土库在戌
+};
+
+const GENERATES_MAP: Record<WuXing, WuXing> = {
+  wood: 'fire', fire: 'earth', earth: 'metal', metal: 'water', water: 'wood',
+};
+const CONTROLS_MAP: Record<WuXing, WuXing> = {
+  wood: 'earth', earth: 'water', water: 'fire', fire: 'metal', metal: 'wood',
+};
+const GENERATED_BY_MAP: Record<WuXing, WuXing> = {
+  wood: 'water', fire: 'wood', earth: 'fire', metal: 'earth', water: 'metal',
+};
+const CONTROLLED_BY_MAP: Record<WuXing, WuXing> = {
+  wood: 'metal', fire: 'water', earth: 'wood', metal: 'fire', water: 'earth',
+};
+
+/** Standard SanHe TaoHua (三合局桃花/咸池): 申子辰见酉, 寅午戌见卯, 巳酉丑见午, 亥卯未见子 */
+export function resolveTaoHuaBranch(branch: string): string | null {
+  return TAOHUA_BY_BRANCH[branch] ?? null;
+}
+
+/** Standard SanHe YiMa (三合局驿马): 申子辰见寅, 寅午戌见申, 巳酉丑见亥, 亥卯未见巳 */
+export function resolveYiMaBranch(branch: string): string | null {
+  return YIMA_BY_BRANCH[branch] ?? null;
+}
+
+/** Maps a Ten God relative to the Day Master element back to its exact WuXing */
+export function resolveTenGodElement(dmElement: WuXing, god: BaZiTenGod): WuXing {
+  if (god === '比肩' || god === '劫财') return dmElement;
+  if (god === '食神' || god === '伤官') return GENERATES_MAP[dmElement];
+  if (god === '正财' || god === '偏财') return CONTROLS_MAP[dmElement];
+  if (god === '正官' || god === '七杀') return CONTROLLED_BY_MAP[dmElement];
+  return GENERATED_BY_MAP[dmElement];
+}
+
+export interface WealthTreasuryStatus {
+  status: 'no_treasury' | 'empty_treasury' | 'sealed_treasury' | 'opened_treasury';
+  tombBranch: string;
+  labelCn: string;
+}
+
+/**
+ * Exact Day-Master Wealth Tomb evaluation (P0-5):
+ * distinguishes no_treasury / empty_treasury (有库无财) / sealed_treasury (财旺入库) / opened_treasury (逢冲开库).
+ */
+export function resolveWealthTreasuryStatus(
+  bazi: BaZiChart,
+  wealthPct: number,
+): WealthTreasuryStatus {
+  const wealthEl = CONTROLS_MAP[bazi.dayMaster.element];
+  const tombBranch = WEALTH_TOMB_BY_ELEMENT[wealthEl];
+  const branches = [
+    bazi.pillars.year.branch,
+    bazi.pillars.month.branch,
+    bazi.pillars.day.branch,
+    bazi.pillars.hour.branch,
+  ];
+  const hasTomb = branches.includes(tombBranch);
+  if (!hasTomb) {
+    return { status: 'no_treasury', tombBranch, labelCn: '' };
+  }
+  const hasRevealedWealth = [
+    bazi.pillars.year.stemElement,
+    bazi.pillars.month.stemElement,
+    bazi.pillars.hour.stemElement,
+  ].includes(wealthEl);
+  if (!hasRevealedWealth && wealthPct < 10) {
+    return { status: 'empty_treasury', tombBranch, labelCn: `${tombBranch}为财库但财浅（有库无财）` };
+  }
+  const tombClashPartner: Record<string, string> = { 辰: '戌', 戌: '辰', 丑: '未', 未: '丑' };
+  const isOpenedByClash = branches.includes(tombClashPartner[tombBranch] ?? '');
+  if (isOpenedByClash) {
+    return { status: 'opened_treasury', tombBranch, labelCn: `${tombBranch}财库逢冲开库` };
+  }
+  return { status: 'sealed_treasury', tombBranch, labelCn: `${tombBranch}财旺入库` };
+}
+
+/**
+ * Canonical 《子平真诠》 natal pattern naming:
+ * respects special patterns (从格/专旺/化气), names 建禄格 / 阳刃格 / 月劫格 properly,
+ * and checks revealed month hidden stems (透干取格).
+ */
+export function resolveClassicalNatalPatternName(
+  bazi: BaZiChart,
+  balanceNeed: BalanceNeedProfile,
+): string {
+  if (balanceNeed.specialPattern && balanceNeed.specialPattern.type !== 'regular') {
+    return balanceNeed.specialPattern.labelCn;
+  }
+  const dm = bazi.dayMaster.stem;
+  const monthBranch = bazi.pillars.month.branch;
+  const monthMainGod = deriveBranchMainTenGod(dm, monthBranch);
+  if (monthMainGod === '比肩') {
+    return '建禄格';
+  }
+  if (monthMainGod === '劫财') {
+    return bazi.dayMaster.yinYang === 'yang' ? '阳刃格' : '月劫格';
+  }
+  const revealedStems = new Set([
+    bazi.pillars.year.stem,
+    bazi.pillars.month.stem,
+    bazi.pillars.hour.stem,
+  ]);
+  for (const hs of bazi.pillars.month.hiddenStems) {
+    if (revealedStems.has(hs.stem)) {
+      const god = deriveTenGod(dm, hs.stem);
+      if (god !== '比肩' && god !== '劫财') {
+        return `${god}格`;
+      }
+    }
+  }
+  return `月令${monthMainGod}格`;
+}
 
 const PUNISHMENTS: Readonly<Record<string, string>> = {
   子卯: '子卯相刑',
@@ -429,66 +668,118 @@ function detectTenGodCombo(
   a: BaZiTenGod,
   b: BaZiTenGod,
   sourceLabel: string,
+  dmElement: WuXing,
+  balanceNeed: BalanceNeedProfile,
   isNurturing = false,
 ): BaZiInteractionHit | null {
   const set = new Set<BaZiTenGod>([a, b]);
   const has = (x: BaZiTenGod, y: BaZiTenGod) => set.has(x) && set.has(y);
+  const scoreOf = (god: BaZiTenGod) => balanceNeed.scores[resolveTenGodElement(dmElement, god)] ?? 0;
 
   if (has('食神', '七杀')) {
+    const outFav = scoreOf('食神') >= 0;
     return {
       kind: 'ten_god_combo',
       label: '食神制杀',
       sourceLabel,
       affectedPillar: '全局气机',
       affectedDomain: isNurturing ? '情绪安抚与顺势引导' : '难题攻坚与方法论破局',
-      tone: 'catalyst',
+      tone: outFav ? 'catalyst' : 'tension',
       plainMeaning: isNurturing
         ? '孩子偶有小紧张或易敏感时，用舒缓歌声、温热饮食与耐心怀抱最能轻松化解。'
-        : '以专业巧思化解外部高压，越是棘手的硬任务越容易拿出漂亮解法。',
+        : outFav
+          ? '以专业巧思化解外部高压，越是棘手的硬任务越容易拿出漂亮解法。'
+          : '外部压力与输出消耗同步走高，先抓最关键一环而非全线硬顶更省力。',
     };
   }
   if (has('七杀', '正印') || has('七杀', '偏印')) {
+    const resFav = scoreOf('正印') >= -0.1;
     return {
       kind: 'ten_god_combo',
       label: '杀印相生',
       sourceLabel,
       affectedPillar: '全局气机',
       affectedDomain: isNurturing ? '安全感护持与适应成长' : '抗压成长与权威建立',
-      tone: 'flow',
+      tone: resFav ? 'flow' : 'tension',
       plainMeaning: isNurturing
         ? '面对换季或环境小变化，亲人温柔稳定的陪伴能迅速把紧张感转化为踏实安全感。'
-        : '把眼前的考核压力转化为系统思考与专业背书，稳住节奏反而能放大话语权。',
+        : resFav
+          ? '把眼前的考核压力转化为系统思考与专业背书，稳住节奏反而能放大话语权。'
+          : '压力与思虑容易层层叠加，避免在疲惫时仓促拍板，先减负再定方案。',
+    };
+  }
+  if (has('伤官', '正印') || has('伤官', '偏印')) {
+    const resFav = scoreOf('正印') >= 0;
+    return {
+      kind: 'ten_god_combo',
+      label: '伤官配印',
+      sourceLabel,
+      affectedPillar: '全局气机',
+      affectedDomain: isNurturing ? '好奇表达与温和沉淀' : '创意锋芒与系统沉淀',
+      tone: resFav ? 'flow' : 'catalyst',
+      plainMeaning: isNurturing
+        ? '孩子既充满表达好奇又能静心听故事，动静结合最易养出灵气。'
+        : resFav
+          ? '犀利灵感配上严谨底盘，适合把前卫想法打磨成有说服力的体系化作品。'
+          : '创意冲动与自我约束来回拉扯，先用小样本验证想法再放大投入。',
+    };
+  }
+  if (has('劫财', '七杀')) {
+    const pwrFav = scoreOf('七杀') >= 0.1;
+    return {
+      kind: 'ten_god_combo',
+      label: '羊刃驾杀',
+      sourceLabel,
+      affectedPillar: '全局气机',
+      affectedDomain: isNurturing ? '活力释放与规则边界' : '魄力攻坚与竞争突围',
+      tone: pwrFav ? 'catalyst' : 'tension',
+      plainMeaning: isNurturing
+        ? '白天精力旺盛且好奇爱动，安排充足户外放电并温柔守好安全边界最省心。'
+        : pwrFav
+          ? '果敢胆识与高压目标正面交锋，适合在竞争激烈的关键节点主动担当破局。'
+          : '外压与争胜心同频拉高，重要取舍切忌意气用事，先核对底线成本再行动。',
     };
   }
   if (has('正财', '正官') || has('偏财', '正官') || has('偏财', '七杀') || has('正财', '七杀')) {
-    const label = set.has('七杀') ? '财滋七杀' : '财官相生';
+    const isKill = set.has('七杀');
+    const label = isKill ? '财滋七杀' : '财官相生';
+    const powerScore = scoreOf('七杀');
+    const wealthScore = scoreOf('正财');
+    const isFavorablePair = powerScore >= -0.05 && wealthScore >= -0.05;
     return {
       kind: 'ten_god_combo',
       label,
       sourceLabel,
       affectedPillar: '全局气机',
       affectedDomain: isNurturing ? '日常起居与作息规律' : '现实资源与责任兑现',
-      tone: set.has('七杀') ? 'catalyst' : 'flow',
+      tone: isKill ? (powerScore >= 0.15 ? 'catalyst' : 'tension') : isFavorablePair ? 'flow' : 'tension',
       plainMeaning: isNurturing
         ? label === '财滋七杀'
           ? '外界安排偏多时孩子更容易疲惫，照护者先看精气神再精简外出，比贪多更安稳。'
           : '规律的饮食滋养与温和生活仪式形成良性循环，孩子更容易吃香睡稳、稳步成长。'
         : label === '财滋七杀'
-          ? '外部机会带着更高标准与担子而来，先评估自身承载余量再精准接单，比贪多更稳。'
-          : '务实投入与职责口碑形成正向循环，推进合作与成果落地更容易获得认可。',
+          ? powerScore >= 0.15
+            ? '外部机会带着更高标准与担子而来，顺势精准承接能打开新局面。'
+            : '外部诱因伴随明显压力负荷，先评估自身承载余量再做减法，比贪多更稳。'
+          : isFavorablePair
+            ? '务实投入与职责口碑形成正向循环，推进合作与成果落地更容易获得认可。'
+            : '现实要求与事务负荷偏重，优先保住核心节拍，避免同时背负过多承诺。',
     };
   }
   if (has('食神', '正财') || has('食神', '偏财') || has('伤官', '正财') || has('伤官', '偏财')) {
+    const favored = scoreOf('正财') >= -0.1 && scoreOf('食神') >= -0.1;
     return {
       kind: 'ten_god_combo',
       label: '食伤生财',
       sourceLabel,
       affectedPillar: '全局气机',
       affectedDomain: isNurturing ? '好奇玩乐与日常滋养' : '创意变现与主动开拓',
-      tone: 'flow',
+      tone: favored ? 'flow' : 'tension',
       plainMeaning: isNurturing
         ? '孩子胃口、心情与好奇探索顺畅衔接，适合通过绘本共读与轻松玩耍自然滋养成长。'
-        : '想法、技能与市场需求顺畅接轨，适合把脑海里的好点子做成可交付成果。',
+        : favored
+          ? '想法、技能与市场需求顺畅接轨，适合把脑海里的好点子做成可交付成果。'
+          : '输出与外耗节奏偏快，先聚焦高性价比事项，避免精力透支却回报分散。',
     };
   }
   if (has('伤官', '正官')) {
@@ -505,42 +796,65 @@ function detectTenGodCombo(
     };
   }
   if (has('偏印', '食神')) {
+    const resFav = scoreOf('偏印') >= 0.25 && scoreOf('食神') <= -0.2;
     return {
       kind: 'ten_god_combo',
       label: '枭印夺食',
       sourceLabel,
       affectedPillar: '全局气机',
       affectedDomain: isNurturing ? '饮食睡眠与情绪舒缓' : '思虑内耗与节拍恢复',
-      tone: 'tension',
+      tone: resFav ? 'catalyst' : 'tension',
       plainMeaning: isNurturing
         ? '外界刺激偏多时容易胃口略降或入睡变慢，回归安静怀抱与熟悉轻音乐就能找回舒展感。'
         : '容易想得太多而压抑了原本舒展的执行手感，先做一件轻快小事就能重新找回流动感。',
     };
   }
+  if (has('正财', '正印') || has('偏财', '正印')) {
+    const resFav = scoreOf('正印') >= 0.15;
+    return {
+      kind: 'ten_god_combo',
+      label: resFav ? '贪财坏印' : '财星损印',
+      sourceLabel,
+      affectedPillar: '全局气机',
+      affectedDomain: isNurturing ? '外部玩乐与安稳休养' : '短期利益与长期根基',
+      tone: resFav ? 'tension' : 'catalyst',
+      plainMeaning: isNurturing
+        ? '外界热闹活动增多时，留意别打乱孩子原本安稳的午睡与休息节律。'
+        : resFav
+          ? '眼前现实诱惑容易牵动原本稳固的沉淀与口碑，取舍时护住长期底线更关键。'
+          : '务实行动反而有助于打破过度保守与思虑停滞，适合把想法落回真实推进。',
+    };
+  }
   if (has('劫财', '正财') || has('劫财', '偏财') || has('比肩', '偏财')) {
+    const peerFav = scoreOf('劫财') >= 0.2;
     return {
       kind: 'ten_god_combo',
       label: '比劫分财',
       sourceLabel,
       affectedPillar: '全局气机',
       affectedDomain: isNurturing ? '照护分工与体力守护' : '协作分配与资源守护',
-      tone: 'tension',
+      tone: peerFav ? 'catalyst' : 'tension',
       plainMeaning: isNurturing
         ? '日常看护与家务琐事并存，家人间提前商量好轮休与照顾分工，避免照护者过度疲惫。'
-        : '团队协作与开销波动并存，重要合作先说清分成与权责，避免隐性消耗。',
+        : peerFav
+          ? '借团队合力与同伴资源共同承接机会，提前明晰分工能让盘子做得更大。'
+          : '团队协作与开销波动并存，重要合作先说清分成与权责，避免隐性消耗。',
     };
   }
   if (has('正官', '正印')) {
+    const favored = scoreOf('正印') >= -0.1;
     return {
       kind: 'ten_god_combo',
       label: '官印相生',
       sourceLabel,
       affectedPillar: '全局气机',
       affectedDomain: isNurturing ? '温和习惯与安心陪伴' : '口碑积累与稳步晋升',
-      tone: 'flow',
+      tone: favored ? 'flow' : 'catalyst',
       plainMeaning: isNurturing
         ? '按部就班守住固定吃睡与安睡仪式，孩子在熟悉温暖的照护中自然养出踏实好状态。'
-        : '按部就班做好分内之事便能赢得信任与支持，适合稳固长期平台。',
+        : favored
+          ? '按部就班做好分内之事便能赢得信任与支持，适合稳固长期平台。'
+          : '在规范框架内稳步履职，同时适度松绑完美主义可减少无谓消耗。',
     };
   }
   return null;
@@ -577,14 +891,18 @@ export function computeBaZiPeriodDynamics(
     };
   });
 
-  const monthGod = natalPillars[1]!.branchMainTenGod;
+  const patternName = resolveClassicalNatalPatternName(bazi, balanceNeed);
   const strengthLabel =
-    balanceNeed.dayMasterStrength === 'strong' || balanceNeed.dayMasterStrength === 'very_strong'
-      ? '身偏旺'
-      : balanceNeed.dayMasterStrength === 'weak' || balanceNeed.dayMasterStrength === 'very_weak'
-        ? '身偏弱'
-        : '中和';
-  const natalPatternLabel = `${dm}${ELEMENT_CN[dmElement]}日主 · 月令${monthGod}格（${strengthLabel}）`;
+    balanceNeed.specialPattern && balanceNeed.specialPattern.type !== 'regular'
+      ? balanceNeed.specialPattern.isQuasiFollow
+        ? '临界双轨'
+        : '顺势成格'
+      : balanceNeed.dayMasterStrength === 'strong' || balanceNeed.dayMasterStrength === 'very_strong'
+        ? '身偏旺'
+        : balanceNeed.dayMasterStrength === 'weak' || balanceNeed.dayMasterStrength === 'very_weak'
+          ? '身偏弱'
+          : '中和';
+  const natalPatternLabel = `${dm}${ELEMENT_CN[dmElement]}日主 · ${patternName}（${strengthLabel}）`;
 
   const dyStem = period.activeDayun?.stem ?? null;
   const dyBranch = period.activeDayun?.branch ?? null;
@@ -598,25 +916,38 @@ export function computeBaZiPeriodDynamics(
 
   const interactions: BaZiInteractionHit[] = [];
   const seenKeys = new Set<string>();
+  const seenMeanings = new Set<string>();
   const pushUnique = (key: string, hit: BaZiInteractionHit) => {
-    if (seenKeys.has(key)) return;
+    if (seenKeys.has(key) || seenMeanings.has(hit.plainMeaning)) return;
     seenKeys.add(key);
+    seenMeanings.add(hit.plainMeaning);
     interactions.push(hit);
   };
 
-  // 1. Ten-God dynamic combos between LiuNian, LiuYue, DaYun, and Month Pillar
+  // 1. Ten-God dynamic combos spanning Period × Period AND Period × ALL 4 Natal Pillars (stems + branches)
   const comboPairs: Array<[BaZiTenGod, BaZiTenGod, string]> = [
     [liunianStemGod, liuyueStemGod, `流年${period.liunian.ganZhi} × 流月${period.liuyue.ganZhi}`],
   ];
-  if (dayunStemGod) {
-    comboPairs.push([dayunStemGod, liunianStemGod, `大运${period.activeDayun!.ganZhi} × 流年${period.liunian.ganZhi}`]);
+  if (dayunStemGod && period.activeDayun) {
+    comboPairs.push([dayunStemGod, liunianStemGod, `大运${period.activeDayun.ganZhi} × 流年${period.liunian.ganZhi}`]);
+    comboPairs.push([dayunBranchGod!, liunianBranchGod, `大运${period.activeDayun.ganZhi}支 × 流年${period.liunian.ganZhi}支`]);
   }
-  comboPairs.push([liuyueStemGod, monthGod, `流月${period.liuyue.ganZhi} × 原局月令`]);
+  for (const np of natalPillars) {
+    if (np.stemTenGod !== '日主') {
+      comboPairs.push([liuyueStemGod, np.stemTenGod, `流月${period.liuyue.ganZhi} × 原局${np.pillarCn}`]);
+      comboPairs.push([liunianStemGod, np.stemTenGod, `流年${period.liunian.ganZhi} × 原局${np.pillarCn}`]);
+    }
+    comboPairs.push([liuyueStemGod, np.branchMainTenGod, `流月${period.liuyue.ganZhi} × 原局${np.pillarCn}支`]);
+    comboPairs.push([liunianStemGod, np.branchMainTenGod, `流年${period.liunian.ganZhi} × 原局${np.pillarCn}支`]);
+  }
 
+  let addedCombos = 0;
   for (const [gA, gB, src] of comboPairs) {
-    const combo = detectTenGodCombo(gA, gB, src, isNurturing);
-    if (combo) {
+    if (addedCombos >= 2) break;
+    const combo = detectTenGodCombo(gA, gB, src, dmElement, balanceNeed, isNurturing);
+    if (combo && !seenKeys.has(`combo:${combo.label}`) && !seenMeanings.has(combo.plainMeaning)) {
       pushUnique(`combo:${combo.label}`, combo);
+      addedCombos += 1;
     }
   }
 
@@ -765,23 +1096,41 @@ export function computeBaZiPeriodDynamics(
       const natalStem = np.ganZhi[0] ?? '';
       const comb = STEM_COMBINES[`${ps.stem}${natalStem}`];
       if (comb) {
-        const combTone = isNurturing
-          ? (NURTURING_STEM_COMBINE_TONE[comb.label] ?? comb.tone)
-          : comb.tone;
+        const combIsFav = balanceNeed.favorableElements.includes(comb.element);
+        const combIsUnfav = balanceNeed.unfavorableElements.includes(comb.element);
+        const natalStemEl = bazi.pillars[np.pillarKey].stemElement;
+        const bindsFavorable =
+          balanceNeed.favorableElements.includes(natalStemEl) && !combIsFav;
+        const bindsUnfavorable =
+          balanceNeed.unfavorableElements.includes(natalStemEl) && !combIsUnfav;
+
+        const hitTone: BaZiInteractionHit['tone'] =
+          combIsUnfav || bindsFavorable
+            ? 'tension'
+            : combIsFav || bindsUnfavorable
+              ? 'flow'
+              : 'catalyst';
+        const combText = isNurturing
+          ? hitTone === 'tension'
+            ? (NURTURING_STEM_COMBINE_UNFAV_TONE[comb.label] ?? comb.unfavTone)
+            : (NURTURING_STEM_COMBINE_TONE[comb.label] ?? comb.tone)
+          : hitTone === 'tension'
+            ? comb.unfavTone
+            : comb.tone;
         pushUnique(`stemcomb:${comb.label}:${np.pillarKey}`, {
           kind: 'stem_combine',
           label: `${ps.label}与${np.pillarCn}${comb.label}`,
           sourceLabel: ps.label,
           affectedPillar: `${np.pillarCn}（${np.ganZhi}）`,
           affectedDomain: np.domainLabel,
-          tone: 'flow',
-          plainMeaning: `牵动${np.pillarCn}气机，${combTone}。`,
+          tone: hitTone,
+          plainMeaning: `牵动${np.pillarCn}气机，${combText}。`,
         });
       }
     }
   }
 
-  // 3. Period Branches vs Natal Branches: Six-Clash, Six-Harmony, Punishment, Triple-Harmony
+  // 3. Period Branches vs Natal Branches: Six-Clash, Six-Harmony, Punishment, Triple-Harmony, SanHui & Full SanXing
   const periodBranches: Array<{ branch: string; label: string }> = [
     { branch: period.liuyue.branch, label: `流月${period.liuyue.ganZhi}` },
     { branch: period.liunian.branch, label: `流年${period.liunian.ganZhi}` },
@@ -794,6 +1143,29 @@ export function computeBaZiPeriodDynamics(
     branch: np.ganZhi[1] ?? '',
     np,
   }));
+  const natalBranchSet = new Set(natalBranchEntries.map((e) => e.branch));
+  const periodBranchSet = new Set(periodBranches.map((p) => p.branch));
+
+  // Full 3-branch SanXing (寅巳申无恩三刑 / 丑戌未恃势三刑)
+  for (const sx of FULL_SAN_XING_GROUPS) {
+    const inNatal = sx.branches.filter((b) => natalBranchSet.has(b));
+    const inPeriod = sx.branches.filter((b) => periodBranchSet.has(b) && !natalBranchSet.has(b));
+    const allThree = new Set([...inNatal, ...inPeriod]);
+    if (allThree.size === 3 && inNatal.length > 0 && inPeriod.length > 0) {
+      const matchedSrc = [
+        ...new Set(periodBranches.filter((pb) => inPeriod.includes(pb.branch)).map((pb) => pb.label)),
+      ];
+      pushUnique(`sanxing:full:${sx.label}`, {
+        kind: 'branch_punish',
+        label: `岁运合原局成${sx.label}`,
+        sourceLabel: `${matchedSrc.join(' / ') || period.liuyue.ganZhi} × 原局`,
+        affectedPillar: '三支联动',
+        affectedDomain: isNurturing ? '起居安稳与节律过渡' : '深层结构磨合与校准',
+        tone: 'tension',
+        plainMeaning: isNurturing ? sx.childMeaning : sx.adultMeaning,
+      });
+    }
+  }
 
   for (const pb of periodBranches) {
     for (const { branch: nb, np } of natalBranchEntries) {
@@ -826,21 +1198,33 @@ export function computeBaZiPeriodDynamics(
       }
       const sixHarm = SIX_HARMONIES[pair];
       if (sixHarm) {
+        const isHarmFav = balanceNeed.favorableElements.includes(sixHarm.element);
+        const isHarmUnfav = balanceNeed.unfavorableElements.includes(sixHarm.element);
         const extraVoice = (isNurturing ? PILLAR_NURTURING_EXTRA : PILLAR_ADULT_EXTRA)[np.pillarKey];
-        pushUnique(`sixharm:${sixHarm.label}`, {
+        const sixHarmTone: BaZiInteractionHit['tone'] = isHarmUnfav
+          ? 'tension'
+          : isHarmFav
+            ? 'flow'
+            : 'catalyst';
+        const sixHarmMeaning = isHarmUnfav
+          ? isNurturing
+            ? `牵动${np.pillarCn}合化${sixHarm.elementCn}偏重，保持饮食清淡与作息松弛即可。`
+            : `牵动${np.pillarCn}合化${sixHarm.elementCn}偏重，推进合作前先厘清权责边界以免被牵绊。`
+          : extraVoice.sixHarm;
+        pushUnique(`sixharm:${sixHarm.label}:${np.pillarKey}`, {
           kind: 'branch_combine',
           label: `${pb.label}与${np.pillarCn}${sixHarm.label}`,
           sourceLabel: pb.label,
           affectedPillar: `${np.pillarCn}（${np.ganZhi}）`,
           affectedDomain: np.domainLabel,
-          tone: 'flow',
-          plainMeaning: extraVoice.sixHarm,
+          tone: sixHarmTone,
+          plainMeaning: sixHarmMeaning,
         });
       }
       const chuanHarm = SIX_HARMS[pair];
       if (chuanHarm) {
         const extraVoice = (isNurturing ? PILLAR_NURTURING_EXTRA : PILLAR_ADULT_EXTRA)[np.pillarKey];
-        pushUnique(`chuanharm:${chuanHarm}`, {
+        pushUnique(`chuanharm:${chuanHarm}:${np.pillarKey}`, {
           kind: 'branch_harm',
           label: `${pb.label}遇${np.pillarCn}${chuanHarm}`,
           sourceLabel: pb.label,
@@ -853,7 +1237,7 @@ export function computeBaZiPeriodDynamics(
       const punish = PUNISHMENTS[pair];
       if (punish) {
         const extraVoice = (isNurturing ? PILLAR_NURTURING_EXTRA : PILLAR_ADULT_EXTRA)[np.pillarKey];
-        pushUnique(`punish:${punish}`, {
+        pushUnique(`punish:${punish}:${np.pillarKey}`, {
           kind: 'branch_punish',
           label: `${pb.label}遇${np.pillarCn}${punish}`,
           sourceLabel: pb.label,
@@ -866,10 +1250,47 @@ export function computeBaZiPeriodDynamics(
     }
   }
 
+  // Directional Three-Meeting (三会方局) pooling Natal + Active Period branches
+  const sanHuiElementsTriggered = new Set<WuXing>();
+  for (const grp of SAN_HUI_MEETINGS) {
+    const inNatal = grp.branches.filter((b) => natalBranchSet.has(b));
+    const inPeriod = grp.branches.filter((b) => periodBranchSet.has(b) && !natalBranchSet.has(b));
+    const combined = new Set([...inNatal, ...inPeriod]);
+    if (combined.size === 3 && inNatal.length > 0 && inPeriod.length > 0) {
+      sanHuiElementsTriggered.add(grp.element);
+      const isFav = balanceNeed.favorableElements.includes(grp.element);
+      const isUnfav = balanceNeed.unfavorableElements.includes(grp.element);
+      const tripleTone: BaZiInteractionHit['tone'] = isFav
+        ? 'flow'
+        : isUnfav
+          ? 'tension'
+          : 'catalyst';
+      const matchedSources = [
+        ...new Set(periodBranches.filter((pb) => inPeriod.includes(pb.branch)).map((pb) => pb.label)),
+      ];
+      const elVoice = TRIPLE_ELEMENT_VOICE[grp.element];
+      const plainMeaning = isNurturing
+        ? isUnfav
+          ? `三会成${grp.label}，${elVoice.childUnfav}`
+          : `三会成${grp.label}，${elVoice.childFav}`
+        : isUnfav
+          ? `三会成${grp.label}，${elVoice.adultUnfav}`
+          : `三会成${grp.label}，${elVoice.adultFav}`;
+      pushUnique(`sanhui:${grp.label}`, {
+        kind: 'branch_triple',
+        label: `岁运合原局成${grp.label}`,
+        sourceLabel: `${matchedSources.join(' / ') || period.liuyue.ganZhi} × 原局`,
+        affectedPillar: '方局联动',
+        affectedDomain: `${grp.elementCn}行方局成势`,
+        tone: tripleTone,
+        plainMeaning,
+      });
+    }
+  }
+
   // Triple harmony (三合 / 半合) pooling Natal + Active Period branches
-  const natalBranchSet = new Set(natalBranchEntries.map((e) => e.branch));
-  const periodBranchSet = new Set(periodBranches.map((p) => p.branch));
   for (const grp of TRIPLE_HARMONIES) {
+    if (sanHuiElementsTriggered.has(grp.element)) continue;
     const inNatal = grp.branches.filter((b) => natalBranchSet.has(b));
     const inPeriod = grp.branches.filter((b) => periodBranchSet.has(b) && !natalBranchSet.has(b));
     const combined = new Set([...inNatal, ...inPeriod]);
@@ -930,17 +1351,18 @@ export function computeBaZiPeriodDynamics(
     }
   }
 
-  // Sort most impactful interactions first (clash > combo > triple > stem_combine > branch_combine > punish)
-  const priorityOrder: Record<BaZiInteractionHit['kind'], number> = {
-    branch_clash: 1,
-    ten_god_combo: 2,
-    branch_triple: 3,
-    branch_harm: 4,
-    stem_combine: 5,
-    branch_combine: 6,
-    branch_punish: 7,
+  // Sort most impactful interactions first (clash > full SanXing > combo > triple > harm > stem_combine > branch_combine > punish)
+  const priorityScore = (hit: BaZiInteractionHit): number => {
+    if (hit.kind === 'branch_clash') return 1;
+    if (hit.kind === 'branch_punish' && hit.label.includes('三刑')) return 1.5;
+    if (hit.kind === 'ten_god_combo') return 2;
+    if (hit.kind === 'branch_triple') return 3;
+    if (hit.kind === 'branch_harm') return 4;
+    if (hit.kind === 'stem_combine') return 5;
+    if (hit.kind === 'branch_combine') return 6;
+    return 7;
   };
-  interactions.sort((a, b) => priorityOrder[a.kind] - priorityOrder[b.kind]);
+  interactions.sort((a, b) => priorityScore(a) - priorityScore(b));
   const topHits = interactions.slice(0, 5);
 
   // Build organic, fluent narrative describing HOW this BaZi runs in this period

@@ -68,7 +68,7 @@ describe('V2 featured cosmology', () => {
   it('uses each event’s Eastern calendar across a DaYun turnover and the Qingming month boundary', () => {
     const { layer1, layer2 } = snapshot;
     const { transits } = layer1;
-    const beforeTurnover = transits.aspects.find(({ exactUtcIso }) => exactUtcIso.startsWith('2025-03-30'))!;
+    const beforeTurnover = transits.aspects.find(({ exactUtcIso }) => exactUtcIso.startsWith('2025-03-24'))!;
     const beforeQingming = transits.aspects.find(({ exactUtcIso }) => exactUtcIso.startsWith('2025-04-01'))!;
     const afterQingming = transits.aspects.find(({ exactUtcIso }) => exactUtcIso > '2025-04-06')!;
     const aspects = [beforeTurnover, beforeQingming, afterQingming];

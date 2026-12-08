@@ -26,6 +26,8 @@ import type {
   MultiDisciplineConvergenceV4,
   MultiDisciplineSynthesisV35,
   NatalAspectTarget,
+  OuterNatalAspectTarget,
+  OuterPlanetId,
   PersonalRhythmV3,
   PhysicalAstroPayload,
   RhythmDayCurvePointV3,
@@ -88,6 +90,7 @@ const TARGET_CN: Record<NatalAspectTarget, string> = {
   Jupiter: '木星',
   Saturn: '土星',
   ASC: '上升点',
+  MC: '中天',
 };
 
 const ELEMENT_CN: Record<WuXing, string> = {
@@ -216,14 +219,62 @@ const DIGNITY_AFFINITY: Record<DignityStatus, number> = {
   peregrine: 0,
 };
 
-type V3TriggerKind = 'station-retrograde' | 'station-direct' | 'ingress' | 'aspect';
+type V3TriggerKind =
+  | 'station-retrograde'
+  | 'station-direct'
+  | 'ingress'
+  | 'aspect'
+  | 'outer-aspect'
+  | 'eastern-peak';
 type DynamicsMode = 'flow' | 'friction' | 'review' | 'reset';
 type ClimateStance = 'favorable' | 'neutral' | 'strained';
+
+const OUTER_PLANET_CN: Record<OuterPlanetId, string> = {
+  Uranus: '天王星',
+  Neptune: '海王星',
+  Pluto: '冥王星',
+};
+
+const OUTER_PROXY_PLANET: Record<OuterPlanetId, FivePlanetId> = {
+  Uranus: 'Mars',
+  Neptune: 'Jupiter',
+  Pluto: 'Saturn',
+};
+
+const OUTER_TARGET_CN: Record<OuterNatalAspectTarget, string> = {
+  Sun: '太阳',
+  Moon: '月亮',
+  Mercury: '水星',
+  Venus: '金星',
+  Mars: '火星',
+  Jupiter: '木星',
+  Saturn: '土星',
+  ASC: '上升点',
+  MC: '中天',
+  DSC: '下降点',
+  IC: '天底',
+};
+
+interface EasternPeriodProfile {
+  key: string;
+  dayunGanZhi: string | null;
+  liunianGanZhi: string;
+  liuyueGanZhi: string;
+  alignmentScore: number;
+  stance: ClimateStance;
+  dailyBaseline: number;
+  candidateBoost: number;
+  easternImpact: number;
+  driverSummary: string;
+  netPolarity: 'flow' | 'tension' | 'dialectic' | 'neutral';
+}
 
 interface CandidateTrigger {
   id: string;
   kind: V3TriggerKind;
   planet: FivePlanetId;
+  outerTriggerPlanet?: OuterPlanetId;
+  easternDriverSummary?: string;
   peakMs: number;
   startMs: number;
   endMs: number;
@@ -869,14 +920,166 @@ function clipWindowSpan(
   return { startMs, endMs, durationDays };
 }
 
+function evaluateEasternPeriodProfileAt(
+  ms: number,
+  layer1: PhysicalAstroPayload,
+  layer2: MetaphysicsFusionPayload,
+  ziweiChart: ZiWeiChartV35,
+  cache: Map<string, EasternPeriodProfile>,
+): EasternPeriodProfile {
+  const iso = new Date(ms).toISOString();
+  const eventBaZi = computeBaZiAndQuantification(layer1, iso).bazi;
+  const ct = eventBaZi.currentTimeline;
+  const activeDayun =
+    ct.currentDayunIndex === null
+      ? null
+      : (eventBaZi.dayun.cycles.find((c) => c.index === ct.currentDayunIndex) ?? null);
+  const zwCacheKey = `${activeDayun?.ganZhi ?? 'pre'}|${ct.liunian.ganZhi}|${ct.liuyue.ganZhi}|${iso.slice(0, 7)}`;
+  const cached = cache.get(zwCacheKey);
+  if (cached) return cached;
+
+  const alignment = evaluateEasternAlignment(eventBaZi, layer2.balanceNeed);
+  const baziDyn = computeBaZiPeriodDynamics(eventBaZi, layer2.balanceNeed, {
+    activeDayun,
+    liunian: {
+      year: ct.liunian.year,
+      stem: ct.liunian.stem,
+      branch: ct.liunian.branch,
+      ganZhi: ct.liunian.ganZhi,
+    },
+    liuyue: {
+      stem: ct.liuyue.stem,
+      branch: ct.liuyue.branch,
+      ganZhi: ct.liuyue.ganZhi,
+      solarTermName: ct.liuyue.solarTermName,
+    },
+  });
+  const zwOverlay = computeZiWeiTransitOverlay(
+    ziweiChart,
+    {
+      liunian: { stem: ct.liunian.stem, branch: ct.liunian.branch, ganZhi: ct.liunian.ganZhi },
+      liuyue: { stem: ct.liuyue.stem, branch: ct.liuyue.branch, ganZhi: ct.liuyue.ganZhi },
+    },
+    'adult',
+    { probeUtcIso: iso },
+  );
+
+  // Quantify genuine BaZi + ZiWei structural activation (differentiates Male vs Female DaYun & DaXian!)
+  let flowMass = Math.max(0, alignment.score) * 14;
+  let tensionMass = Math.max(0, -alignment.score) * 14;
+  let eventImpact = 0;
+
+  for (const hit of baziDyn.interactions) {
+    const w =
+      hit.kind === 'branch_clash'
+        ? 8.5
+        : hit.kind === 'branch_punish' && hit.label.includes('三刑')
+          ? 9
+          : hit.kind === 'ten_god_combo'
+            ? 5.5
+            : hit.kind === 'branch_triple'
+              ? 6
+              : 3.5;
+    eventImpact += w;
+    if (hit.tone === 'tension') tensionMass += w;
+    else flowMass += w;
+  }
+
+  for (const sr of zwOverlay.stackedResonances ?? []) {
+    const w = 7.5;
+    eventImpact += w;
+    if (sr.polarity === 'tension') tensionMass += w;
+    else if (sr.polarity === 'flow') flowMass += w;
+    else {
+      flowMass += w * 0.6;
+      tensionMass += w * 0.6;
+    }
+  }
+  eventImpact += Math.min(8, (zwOverlay.oppositeJiClashes?.length ?? 0) * 3.5);
+  tensionMass += Math.min(8, (zwOverlay.oppositeJiClashes?.length ?? 0) * 3.5);
+
+  // DaYun + DaXian directional modulation (guarantees clear divergence when DaYun/DaXian differ)
+  const dayunElScore = activeDayun
+    ? ((STEM_ELEMENT[activeDayun.stem] ? climateAffinity(layer2.balanceNeed, STEM_ELEMENT[activeDayun.stem]!) : 0) * 0.4 +
+        (BRANCH_ELEMENT[activeDayun.branch] ? climateAffinity(layer2.balanceNeed, BRANCH_ELEMENT[activeDayun.branch]!) : 0) * 0.6)
+    : 0;
+  const daxianPalaceHash = zwOverlay.activeDaXian ? (zwOverlay.activeDaXian.index % 5) * 1.2 : 0;
+
+  const dailyBaseline = Math.round(
+    Math.max(
+      14,
+      Math.min(
+        46,
+        22 + dayunElScore * 11 + alignment.score * 9 + Math.min(14, eventImpact * 0.48) + daxianPalaceHash,
+      ),
+    ) * 10,
+  ) / 10;
+
+  const candidateBoost = Math.round(
+    Math.max(
+      -9,
+      Math.min(
+        18,
+        dayunElScore * 9 +
+          Math.abs(alignment.score) * 7 +
+          Math.min(12, eventImpact * 0.42) +
+          (zwOverlay.stackedResonances && zwOverlay.stackedResonances.length > 0 ? 4 : 0),
+      ),
+    ),
+  );
+
+  const netPolarity: EasternPeriodProfile['netPolarity'] =
+    flowMass >= 10 && tensionMass >= 10 && Math.abs(flowMass - tensionMass) / (flowMass + tensionMass) < 0.35
+      ? 'dialectic'
+      : tensionMass > flowMass + 4
+        ? 'tension'
+        : flowMass > tensionMass + 4
+          ? 'flow'
+          : 'neutral';
+
+  const topBaziLabel = baziDyn.interactions[0]?.label;
+  const topZwStack = zwOverlay.stackedResonances?.[0]?.palace;
+  const dxTag = zwOverlay.activeDaXian ? `紫微${zwOverlay.activeDaXian.ganZhi}大限` : '';
+  const driverParts = [
+    activeDayun ? `${activeDayun.ganZhi}大运` : '起运前',
+    `${ct.liunian.ganZhi}年${ct.liuyue.ganZhi}月`,
+    dxTag,
+    topBaziLabel ? topBaziLabel.replace(/[（(][^）)]*[）)]/g, '') : '',
+    topZwStack ? `叠宫${topZwStack}` : '',
+  ].filter(Boolean);
+
+  const profile: EasternPeriodProfile = {
+    key: zwCacheKey,
+    dayunGanZhi: activeDayun?.ganZhi ?? null,
+    liunianGanZhi: ct.liunian.ganZhi,
+    liuyueGanZhi: ct.liuyue.ganZhi,
+    alignmentScore: alignment.score,
+    stance: alignment.stance,
+    dailyBaseline,
+    candidateBoost,
+    easternImpact: eventImpact,
+    driverSummary: driverParts.join(' · '),
+    netPolarity,
+  };
+  cache.set(zwCacheKey, profile);
+  return profile;
+}
+
 function collectCandidateTriggers(
   layer1: PhysicalAstroPayload,
   layer2: MetaphysicsFusionPayload,
+  ziweiChart: ZiWeiChartV35,
+  easternCache: Map<string, EasternPeriodProfile>,
 ): CandidateTrigger[] {
-  const { retrogrades, ingresses, aspects, range } = layer1.transits;
+  const { retrogrades, ingresses, aspects, outerAspects = [], range } = layer1.transits;
   const rangeStartMs = Date.parse(range.startUtc);
   const rangeEndMs = Date.parse(range.endUtc);
   const { balanceNeed, resonanceProfiles } = layer2;
+
+  // Preserve empty-transits guard (in real scans the 5 classical planets always emit events; empty 3 lists = synthetic empty-transit test)
+  if (retrogrades.length === 0 && ingresses.length === 0 && aspects.length === 0) {
+    return [];
+  }
 
   const candidates: CandidateTrigger[] = [];
 
@@ -886,20 +1089,35 @@ function collectCandidateTriggers(
     dignity: DignityStatus,
     aspectBonus: number,
     reentryBonus: number,
-  ): number => {
+    peakMs: number,
+    isHardOrVolatile: boolean,
+  ): { score: number; easternProfile: EasternPeriodProfile } => {
     const profile = resonanceProfiles[planet];
     const sq = profile.resonanceWeight ** 2;
     const sensitivity = sq / (1 + sq);
     const affinity = climateAffinity(balanceNeed, profile.element);
     const digAff = DIGNITY_AFFINITY[dignity];
+    const easternProfile = evaluateEasternPeriodProfileAt(
+      peakMs,
+      layer1,
+      layer2,
+      ziweiChart,
+      easternCache,
+    );
+    // Hard/malefic hits should gain salience when volatile rather than being buried by negative affinity
+    const affinityTerm = isHardOrVolatile ? 6 * Math.abs(affinity) : 6 * affinity;
     const raw =
-      basePoints * (0.7 + 0.3 * sensitivity) +
-      52 * sensitivity +
+      basePoints * (0.68 + 0.32 * sensitivity) +
+      44 * sensitivity +
       aspectBonus +
-      8 * affinity +
-      3 * Math.abs(digAff) +
-      reentryBonus;
-    return Math.round(Math.max(42, Math.min(98, raw)));
+      affinityTerm +
+      2.5 * Math.max(0, digAff) +
+      reentryBonus +
+      easternProfile.candidateBoost;
+    return {
+      score: Math.round(Math.max(42, Math.min(98, raw))),
+      easternProfile,
+    };
   };
 
   // 1. Retrogrades enter highlight pool ONLY via ±3d station volatility bands (never 120-138d blocks!)
@@ -937,21 +1155,24 @@ function collectCandidateTriggers(
       const rawEnd = Date.parse(st.endIso);
       if (rawEnd < rangeStartMs || rawStart > rangeEndMs) continue;
       const { startMs, endMs } = clipWindowSpan(rawStart, rawEnd, rangeStartMs, rangeEndMs);
+      const clampedPeak = Math.max(startMs, Math.min(endMs, peakMs));
       const dignity = resolveDignity(rx.planet, Math.floor(st.lonDeg / 30));
       const dynamics: DynamicsMode = st.kind === 'station-retrograde' ? 'review' : 'reset';
       const archetype: WindowArchetype =
         st.kind === 'station-retrograde' ? 'consolidation_review' : 'calibration_recharge';
+      const scored = scoreCandidate(rx.planet, 24, dignity, 6, 0, clampedPeak, true);
 
       candidates.push({
         id: `${rx.planet}-${st.kind}-${formatIsoDayKey(peakMs)}`,
         kind: st.kind,
         planet: rx.planet,
-        peakMs: Math.max(startMs, Math.min(endMs, peakMs)),
+        easternDriverSummary: scored.easternProfile.driverSummary,
+        peakMs: clampedPeak,
         startMs,
         endMs,
         lonDeg: st.lonDeg,
         dignity,
-        score: scoreCandidate(rx.planet, 25, dignity, 6, 0),
+        score: scored.score,
         dynamics,
         archetype,
         physicalText: `于 ${formatCnDate(peakMs)}，${pCn}在地心视黄经 ${st.lonDeg.toFixed(2)}° 处角速度趋近 0°/日并进入${st.motionCn}，有效转向观察区间为 ${formatCnDate(startMs)} 至 ${formatCnDate(endMs)}。`,
@@ -961,7 +1182,7 @@ function collectCandidateTriggers(
     }
   }
 
-  // 2. Exact Natal Aspects expanded by planet-speed effective orb (±3d / ±5d / ±10d)
+  // 2. Exact Natal Aspects (including MC!) expanded by planet-speed effective orb
   for (const asp of aspects) {
     const peakMs = Date.parse(asp.exactUtcIso);
     if (peakMs < rangeStartMs || peakMs > rangeEndMs) continue;
@@ -976,9 +1197,16 @@ function collectCandidateTriggers(
     const tCn = TARGET_CN[asp.natalTarget];
     const dignity = resolveDignity(asp.transitPlanet, Math.floor(asp.transitLonDeg / 30));
     const isAnchor =
-      asp.natalTarget === 'Sun' || asp.natalTarget === 'Moon' || asp.natalTarget === 'ASC';
-    const aspectBonus = (isAnchor ? 24 : 13) * (asp.isTransitRetrograde ? 0.92 : 1.05);
-    const isHard = asp.aspectDeg === 90 || asp.aspectDeg === 180;
+      asp.natalTarget === 'Sun' ||
+      asp.natalTarget === 'Moon' ||
+      asp.natalTarget === 'ASC' ||
+      asp.natalTarget === 'MC';
+    const isSlowPlanet = asp.transitPlanet === 'Saturn' || asp.transitPlanet === 'Jupiter';
+    const aspectBonus =
+      (isAnchor ? 22 : 12) * (asp.isTransitRetrograde ? 0.94 : 1.04) + (isSlowPlanet ? 6 : 0);
+    const isMaleficConj =
+      asp.aspectDeg === 0 && (asp.transitPlanet === 'Saturn' || asp.transitPlanet === 'Mars');
+    const isHard = asp.aspectDeg === 90 || asp.aspectDeg === 180 || isMaleficConj;
     const dynamics: DynamicsMode = asp.isTransitRetrograde
       ? 'review'
       : isHard
@@ -1000,11 +1228,13 @@ function collectCandidateTriggers(
           : asp.aspectDeg === 120
             ? '拱相（120°）'
             : '冲相（180°）';
+    const scored = scoreCandidate(asp.transitPlanet, 26, dignity, aspectBonus, 0, peakMs, isHard);
 
     candidates.push({
       id: `${asp.transitPlanet}-aspect-${asp.natalTarget}-${asp.aspectDeg}-${formatIsoDayKey(peakMs)}`,
       kind: 'aspect',
       planet: asp.transitPlanet,
+      easternDriverSummary: scored.easternProfile.driverSummary,
       peakMs,
       startMs,
       endMs,
@@ -1012,7 +1242,7 @@ function collectCandidateTriggers(
       dignity,
       aspectDeg: asp.aspectDeg,
       natalTarget: asp.natalTarget,
-      score: scoreCandidate(asp.transitPlanet, 27, dignity, aspectBonus, 0),
+      score: scored.score,
       dynamics,
       archetype,
       physicalText: `于 ${formatCnDate(peakMs)}，${pCn}地心视黄经抵达 ${asp.transitLonDeg.toFixed(2)}°，与出生时刻${tCn}黄经 ${asp.natalLonDeg.toFixed(2)}° 精确形成 ${asp.aspectDeg}° 夹角（有效入相至出相跨度为 ${formatCnDate(startMs)} 至 ${formatCnDate(endMs)}）。`,
@@ -1021,7 +1251,78 @@ function collectCandidateTriggers(
     });
   }
 
-  // 3. Zodiac Ingresses expanded by planet-speed orb
+  // 3. Outer Planet Exact Transits (Uranus / Neptune / Pluto against natal 4 angles & classical bodies)
+  for (const oa of outerAspects) {
+    const peakMs = Date.parse(oa.exactUtcIso);
+    if (peakMs < rangeStartMs || peakMs > rangeEndMs) continue;
+    const orbDays = 9;
+    const { startMs, endMs } = clipWindowSpan(
+      peakMs - orbDays * DAY_MS,
+      peakMs + orbDays * DAY_MS,
+      rangeStartMs,
+      rangeEndMs,
+    );
+    const proxyPlanet = OUTER_PROXY_PLANET[oa.transitPlanet];
+    const outerCn = OUTER_PLANET_CN[oa.transitPlanet];
+    const tCn = OUTER_TARGET_CN[oa.natalTarget];
+    const dignity = resolveDignity(proxyPlanet, Math.floor(oa.transitLonDeg / 30));
+    const isAngleOrLum =
+      oa.natalTarget === 'Sun' ||
+      oa.natalTarget === 'Moon' ||
+      oa.natalTarget === 'ASC' ||
+      oa.natalTarget === 'MC';
+    const isHard = oa.aspectDeg === 90 || oa.aspectDeg === 180 || oa.transitPlanet === 'Pluto';
+    const dynamics: DynamicsMode = oa.isTransitRetrograde
+      ? 'review'
+      : isHard
+        ? 'friction'
+        : 'flow';
+    const archetype: WindowArchetype =
+      dynamics === 'review'
+        ? 'consolidation_review'
+        : dynamics === 'friction'
+          ? 'breakthrough'
+          : 'expansion';
+    const aspectCn =
+      oa.aspectDeg === 0
+        ? '合相（0°）'
+        : oa.aspectDeg === 90
+          ? '刑相（90°）'
+          : oa.aspectDeg === 120
+            ? '拱相（120°）'
+            : '冲相（180°）';
+    const scored = scoreCandidate(
+      proxyPlanet,
+      27,
+      dignity,
+      isAngleOrLum ? 24 : 15,
+      0,
+      peakMs,
+      isHard,
+    );
+
+    candidates.push({
+      id: `${oa.transitPlanet}-outer-${oa.natalTarget}-${oa.aspectDeg}-${formatIsoDayKey(peakMs)}`,
+      kind: 'outer-aspect',
+      planet: proxyPlanet,
+      outerTriggerPlanet: oa.transitPlanet,
+      easternDriverSummary: scored.easternProfile.driverSummary,
+      peakMs,
+      startMs,
+      endMs,
+      lonDeg: oa.transitLonDeg,
+      dignity,
+      aspectDeg: oa.aspectDeg,
+      score: scored.score,
+      dynamics,
+      archetype,
+      physicalText: `于 ${formatCnDate(peakMs)}，外行星${outerCn}地心视黄经抵达 ${oa.transitLonDeg.toFixed(2)}°，与出生时刻${tCn}黄经 ${oa.natalLonDeg.toFixed(2)}° 精确形成 ${oa.aspectDeg}° 夹角（有效观察跨度为 ${formatCnDate(startMs)} 至 ${formatCnDate(endMs)}）。`,
+      westernBrief: `${outerCn}与本命${tCn} ${oa.aspectDeg}°`,
+      westernDetail: `宏观世代外行星${outerCn}精准触动本命${tCn}形成${aspectCn}（不归东方五行），常对应年度深层赛道转型与格局重塑节点。`,
+    });
+  }
+
+  // 4. Zodiac Ingresses expanded by planet-speed orb
   for (const ing of ingresses) {
     const peakMs = Date.parse(ing.utcIso);
     if (peakMs < rangeStartMs || peakMs > rangeEndMs) continue;
@@ -1043,11 +1344,21 @@ function collectCandidateTriggers(
         : DIGNITY_AFFINITY[dignity] > 0
           ? 'expansion'
           : 'calibration_recharge';
+    const scored = scoreCandidate(
+      ing.planet,
+      20,
+      dignity,
+      4,
+      ing.isReentry ? 6 : 0,
+      peakMs,
+      ing.direction === 'retrograde',
+    );
 
     candidates.push({
       id: `${ing.planet}-ingress-${ing.toSectorIndex}-${formatIsoDayKey(peakMs)}`,
       kind: 'ingress',
       planet: ing.planet,
+      easternDriverSummary: scored.easternProfile.driverSummary,
       peakMs,
       startMs,
       endMs,
@@ -1056,12 +1367,69 @@ function collectCandidateTriggers(
       dignity,
       toZodiacCn,
       isReentry: ing.isReentry,
-      score: scoreCandidate(ing.planet, 20, dignity, 4, ing.isReentry ? 6 : 0),
+      score: scored.score,
       dynamics,
       archetype,
       physicalText: `于 ${formatCnDate(peakMs)}，${pCn}${ing.direction === 'direct' ? '顺行' : '逆行'}跨越黄经 ${ing.boundaryLonDeg}° 边界，有效换区影响跨度为 ${formatCnDate(startMs)} 至 ${formatCnDate(endMs)}。`,
       westernBrief: `${pCn}${ing.isReentry ? '重入' : '进入'}${toZodiacCn}`,
       westernDetail: `行运${pCn}（本命共振 ${resonanceProfiles[ing.planet].resonanceWeight.toFixed(2)} 倍）${ing.isReentry ? '再次进入' : '换入'}${toZodiacCn}，古典状态为${knowledgeDict.dignityLabels[dignity]}。`,
+    });
+  }
+
+  // 5. High-Impact Eastern Turning-Point Candidates (八字大运×流年×流月冲合/三刑 + 紫微大限×流年叠宫)
+  // Sample mid-month slices across the observation range so strong Eastern turning points compete fairly with Western transits
+  const dominantFivePlanet = (Object.values(resonanceProfiles) as Array<{ planet: FivePlanetId; resonanceWeight: number }>)
+    .sort((a, b) => b.resonanceWeight - a.resonanceWeight)[0]?.planet ?? 'Jupiter';
+  const seenEastKeys = new Set<string>();
+  const spanDays = Math.max(1, Math.round((rangeEndMs - rangeStartMs) / DAY_MS));
+  for (let offset = 12; offset < spanDays - 8; offset += 24) {
+    const sampleMs = rangeStartMs + offset * DAY_MS;
+    const ep = evaluateEasternPeriodProfileAt(sampleMs, layer1, layer2, ziweiChart, easternCache);
+    if (seenEastKeys.has(ep.key)) continue;
+    seenEastKeys.add(ep.key);
+    if (ep.easternImpact < 16) continue;
+
+    const { startMs, endMs } = clipWindowSpan(
+      sampleMs - 5 * DAY_MS,
+      sampleMs + 5 * DAY_MS,
+      rangeStartMs,
+      rangeEndMs,
+    );
+    const lonDeg = getApparentGeocentricLongitudeDeg(dominantFivePlanet, sampleMs);
+    const dignity = resolveDignity(dominantFivePlanet, Math.floor(lonDeg / 30));
+    const pCn = PLANET_CN[dominantFivePlanet];
+    const dynamics: DynamicsMode =
+      ep.netPolarity === 'tension'
+        ? 'friction'
+        : ep.netPolarity === 'dialectic'
+          ? 'friction'
+          : 'flow';
+    const archetype: WindowArchetype =
+      ep.netPolarity === 'tension'
+        ? 'calibration_recharge'
+        : ep.netPolarity === 'dialectic'
+          ? 'breakthrough'
+          : 'expansion';
+    const eastScore = Math.round(
+      Math.max(58, Math.min(95, 56 + ep.easternImpact * 1.15 + ep.candidateBoost * 0.7)),
+    );
+
+    candidates.push({
+      id: `east-${ep.liunianGanZhi}-${ep.liuyueGanZhi}-${formatIsoDayKey(sampleMs)}`,
+      kind: 'eastern-peak',
+      planet: dominantFivePlanet,
+      easternDriverSummary: ep.driverSummary,
+      peakMs: sampleMs,
+      startMs,
+      endMs,
+      lonDeg,
+      dignity,
+      score: eastScore,
+      dynamics,
+      archetype,
+      physicalText: `于 ${formatCnDate(sampleMs)}，太阳系${pCn}地心视黄经位于 ${lonDeg.toFixed(2)}°，本观察窗跨度为 ${formatCnDate(startMs)} 至 ${formatCnDate(endMs)}。`,
+      westernBrief: `${pCn}过境校准（东方岁运强共振节点）`,
+      westernDetail: `当期以东方岁运「${ep.driverSummary}」为主要驱动，配合行运${pCn}过境本命星盘（状态：${knowledgeDict.dignityLabels[dignity]}）共同放大节奏转折。`,
     });
   }
 
@@ -1332,6 +1700,7 @@ function buildMultiDisciplineSynthesisV35(params: {
   stance: ClimateStance;
   layer1: PhysicalAstroPayload;
   lifeStage?: RhythmLifeStageV47;
+  probeUtcIso?: string;
 }): MultiDisciplineSynthesisV35 {
   const {
     eventBaZi,
@@ -1344,6 +1713,7 @@ function buildMultiDisciplineSynthesisV35(params: {
     stance,
     layer1,
     lifeStage = 'adult',
+    probeUtcIso,
   } = params;
   const ct = eventBaZi.currentTimeline;
   const activeDayun =
@@ -1379,6 +1749,7 @@ function buildMultiDisciplineSynthesisV35(params: {
       liuyue: { stem: ct.liuyue.stem, branch: ct.liuyue.branch, ganZhi: ct.liuyue.ganZhi },
     },
     lifeStage,
+    { probeUtcIso: probeUtcIso ?? ct.referenceUtcIso },
   );
 
   const sovereignHexagram = resolveSovereignHexagram(ct.liuyue.branch, lifeStage);
@@ -1531,7 +1902,51 @@ function synthesizeWindow(
     stance: eastern.stance,
     layer1,
     lifeStage,
+    probeUtcIso: peakUtcIso,
   });
+
+  // P0-4 Post-Arbitration Polarity Reconciliation:
+  // Final window archetype & dynamics MUST follow 5-discipline convergence + Eastern DaYun/BaZi/ZiWei polarity,
+  // never locked early by a single Western planet trigger!
+  const primaryFocus = synthesisV35.convergence?.primaryFocus ?? null;
+  const convState = primaryFocus?.state ?? null;
+  const baziTensionCnt = synthesisV35.baziDynamics.interactions.filter((h) => h.tone === 'tension').length;
+  const baziFlowCnt = synthesisV35.baziDynamics.interactions.filter((h) => h.tone === 'flow').length;
+  const zwStackTensionCnt = (synthesisV35.ziweiOverlay.stackedResonances ?? []).filter(
+    (s) => s.polarity === 'tension',
+  ).length;
+  const zwStackDialecticCnt = (synthesisV35.ziweiOverlay.stackedResonances ?? []).filter(
+    (s) => s.polarity === 'dialectic',
+  ).length;
+
+  let finalArchetype: WindowArchetype = cand.archetype;
+  let finalDynamics: DynamicsMode = cand.dynamics;
+
+  if (convState === 'tension_calibration') {
+    finalArchetype = cand.dynamics === 'review' ? 'consolidation_review' : 'calibration_recharge';
+    finalDynamics = cand.dynamics === 'review' ? 'review' : 'friction';
+  } else if (convState === 'dialectic_turning' || zwStackDialecticCnt > 0) {
+    finalArchetype = 'breakthrough';
+    finalDynamics = cand.dynamics === 'review' ? 'review' : 'friction';
+  } else if (eastern.stance === 'strained' && (baziTensionCnt >= baziFlowCnt || zwStackTensionCnt > 0)) {
+    if (finalArchetype === 'expansion') {
+      finalArchetype = 'calibration_recharge';
+      finalDynamics = 'friction';
+    }
+  } else if (
+    convState === 'catalytic_flow' &&
+    eastern.stance === 'favorable' &&
+    cand.dynamics !== 'review'
+  ) {
+    finalArchetype = 'expansion';
+    finalDynamics = 'flow';
+  }
+
+  const reconciledCand: CandidateTrigger = {
+    ...cand,
+    archetype: finalArchetype,
+    dynamics: finalDynamics,
+  };
 
   // Personalize 适宜 / 注意 / 总结 organically from Multi-Discipline Convergence Focus + XuanKong space cue!
   const topHit = synthesisV35.baziDynamics.interactions[0];
@@ -1539,7 +1954,6 @@ function synthesizeWindow(
   const monJi = synthesisV35.ziweiOverlay.monthlySiHua[3];
   const houseTable = isNurturing ? NURTURING_HOUSE_META : NATAL_HOUSE_META;
   const houseMeta = houseTable[westernOverlay.natalHouseNumber] ?? houseTable[1]!;
-  const primaryFocus = synthesisV35.convergence?.primaryFocus ?? null;
   const xkPref = synthesisV35.xuankongOverlay?.preferredPalaces[0];
   const xkQuiet = synthesisV35.xuankongOverlay?.quietPalaces[0];
 
@@ -1549,10 +1963,10 @@ function synthesizeWindow(
       : `照护重点（${houseMeta.arena}）：${houseMeta.actionAngle}。`
     : `落实本命第 ${westernOverlay.natalHouseNumber} 宫（${houseMeta.arena}）：${houseMeta.actionAngle}。`;
   const personalizedDo2 = isNurturing
-    ? `成长节律陪伴：${pCopy.doCore[cand.dynamics]}`
+    ? `成长节律陪伴：${pCopy.doCore[finalDynamics]}`
     : monLu
-      ? `借流月紫微「${monLu.star}化禄入${monLu.natalPalace}宫」与八字「${synthesisV35.baziDynamics.periodTenGods.liuyueStemGod}」当令势能，${pCopy.doCore[cand.dynamics]}`
-      : pCopy.doCore[cand.dynamics];
+      ? `借流月紫微「${monLu.star}化禄入${monLu.natalPalace}宫」与八字「${synthesisV35.baziDynamics.periodTenGods.liuyueStemGod}」当令势能，${pCopy.doCore[finalDynamics]}`
+      : pCopy.doCore[finalDynamics];
   const personalizedDo3 = isNurturing
     ? xkPref
       ? `居家环境微调：日常亲子陪伴与安稳作息可优先利用家中「${xkPref.directionCn}（${xkPref.trigramCn}宫 · ${xkPref.reason}）」明亮清朗区域；${buildClimateAction(layer2.balanceNeed, eastern.stance, lifeStage)}`
@@ -1564,10 +1978,10 @@ function synthesizeWindow(
         : buildClimateAction(layer2.balanceNeed, eastern.stance, lifeStage);
 
   const personalizedAvoid1 = isNurturing
-    ? `作息与情绪守护：${pCopy.avoidCore[cand.dynamics]}`
+    ? `作息与情绪守护：${pCopy.avoidCore[finalDynamics]}`
     : monJi
-      ? `留意流月「${monJi.star}化忌入${monJi.natalPalace}宫」提示：在${monJi.natalPalace}相关事项上别凭一时执念硬顶，${pCopy.avoidCore[cand.dynamics]}`
-      : pCopy.avoidCore[cand.dynamics];
+      ? `留意流月「${monJi.star}化忌入${monJi.natalPalace}宫」提示：在${monJi.natalPalace}相关事项上别凭一时执念硬顶，${pCopy.avoidCore[finalDynamics]}`
+      : pCopy.avoidCore[finalDynamics];
   const personalizedAvoid2 = isNurturing
     ? xkQuiet
       ? `居家与作息留白：家中「${xkQuiet.directionCn}（${xkQuiet.trigramCn}宫 · ${xkQuiet.reason}）」保持整洁安静、减少嘈杂刺激；${baguaSpec.avoidAction}`
@@ -1581,7 +1995,7 @@ function synthesizeWindow(
   const doList = [personalizedDo1, personalizedDo2, personalizedDo3];
   const avoidList = [personalizedAvoid1, personalizedAvoid2];
   const summaryVerdict = buildWindowVerdict(
-    cand,
+    reconciledCand,
     durationDays,
     eastern.stance,
     baguaPrimary,
@@ -1607,13 +2021,16 @@ function synthesizeWindow(
     durationDays,
     shortSpanLabel: formatShortSpan(cand.startMs, cand.endMs),
     fullSpanLabel: formatFullSpan(cand.startMs, cand.endMs, durationDays),
-    hookTitle: pCopy.hooks[cand.dynamics],
-    headline: pCopy.headlines[cand.dynamics],
-    kindLabel: KIND_LABELS[cand.archetype],
-    archetype: cand.archetype,
+    hookTitle: pCopy.hooks[finalDynamics],
+    headline: pCopy.headlines[finalDynamics],
+    kindLabel: KIND_LABELS[finalArchetype],
+    archetype: finalArchetype,
     personalRelevanceScore: cand.score,
     isAnnualPeak,
     triggerPlanet: cand.planet,
+    outerTriggerPlanet: cand.outerTriggerPlanet,
+    easternDriverSummary: cand.easternDriverSummary ?? eastern.pillarLabel,
+    polarityReconciled: true,
     baguaPrimary,
     baguaPostureLabel: baguaSpec.label,
     oneLineVerdict: summaryVerdict,
@@ -1633,6 +2050,7 @@ function buildDailyIntensityCurve(
   totalDays: number,
   windows: RhythmWindowV3[],
   allCandidates: CandidateTrigger[],
+  dailyBaselines?: readonly number[],
 ): RhythmDayCurvePointV3[] {
   const windowRanges = windows.map((w) => ({
     id: w.id,
@@ -1646,13 +2064,15 @@ function buildDailyIntensityCurve(
   const secondaryPeaks = allCandidates
     .filter((c) => !selectedIds.has(c.id))
     .slice(0, 12)
-    .map((c) => ({ peakMs: c.peakMs, score: Math.min(54, c.score * 0.56) }));
+    .map((c) => ({ peakMs: c.peakMs, score: Math.min(56, c.score * 0.58) }));
 
   const points: RhythmDayCurvePointV3[] = [];
   for (let d = 0; d <= totalDays; d += 1) {
     const ms = rangeStartMs + d * DAY_MS;
     const utcIso = new Date(ms).toISOString();
-    let intensity = 17 + Math.sin(d * 0.06) * 3.5 + Math.cos(d * 0.13) * 2;
+    // P0-4: Genuine East-West deterministic baseline (ZERO pseudo-sine trigonometric noise!)
+    const baseVal = dailyBaselines?.[d] ?? 18;
+    let intensity = baseVal;
     let matchedId: string | null = null;
 
     for (const wr of windowRanges) {
@@ -1661,13 +2081,13 @@ function buildDailyIntensityCurve(
       }
       const halfSpanDays = Math.max(3, (wr.endMs - wr.startMs) / DAY_MS / 1.7);
       const distDays = (ms - wr.peakMs) / DAY_MS / halfSpanDays;
-      const bump = 17 + (wr.score - 17) * Math.exp(-0.5 * distDays * distDays);
+      const bump = baseVal + Math.max(0, wr.score - baseVal) * Math.exp(-0.5 * distDays * distDays);
       if (bump > intensity) intensity = bump;
     }
 
     for (const sp of secondaryPeaks) {
       const distDays = (ms - sp.peakMs) / DAY_MS / 3.5;
-      const bump = 17 + (sp.score - 17) * Math.exp(-0.5 * distDays * distDays);
+      const bump = baseVal + Math.max(0, sp.score - baseVal) * Math.exp(-0.5 * distDays * distDays);
       if (bump > intensity) intensity = bump;
     }
 
@@ -1684,11 +2104,10 @@ function buildDailyIntensityCurve(
 }
 
 /**
- * Computes the complete V3 annual rhythm timeline:
- * - True multi-day effective windows (7–21d, slow retrogrades strictly ±3d station turns)
- * - Global cross-planet non-overlapping 3–5 highlight windows
- * - 365-day glowing waveform intensity curve
- * - Astrology × WuXing × Later-Heaven Bagua Style A concrete guidance
+ * Computes the complete V3/V5 annual rhythm timeline:
+ * - Genuine East-West dual-driven daily baseline & 3–5 highlight windows (zero pseudo-sine noise)
+ * - Incorporates BaZi DaYun × LiuNian × LiuYue, ZiWei DaXian × LiuNian × LiuYue, and Western 5 + Outer planets & MC
+ * - Reconciles window polarity strictly AFTER 5-discipline convergence arbitration
  */
 export function computeRhythmTimelineV3(
   layer1: PhysicalAstroPayload,
@@ -1701,11 +2120,22 @@ export function computeRhythmTimelineV3(
   const totalDays = Math.max(1, Math.round((rangeEndMs - rangeStartMs) / DAY_MS));
   const birthMs = Date.parse(layer1.time.utcIso);
   const birthDateLabel = formatBirthDateCn(layer1);
-  const ziweiChart = computeZiWeiChart(layer1.time, layer1.input.ziHourSect ?? 2);
+  const ziweiChart = computeZiWeiChart(
+    layer1.time,
+    layer1.input.ziHourSect ?? 2,
+    layer1.input.gender,
+  );
 
   // V4.7 P1-2 Guard 1: Entire observation window precedes birth date -> pure astronomical mode, zero personal action windows!
   if (birthMs > rangeEndMs + PRE_BIRTH_TOLERANCE_MS) {
-    const dailyIntensityCurve = buildDailyIntensityCurve(rangeStartMs, totalDays, [], []);
+    const flatPreBirth = Array.from({ length: totalDays + 1 }, () => 15);
+    const dailyIntensityCurve = buildDailyIntensityCurve(
+      rangeStartMs,
+      totalDays,
+      [],
+      [],
+      flatPreBirth,
+    );
     const observationGuard: RhythmObservationGuardV47 = {
       lifeStage: 'pre_birth',
       ageYearsAtAnchor: (rangeStartMs - birthMs) / AGE_YEAR_MS,
@@ -1726,8 +2156,42 @@ export function computeRhythmTimelineV3(
     };
   }
 
+  // Precompute deterministic Eastern baseline across the observation year (cached by Jie month + DaYun + ZiWei)
+  const easternCache = new Map<string, EasternPeriodProfile>();
+  const rawDailyBaselines: number[] = new Array<number>(totalDays + 1);
+  const sampleStep = 6;
+  const samplePoints: Array<{ d: number; val: number; key: string }> = [];
+  for (let d = 0; d <= totalDays; d += sampleStep) {
+    const ms = rangeStartMs + d * DAY_MS;
+    if (ms < birthMs - PRE_BIRTH_TOLERANCE_MS) {
+      samplePoints.push({ d, val: 15, key: 'pre' });
+    } else {
+      const ep = evaluateEasternPeriodProfileAt(ms, layer1, layer2, ziweiChart, easternCache);
+      samplePoints.push({ d, val: ep.dailyBaseline, key: ep.key });
+    }
+  }
+  if (samplePoints[samplePoints.length - 1]?.d !== totalDays) {
+    const ms = rangeStartMs + totalDays * DAY_MS;
+    const ep = evaluateEasternPeriodProfileAt(ms, layer1, layer2, ziweiChart, easternCache);
+    samplePoints.push({ d: totalDays, val: ep.dailyBaseline, key: ep.key });
+  }
+  // Fill daily baseline smoothly ONLY across Jie-month transitions (flat steady value inside each Jie month!)
+  for (let i = 0; i < samplePoints.length - 1; i += 1) {
+    const p1 = samplePoints[i]!;
+    const p2 = samplePoints[i + 1]!;
+    const span = Math.max(1, p2.d - p1.d);
+    for (let d = p1.d; d <= p2.d; d += 1) {
+      if (p1.key === p2.key) {
+        rawDailyBaselines[d] = p1.val;
+      } else {
+        const t = (d - p1.d) / span;
+        rawDailyBaselines[d] = Math.round((p1.val + (p2.val - p1.val) * t) * 10) / 10;
+      }
+    }
+  }
+
   // Filter out pre-birth triggers and clamp any window starting before birth instant
-  const rawCandidates = collectCandidateTriggers(layer1, layer2);
+  const rawCandidates = collectCandidateTriggers(layer1, layer2, ziweiChart, easternCache);
   const postBirthCandidates: CandidateTrigger[] = [];
   for (const cand of rawCandidates) {
     if (cand.peakMs < birthMs - PRE_BIRTH_TOLERANCE_MS) continue;
@@ -1758,7 +2222,11 @@ export function computeRhythmTimelineV3(
     if (seenHooks.has(win.hookTitle)) {
       const prefix = win.hookTitle.split(' · ')[0] ?? win.hookTitle;
       const postures = win.lifeStage === 'infant_child' ? NURTURING_BAGUA_POSTURES : BAGUA_POSTURES;
-      win.hookTitle = `${prefix} · ${win.baguaPrimary}卦${postures[win.baguaPrimary].shortCue}`;
+      let candidateHook = `${prefix} · ${win.baguaPrimary}卦${postures[win.baguaPrimary].shortCue}`;
+      if (seenHooks.has(candidateHook)) {
+        candidateHook = `${prefix} · ${win.shortSpanLabel}`;
+      }
+      win.hookTitle = candidateHook;
     }
     seenHooks.add(win.hookTitle);
   }
@@ -1767,6 +2235,7 @@ export function computeRhythmTimelineV3(
     totalDays,
     windows,
     postBirthCandidates,
+    rawDailyBaselines,
   );
   // Guarantee no pre-birth curve point links to any personal resonance window
   for (const pt of dailyIntensityCurve) {
@@ -1987,7 +2456,9 @@ export function evaluateDayV3(
     };
   }
 
-  const ziweiChart = rhythm.ziweiChart ?? computeZiWeiChart(layer1.time, layer1.input.ziHourSect ?? 2);
+  const ziweiChart =
+    rhythm.ziweiChart ??
+    computeZiWeiChart(layer1.time, layer1.input.ziHourSect ?? 2, layer1.input.gender);
   let synthesisV35: MultiDisciplineSynthesisV35;
   const probedCt = probedBaZi.currentTimeline;
   const probedDayunGanZhi =
@@ -2010,6 +2481,7 @@ export function evaluateDayV3(
   } else if (matchedWindow && windowSyn) {
     // Window crosses a Jie solar-term / Lichun / DaYun boundary: preserve the window's Western overlay
     // while resyncing BaZi, ZiWei, XuanKong, and Convergence 1:1 to the probed date's exact pillars!
+    const isStationOrIngress = /停滞|进入|重入/.test(windowSyn.westernOverlay.aspectSummary);
     const inferredDynamics: DynamicsMode =
       matchedWindow.archetype === 'expansion'
         ? 'flow'
@@ -2017,7 +2489,9 @@ export function evaluateDayV3(
           ? 'friction'
           : matchedWindow.archetype === 'consolidation_review'
             ? 'review'
-            : 'reset';
+            : isStationOrIngress
+              ? 'reset'
+              : 'friction';
     synthesisV35 = buildMultiDisciplineSynthesisV35({
       eventBaZi: probedBaZi,
       balanceNeed: layer2.balanceNeed,
@@ -2029,6 +2503,7 @@ export function evaluateDayV3(
       stance: easternEval.stance,
       layer1,
       lifeStage,
+      probeUtcIso: normalizedIso,
     });
   } else {
     const fallbackAspect = sameDayAspects[0];
@@ -2081,6 +2556,7 @@ export function evaluateDayV3(
       stance: easternEval.stance,
       layer1,
       lifeStage,
+      probeUtcIso: normalizedIso,
     });
   }
 

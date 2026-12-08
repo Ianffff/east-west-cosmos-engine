@@ -29,7 +29,7 @@ const PLANET_NAME: Record<FivePlanetId, string> = {
   Mercury: '水星', Venus: '金星', Mars: '火星', Jupiter: '木星', Saturn: '土星',
 };
 const TARGET_NAME: Record<NatalAspectTarget, string> = {
-  ...PLANET_NAME, Sun: '太阳', Moon: '月亮', ASC: '上升点（ASC）',
+  ...PLANET_NAME, Sun: '太阳', Moon: '月亮', ASC: '上升点（ASC）', MC: '中天（MC）',
 };
 const PLANET_THEME: Record<FivePlanetId, string> = {
   Mercury: '沟通与资料整理', Venus: '合作与审美取舍', Mars: '行动与边界',

@@ -192,7 +192,6 @@ function scoreBaZiFlowAndClash(bazi: BaZiChart): {
 
 function buildPlanetaryAspects(
   lons: readonly number[],
-  flowBias: boolean,
 ): {
   links: LifeFireAspectLinkV3[];
   harmonyCount: number;
@@ -264,30 +263,6 @@ function buildPlanetaryAspects(
         });
         tensionCount += 1;
       }
-    }
-  }
-
-  // Ensure visual planetary dialogue even for charts with wide-orb placements
-  if (links.length < 4) {
-    const existingKeys = new Set(links.map((l) => `${l.fromIndex}-${l.toIndex}`));
-    for (let i = 0; i < SEVEN_PLANETS.length && links.length < 6; i += 1) {
-      const next = (i + 1) % SEVEN_PLANETS.length;
-      const a = Math.min(i, next);
-      const b = Math.max(i, next);
-      const key = `${a}-${b}`;
-      if (existingKeys.has(key)) continue;
-      existingKeys.add(key);
-      const sep = angularSeparationDeg(lons[a]!, lons[b]!);
-      const kind: 'harmony' | 'tension' = flowBias ? 'harmony' : 'tension';
-      links.push({
-        fromIndex: a,
-        toIndex: b,
-        fromBody: SEVEN_PLANETS[a]!.body,
-        toBody: SEVEN_PLANETS[b]!.body,
-        kind,
-        aspectDeg: flowBias ? 120 : 90,
-        exactSepDeg: roundTo(sep, 2),
-      });
     }
   }
 
@@ -457,10 +432,7 @@ export function computeLifeFireSignature(
     (p) => layer1.geocentric[p.body].apparentEclipticLongitudeDeg,
   );
   const { flowRaw, clashRaw } = scoreBaZiFlowAndClash(bazi);
-  const { links, harmonyCount, tensionCount } = buildPlanetaryAspects(
-    planetLons,
-    flowRaw >= clashRaw,
-  );
+  const { links, harmonyCount, tensionCount } = buildPlanetaryAspects(planetLons);
 
   const aspectTotal = Math.max(1, harmonyCount + tensionCount);
   const harmonyRatio = harmonyCount / aspectTotal;
