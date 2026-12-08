@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { BalanceNeedPanel } from '../src/components/ResonanceRadar/BalanceNeedPanel';
+import { DisciplineProofStrip } from '../src/components/Timeline/DisciplineProofPanels';
 import { computeBaZiAndQuantification } from '../src/engine/bazi';
 import { computeBaZiPeriodDynamics } from '../src/engine/baziDynamicsEngine';
 import { computeMultiDisciplineConvergence, extractDisciplineVotesV4 } from '../src/engine/convergenceEngine';
@@ -14,7 +15,7 @@ import { computePhysicalAstroPayload } from '../src/engine/transits';
 import { computeXuanKongOverlay } from '../src/engine/xuankongEngine';
 import { computeZiWeiChart, computeZiWeiTransitOverlay } from '../src/engine/ziweiEngine';
 import { computeCosmosClientBundle } from '../src/ui/cosmosClient';
-import type { BirthInput, PhysicalAstroPayload } from '../types/cosmos.schema';
+import type { BirthInput, PhysicalAstroPayload, XuanKongOverlayV4 } from '../types/cosmos.schema';
 
 const REF_2027 = '2027-01-01T00:00:00.000Z';
 const RANGE_2027 = {
@@ -627,6 +628,265 @@ describe('V5.0 Phase 1 Core Engine Precision Upgrade (5 P0s + 5 High-ROI Levers)
         liuyue: { stem: '戊', branch: '戌', ganZhi: '戊戌', solarTermName: '寒露' },
       });
       expect(sanXingDyn.interactions.some((h) => h.kind === 'branch_punish' && h.label.includes('三刑'))).toBe(true);
+    });
+  });
+
+  describe('V5.0 Audit Patch: 4 P1 Fixes + UI Double-Palace Fix + 5 P2 Refinements', () => {
+    it('P1-1: fixes XuanKong score-scale dead code so Kua palace with 9-Purple/1-White (score in [-2, +2.5]) emits Kua resonance votes', () => {
+      const snap = buildCosmosSnapshot(CASE_1988_FEMALE, RANGE_2027, REF_2027);
+      const baziDyn = computeBaZiPeriodDynamics(snap.layer2.bazi, snap.layer2.balanceNeed, {
+        activeDayun: snap.layer2.bazi.dayun.cycles[3]!,
+        liunian: { year: 2027, stem: '丁', branch: '未', ganZhi: '丁未' },
+        liuyue: { stem: '丙', branch: '午', ganZhi: '丙午', solarTermName: '芒种' },
+      });
+      const zwChart = computeZiWeiChart(snap.layer1.time, 2, 'female');
+      const zwOverlay = computeZiWeiTransitOverlay(zwChart, {
+        liunian: { year: 2027, stem: '丁', branch: '未', ganZhi: '丁未' },
+        liuyue: { stem: '丙', branch: '午', ganZhi: '丙午' },
+      });
+      const baseXk = computeXuanKongOverlay(snap.layer2.bazi, snap.layer2.balanceNeed, CASE_1988_FEMALE);
+
+      // Construct realistic [-2.0, +2.5]-scale XuanKong overlay where Kua palace flies 9-Purple (score 0.92) & another Kua palace flies 1-White (score 0.64)
+      const patchedPalaces = baseXk.palaces.map((p) => {
+        if (p.palaceNumber === 3) {
+          return {
+            ...p,
+            isPersonalKuaMatch: true,
+            state: 'favorable_active' as const,
+            score: 0.92,
+            annualStar: 9 as const,
+            monthlyStar: 4 as const,
+            comboLabel: null,
+          };
+        }
+        if (p.palaceNumber === 4) {
+          return {
+            ...p,
+            isPersonalKuaMatch: true,
+            state: 'favorable_active' as const,
+            score: 0.64,
+            annualStar: 1 as const,
+            monthlyStar: 8 as const,
+            comboLabel: null,
+          };
+        }
+        return { ...p, comboLabel: null, isPersonalKuaMatch: false };
+      });
+      const xkMock: XuanKongOverlayV4 = { ...baseXk, palaces: patchedPalaces };
+
+      const votes = extractDisciplineVotesV4({
+        baziDynamics: baziDyn,
+        ziweiOverlay: zwOverlay,
+        westernOverlay: {
+          transitPlanetCn: '木星',
+          transitZodiacCn: '狮子座',
+          natalHouseNumber: 10,
+          natalHouseTitle: '第十宫',
+          natalHouseArena: '事业声望',
+          aspectSummary: '行运木星',
+          dignityCn: '游走',
+          narrative: '测试',
+          classicalRef: '测试',
+        },
+        westernDynamics: 'flow',
+        xuankongOverlay: xkMock,
+        baguaPrimary: '离',
+        balanceNeed: snap.layer2.balanceNeed,
+      });
+
+      const xkBadges = votes.filter((v) => v.channel === 'xuankong').map((v) => v.badgeText);
+      expect(xkBadges.some((b) => b.includes('九紫照命卦'))).toBe(true);
+      expect(xkBadges.some((b) => b.includes('一白照命卦'))).toBe(true);
+    });
+
+    it('P1-2: differentiates 1988-07-15 Female vs Male across >= 2 highlight windows (date or score) in default future year 2026-12 ~ 2027-12 without flattening at cap 98', () => {
+      const refDefault = '2026-12-08T00:00:00.000Z';
+      const rangeDefault = {
+        startUtc: '2026-12-08T00:00:00.000Z',
+        endUtc: '2027-12-08T00:00:00.000Z',
+        stepDays: 0.5,
+      };
+      const snapF = buildCosmosSnapshot(CASE_1988_FEMALE, rangeDefault, refDefault);
+      const snapM = buildCosmosSnapshot(CASE_1988_MALE, rangeDefault, refDefault);
+      const rF = computeRhythmTimelineV3(snapF.layer1, snapF.layer2, refDefault);
+      const rM = computeRhythmTimelineV3(snapM.layer1, snapM.layer2, refDefault);
+
+      expect(rF.windows.length).toBeGreaterThanOrEqual(3);
+      expect(rM.windows.length).toBeGreaterThanOrEqual(3);
+
+      // Compare pairwise windows: at least >= 2 slots must materially differ in date span OR resonance score (>= 2 pts)
+      const minLen = Math.min(rF.windows.length, rM.windows.length);
+      let diffWindowCount = Math.abs(rF.windows.length - rM.windows.length);
+      for (let i = 0; i < minLen; i += 1) {
+        const wF = rF.windows[i]!;
+        const wM = rM.windows[i]!;
+        if (
+          wF.shortSpanLabel !== wM.shortSpanLabel ||
+          Math.abs(wF.personalRelevanceScore - wM.personalRelevanceScore) >= 2
+        ) {
+          diffWindowCount += 1;
+        }
+      }
+      expect(diffWindowCount).toBeGreaterThanOrEqual(2);
+    });
+
+    it('P1-3: routes 1978-06-13 11:30 four-Wu YangRen chart (戊午 戊午 丙午 甲午) into dominant_one (炎上专旺格兼食伤泄秀) instead of balanced', () => {
+      const fourWuInput: BirthInput = {
+        year: 1978,
+        month: 6,
+        day: 13,
+        hour: 11,
+        minute: 30,
+        second: 0,
+        latitude: 39.9042,
+        longitude: 116.4074,
+        locationName: '中国 · 北京',
+        gender: 'male',
+        ziHourSect: 2,
+        ianaTimezoneOverride: 'Asia/Shanghai',
+      };
+      const res = computeBaZiAndQuantification(physicalOnly(fourWuInput), REF_2027);
+      expect(res.bazi.pillars.year.ganZhi).toBe('戊午');
+      expect(res.bazi.pillars.month.ganZhi).toBe('戊午');
+      expect(res.bazi.pillars.day.ganZhi).toBe('丙午');
+      expect(res.bazi.pillars.hour.ganZhi).toBe('甲午');
+
+      expect(res.balanceNeed.dayMasterStrength).not.toBe('balanced');
+      expect(res.balanceNeed.dayMasterStrength).toBe('very_strong');
+      expect(res.balanceNeed.specialPattern?.type).toBe('dominant_one');
+      expect(res.balanceNeed.favorableElements).toEqual(expect.arrayContaining(['fire', 'earth', 'wood']));
+      expect(res.balanceNeed.unfavorableElements).toContain('water');
+    });
+
+    it('P1-4: enforces core-convergence scarcity so highlight windows do not blanket-light 3-5脉同频 (<= 2 per chart) and caps BaZi vote spread', () => {
+      const refDefault = '2026-12-08T00:00:00.000Z';
+      const cases: BirthInput[] = [CASE_1988_FEMALE, CASE_1988_MALE, CASE_1998_FOLLOW, CASE_1991_QUASI_FOLLOW];
+      let totalWindows = 0;
+      let totalHighConv = 0;
+      for (const inp of cases) {
+        const bundle = computeCosmosClientBundle(inp, {
+          referenceUtcIso: refDefault,
+          transitMode: 'reference_year',
+        });
+        const highConvCount = bundle.rhythmV3.windows.filter(
+          (w) => Boolean(w.synthesisV35?.convergence?.primaryFocus),
+        ).length;
+        expect(highConvCount).toBeLessThanOrEqual(2);
+        totalWindows += bundle.rhythmV3.windows.length;
+        totalHighConv += highConvCount;
+      }
+      // Overall ratio across benchmark charts must stay selective (well below the prior 97% saturation)
+      expect(totalHighConv / Math.max(1, totalWindows)).toBeLessThanOrEqual(0.5);
+    });
+
+    it('P2-1: eliminates double 宫 character (命宫宫) in DisciplineProofPanels ZiWei tab rendering', () => {
+      const bundle = computeCosmosClientBundle(CASE_1988_FEMALE, {
+        referenceUtcIso: REF_2027,
+        transitMode: 'reference_year',
+      });
+      const baseSyn = bundle.rhythmV3.windows[0]!.synthesisV35!;
+      const forcedMingSyn = {
+        ...baseSyn,
+        ziweiOverlay: {
+          ...baseSyn.ziweiOverlay,
+          liunianMingNatalPalace: '命宫' as const,
+          activeDaXian: baseSyn.ziweiOverlay.activeDaXian
+            ? { ...baseSyn.ziweiOverlay.activeDaXian, natalPalaceName: '命宫' as const }
+            : null,
+          daxianSiHua: (baseSyn.ziweiOverlay.daxianSiHua ?? []).map((h, i) =>
+            i === 0 ? { ...h, natalPalace: '命宫' as const } : h,
+          ),
+          annualSiHua: baseSyn.ziweiOverlay.annualSiHua.map((h, i) =>
+            i === 0 ? { ...h, natalPalace: '命宫' as const } : h,
+          ),
+          monthlySiHua: baseSyn.ziweiOverlay.monthlySiHua.map((h, i) =>
+            i === 0 ? { ...h, natalPalace: '命宫' as const } : h,
+          ),
+          stackedResonances: [
+            {
+              palace: '命宫' as const,
+              branch: '子',
+              layers: ['本命', '大限', '流年'],
+              polarity: 'flow' as const,
+              summary: '三层同聚命宫测试',
+            },
+          ],
+        },
+      };
+      const html = renderToStaticMarkup(
+        createElement(DisciplineProofStrip, {
+          synthesis: forcedMingSyn,
+          ziweiChart: bundle.rhythmV3.ziweiChart,
+          activeTab: 'ziwei',
+          onToggleTab: () => {},
+        }),
+      );
+      expect(html).not.toContain('命宫宫');
+      expect(html).toContain('命宫');
+    });
+
+    it('P2-2..P2-6: fixes double-Hai-clashing-Si climate, excessive-resource header label, revealed-only 七杀 career check, outer-planet copy & ZiWei schoolNote', () => {
+      // P2-2: 1995-05-20 23:25 Beijing (乙亥 辛巳 辛亥 庚子: double 亥 clashing 巳 + Metal/Water > 50%) must NOT be hot_dry
+      const res95 = computeBaZiAndQuantification(physicalOnly(CASE_1995_LATE_ZI), REF_2027);
+      expect(res95.balanceNeed.seasonalClimate).not.toBe('hot_dry');
+      expect(res95.balanceNeed.climateNote).toMatch(/双亥冲巳|金水过半/);
+
+      // P2-3: 1988-07-15 Beijing Female (厚土埋金 isExcessiveResource=true) uses 印重埋身 label instead of 身偏旺（耐压能担事）
+      const b88 = computeCosmosClientBundle(CASE_1988_FEMALE, {
+        referenceUtcIso: REF_2027,
+        transitMode: 'reference_year',
+      });
+      expect(b88.snapshot.layer2.balanceNeed.isExcessiveResource).toBe(true);
+      expect(b88.natalProfileV4.identity.strengthAndClimateLabel).toContain('印重埋身（宜泄耗疏通）');
+      expect(b88.natalProfileV4.identity.strengthAndClimateLabel).not.toContain('身偏旺（耐压能担事）');
+
+      const panelHtml = renderToStaticMarkup(
+        createElement(BalanceNeedPanel, {
+          balanceNeed: b88.snapshot.layer2.balanceNeed,
+          quantification: b88.snapshot.layer2.quantification,
+        }),
+      );
+      expect(panelHtml).toContain('印重埋身（宜泄耗疏通）');
+
+      // P2-4: 1988-07-15 (戊辰 己未 辛未 乙未) has ONLY hidden residual 丁七杀 in 未 (never revealed in stems or month main Qi)
+      // -> careerDim MUST NOT misclassify as 独立攻坚 · 自主开局
+      const career88 = b88.natalProfileV4.dimensions.find((d) => d.id === 'career')!;
+      expect(career88.styleArchetype).not.toBe('独立攻坚 · 自主开局');
+
+      // P2-5: Outer-planet window uses dedicated Uranus/Neptune/Pluto copy instead of borrowing Mars/Jupiter/Saturn headlines
+      const snapWithOuter = buildCosmosSnapshot(CASE_1988_FEMALE, RANGE_2027, REF_2027);
+      const forcedOuterLayer1: PhysicalAstroPayload = {
+        ...snapWithOuter.layer1,
+        transits: {
+          ...snapWithOuter.layer1.transits,
+          retrogrades: [],
+          ingresses: [],
+          aspects: snapWithOuter.layer1.transits.aspects.slice(0, 1),
+          outerAspects: [
+            {
+              transitPlanet: 'Pluto',
+              natalTarget: 'Sun',
+              aspectDeg: 180,
+              exactUtcIso: '2027-06-15T12:00:00.000Z',
+              transitLonDeg: 306.5,
+              natalLonDeg: 126.5,
+              orbDegAtExact: 0.002,
+              phaseAtRangeStart: 'applying',
+              isTransitRetrograde: false,
+            },
+          ],
+        },
+      };
+      const outerRhythm = computeRhythmTimelineV3(forcedOuterLayer1, snapWithOuter.layer2, REF_2027);
+      const plutoWin = outerRhythm.windows.find((w) => w.outerTriggerPlanet === 'Pluto');
+      expect(plutoWin).toBeDefined();
+      expect(plutoWin!.hookTitle).not.toContain('结构承压 · 砍掉冗余负担');
+      expect(plutoWin!.headline).toMatch(/冥王|深层|重塑|蜕变/);
+
+      // P2-6: ZiWei schoolNote accurately reflects Zhongzhou / modern mainstream SiHua table (庚阳武阴同)
+      const zw = computeZiWeiChart(snapWithOuter.layer1.time, 2, 'female');
+      expect(zw.sihuaSchool).toBe('zhongzhou');
+      expect(zw.schoolNote).toMatch(/中州|现代通行/);
     });
   });
 });

@@ -39,6 +39,8 @@ import type {
   WindowArchetype,
   WuXing,
   ZiWeiChartV35,
+  ZiWeiStarBrightness,
+  ZiWeiTransitOverlayV35,
 } from '../../types/cosmos.schema';
 
 const DAY_MS = 86_400_000;
@@ -261,12 +263,88 @@ interface EasternPeriodProfile {
   liunianGanZhi: string;
   liuyueGanZhi: string;
   alignmentScore: number;
+  dayunElScore: number;
+  dominantElement: WuXing;
   stance: ClimateStance;
   dailyBaseline: number;
   candidateBoost: number;
   easternImpact: number;
   driverSummary: string;
   netPolarity: 'flow' | 'tension' | 'dialectic' | 'neutral';
+}
+
+const ELEMENT_TO_PLANET: Record<WuXing, FivePlanetId> = {
+  wood: 'Jupiter',
+  fire: 'Mars',
+  earth: 'Saturn',
+  metal: 'Venus',
+  water: 'Mercury',
+};
+
+const ZIWEI_BRIGHTNESS_SCORE: Record<ZiWeiStarBrightness, number> = {
+  庙: 2.0,
+  旺: 1.4,
+  得: 0.7,
+  利: 0.3,
+  平: 0,
+  不: -0.6,
+  陷: -1.2,
+};
+
+const BRANCH_CLASH_MAP: Readonly<Record<string, string>> = {
+  子: '午', 午: '子', 丑: '未', 未: '丑', 寅: '申', 申: '寅',
+  卯: '酉', 酉: '卯', 辰: '戌', 戌: '辰', 巳: '亥', 亥: '巳',
+};
+
+const BRANCH_HARMONY_MAP: Readonly<Record<string, string>> = {
+  子: '丑', 丑: '子', 寅: '亥', 亥: '寅', 卯: '戌', 戌: '卯',
+  辰: '酉', 酉: '辰', 巳: '申', 申: '巳', 午: '未', 未: '午',
+};
+
+function formatPalaceName(palace: string): string {
+  return palace.endsWith('宫') ? palace : `${palace}宫`;
+}
+
+/**
+ * Classically grounded ZiWei DaXian palace quality score in [-4.5, +4.5]
+ * combining active DaXian palace star brightness (70% weight if borrowed empty palace),
+ * auspicious vs malefic star net balance, and DaXian SiHua core-palace resonance.
+ */
+function computeDaXianPalaceQuality(
+  ziweiChart: ZiWeiChartV35,
+  zwOverlay: ZiWeiTransitOverlayV35,
+): number {
+  const dx = zwOverlay.activeDaXian;
+  if (!dx) return 0;
+  const palace = ziweiChart.palaces.find((p) => p.branch === dx.branch);
+  if (!palace) return 0;
+
+  let starScore = 0;
+  if (palace.majorStars.length > 0) {
+    const scores = palace.majorStars.map(
+      (s) => ZIWEI_BRIGHTNESS_SCORE[palace.majorStarBrightness?.[s] ?? '平'] ?? 0,
+    );
+    starScore = scores.reduce((a, b) => a + b, 0) / scores.length;
+  } else if (palace.isBorrowedEmptyPalace && (palace.borrowedMajorStars?.length ?? 0) > 0) {
+    const oppIdx = (ziweiChart.palaces.indexOf(palace) + 6) % 12;
+    const opp = ziweiChart.palaces[oppIdx];
+    const scores = (palace.borrowedMajorStars ?? []).map(
+      (s) => ZIWEI_BRIGHTNESS_SCORE[opp?.majorStarBrightness?.[s] ?? '平'] ?? 0,
+    );
+    starScore = (scores.reduce((a, b) => a + b, 0) / Math.max(1, scores.length)) * 0.7;
+  }
+
+  const auspBonus = Math.min(2.6, (palace.auspiciousStars?.length ?? 0) * 0.7);
+  const malPenalty = Math.min(3.0, (palace.maleficStars?.length ?? 0) * 0.8);
+  const corePalaces = new Set(['命宫', '官禄', '财帛', '夫妻']);
+  let siHuaNet = 0;
+  for (const h of zwOverlay.daxianSiHua ?? []) {
+    if (!corePalaces.has(h.natalPalace)) continue;
+    if (h.type === '化禄' || h.type === '化权') siHuaNet += 0.75;
+    else if (h.type === '化忌') siHuaNet -= 1.0;
+  }
+
+  return Math.max(-4.5, Math.min(4.5, starScore + auspBonus - malPenalty + siHuaNet));
 }
 
 interface CandidateTrigger {
@@ -443,6 +521,99 @@ const PLANET_COPY: Record<
       friction: '不要把外界推进变慢误判为自我失败，更切忌在压力下继续揽入额外责任。',
       review: '避免逃避早已察觉的结构漏洞，越早直面清理，后续成本越低。',
       reset: '切忌定出过于严苛、无法持续执行的计划，留出合理缓冲才走得远。',
+    },
+  },
+};
+
+const OUTER_PLANET_COPY: Record<
+  OuterPlanetId,
+  {
+    domain: string;
+    hooks: Record<DynamicsMode, string>;
+    headlines: Record<DynamicsMode, string>;
+    doCore: Record<DynamicsMode, string>;
+    avoidCore: Record<DynamicsMode, string>;
+  }
+> = {
+  Uranus: {
+    domain: '破界革新、赛道变轨与突围实验',
+    hooks: {
+      flow: '天王破界 · 赛道突围窗',
+      friction: '天王变轨 · 打破旧路径期',
+      review: '天王复核 · 校准革新边界',
+      reset: '天王焕新 · 重启独立路线',
+    },
+    headlines: {
+      flow: '天王星革新顺风期：用非对称新打法撕开成长空间',
+      friction: '天王星变轨校准期：外部突发变动倒逼旧模式升级',
+      review: '天王星实验复盘期：把灵感跃迁沉淀为稳定方法论',
+      reset: '天王星破局重启期：甩开惯性包袱切换更独立的新轨道',
+    },
+    doCore: {
+      flow: '把酝酿已久的新工具、新产品思路或跨界方案拿出来做一次小规模快测，抢占先发身位。',
+      friction: '面对突如其来的规则或排期变化，先挑出最僵化的旧流程直接替换为轻量替代方案。',
+      review: '复盘近阶段所有前沿尝试，保留验证跑通的创新点，果断淘汰华而不实的伪创新。',
+      reset: '为工作流或长期方向引入一项真正提升效率的结构性工具，重新拉开差异化优势。',
+    },
+    avoidCore: {
+      flow: '切忌为了求新求变而同时推翻原本运行良好的主线业务，创新必须有隔离试错边界。',
+      friction: '不要因突发意外情绪急躁而赌气辞职或草率解约，先稳住退路再做路线切换。',
+      review: '避免被碎片热点牵着鼻子走，别把“换工具”当成“推进结果”。',
+      reset: '切忌在尚未跑通最小闭环前就向外界过度承诺不切实际的交付时间。',
+    },
+  },
+  Neptune: {
+    domain: '灵感共振、愿景去雾与深层直觉',
+    hooks: {
+      flow: '海王灵感 · 愿景共鸣窗',
+      friction: '海王去雾 · 核实隐性边界',
+      review: '海王沉淀 · 过滤失真预期',
+      reset: '海王澄明 · 重校长期愿景',
+    },
+    headlines: {
+      flow: '海王星灵感共鸣期：创意、审美与深度共情放大影响力',
+      friction: '海王星去雾校准期：先核对现实账本再评估介入深度',
+      review: '海王星静心沉淀期：剥离滤镜看清真正值得长期奔赴的目标',
+      reset: '海王星澄明重启期：把抽象愿景拆解成清晰可落地的行动节点',
+    },
+    doCore: {
+      flow: '把时间向内容创作、品牌叙事、审美打磨或深度一对一连接倾斜，让好作品自然吸引同频者。',
+      friction: '凡涉及合作分成、口头愿景或情绪共鸣极高的机会，全部补齐书面条款与客观数据核验。',
+      review: '安排一段低噪音独处时间，逐一排查哪些承诺只停留在理想化想象里，及时止损抽离。',
+      reset: '将脑海里模糊的长期蓝图压缩成 3 条可量化季度指标，让理想与现实重新对齐。',
+    },
+    avoidCore: {
+      flow: '别只沉浸在灵感发散与情怀共鸣中忽略收尾交付，每次创作必须锁定明确发布节点。',
+      friction: '切忌因同情心、人情滤镜或对方宏大画饼而放松底线核查，更不替他人模糊债务兜底。',
+      review: '避免用逃避拖延或过度消耗来对抗迷茫，先睡饱再看清最核心的现实事实。',
+      reset: '不要在信息仍有盲区时仓促重仓押注，先小步核实再决定是否放大投入。',
+    },
+  },
+  Pluto: {
+    domain: '深层重塑、结构蜕变与权力边界',
+    hooks: {
+      flow: '冥王重塑 · 深度破局窗',
+      friction: '冥王蜕变 · 彻底清旧立新',
+      review: '冥王深潜 · 重盘核心筹码',
+      reset: '冥王重生 · 升级底层格局',
+    },
+    headlines: {
+      flow: '冥王星深度重塑期：集中核心筹码完成关键层级跃迁',
+      friction: '冥王星蜕变校准期：直面底层卡点，果断割舍高耗旧结构',
+      review: '冥王星深潜复盘期：盘点真正不可替代的核心权力与资源底座',
+      reset: '冥王星重生重启期：清零旧包袱后以更高格局重建主导权',
+    },
+    doCore: {
+      flow: '把精力收束到决定未来 3–5 年竞争壁垒的 1 项核心项目上，做深做透拿回定价权。',
+      friction: '直面拖延已久的底层结构瓶颈或失衡合作，一次性谈清权责边界或果断止损切割。',
+      review: '深入复盘资源配置、现金安全垫与关键联盟，把暗藏的脆弱环节彻底加固。',
+      reset: '以全新标准重塑核心业务流程与个人边界，不再沿用已经失效的旧时代打法。',
+    },
+    avoidCore: {
+      flow: '推进深度变革时注意留出合作方转身空间，避免控制欲过强引发隐性反弹。',
+      friction: '切忌在权力博弈或情绪执念中死磕面子，把精力留给真正决定长期胜负的筹码。',
+      review: '不要压抑或回避已经显露的深层隐患，越早动手术清理，后续代价越小。',
+      reset: '避免在旧格局尚未彻底收尾时盲目背负过重杠杆或不可逆的长期绑定协议。',
     },
   },
 };
@@ -998,35 +1169,74 @@ function evaluateEasternPeriodProfileAt(
   eventImpact += Math.min(8, (zwOverlay.oppositeJiClashes?.length ?? 0) * 3.5);
   tensionMass += Math.min(8, (zwOverlay.oppositeJiClashes?.length ?? 0) * 3.5);
 
-  // DaYun + DaXian directional modulation (guarantees clear divergence when DaYun/DaXian differ)
+  // P1-2: Authentic DaYun × LiuYue & ZiWei DaXian × LiuYue structural activation
+  // (primary reason same-birth Male vs Female diverge in peak months & scores!)
+  let dayunPeriodBonus = 0;
+  let dayunHitTag = '';
+  if (activeDayun) {
+    const lyBr = ct.liuyue.branch;
+    if (BRANCH_CLASH_MAP[activeDayun.branch] === lyBr) {
+      dayunPeriodBonus += 12;
+      tensionMass += 8;
+      dayunHitTag = `流月${ct.liuyue.ganZhi}冲${activeDayun.ganZhi}大运`;
+    } else if (activeDayun.branch === lyBr) {
+      dayunPeriodBonus += 7.5;
+      if (alignment.score >= 0) flowMass += 6;
+      else tensionMass += 6;
+      dayunHitTag = `流月伏吟${activeDayun.ganZhi}大运`;
+    } else if (BRANCH_HARMONY_MAP[activeDayun.branch] === lyBr) {
+      dayunPeriodBonus += 6.5;
+      flowMass += 5;
+      dayunHitTag = `流月合${activeDayun.ganZhi}大运`;
+    }
+  }
+  let daxianPeriodBonus = 0;
+  if (zwOverlay.activeDaXian) {
+    const dxBr = zwOverlay.activeDaXian.branch;
+    const lyBr = ct.liuyue.branch;
+    if (dxBr === lyBr || BRANCH_CLASH_MAP[dxBr] === lyBr) {
+      daxianPeriodBonus = 6.5;
+    }
+  }
+  eventImpact += dayunPeriodBonus + daxianPeriodBonus;
+
+  // P1-2: Authentic DaYun + ZiWei DaXian palace quality (replaces arbitrary modulo hash & removes 18-cap flattening)
   const dayunElScore = activeDayun
     ? ((STEM_ELEMENT[activeDayun.stem] ? climateAffinity(layer2.balanceNeed, STEM_ELEMENT[activeDayun.stem]!) : 0) * 0.4 +
         (BRANCH_ELEMENT[activeDayun.branch] ? climateAffinity(layer2.balanceNeed, BRANCH_ELEMENT[activeDayun.branch]!) : 0) * 0.6)
     : 0;
-  const daxianPalaceHash = zwOverlay.activeDaXian ? (zwOverlay.activeDaXian.index % 5) * 1.2 : 0;
+  const daxianQuality = computeDaXianPalaceQuality(ziweiChart, zwOverlay);
+  const stackedCount = zwOverlay.stackedResonances?.length ?? 0;
+  const oppJiCount = zwOverlay.oppositeJiClashes?.length ?? 0;
 
   const dailyBaseline = Math.round(
     Math.max(
       14,
       Math.min(
-        46,
-        22 + dayunElScore * 11 + alignment.score * 9 + Math.min(14, eventImpact * 0.48) + daxianPalaceHash,
+        48,
+        22 +
+          dayunElScore * 11.5 +
+          alignment.score * 8.5 +
+          Math.min(15, eventImpact * 0.44) +
+          daxianQuality * 1.2,
       ),
     ) * 10,
   ) / 10;
 
-  const candidateBoost = Math.round(
-    Math.max(
-      -9,
-      Math.min(
-        18,
-        dayunElScore * 9 +
-          Math.abs(alignment.score) * 7 +
-          Math.min(12, eventImpact * 0.42) +
-          (zwOverlay.stackedResonances && zwOverlay.stackedResonances.length > 0 ? 4 : 0),
-      ),
-    ),
-  );
+  // Dynamic un-flattened East-West boost in [-16, +28]: preserves signed Male vs Female DaYun/DaXian divergence
+  const rawCandidateBoost =
+    dayunElScore * 13 +
+    alignment.score * 6.5 +
+    Math.min(14, eventImpact * 0.36) +
+    dayunPeriodBonus * 0.65 +
+    daxianQuality * 1.6 +
+    Math.min(6, stackedCount * 2.4 + oppJiCount * 1.2);
+  const candidateBoost = Math.round(Math.max(-16, Math.min(28, rawCandidateBoost)));
+
+  const dominantElement: WuXing =
+    (activeDayun && BRANCH_ELEMENT[activeDayun.branch]) ||
+    BRANCH_ELEMENT[ct.liuyue.branch] ||
+    layer2.bazi.dayMaster.element;
 
   const netPolarity: EasternPeriodProfile['netPolarity'] =
     flowMass >= 10 && tensionMass >= 10 && Math.abs(flowMass - tensionMass) / (flowMass + tensionMass) < 0.35
@@ -1037,7 +1247,7 @@ function evaluateEasternPeriodProfileAt(
           ? 'flow'
           : 'neutral';
 
-  const topBaziLabel = baziDyn.interactions[0]?.label;
+  const topBaziLabel = dayunHitTag || baziDyn.interactions[0]?.label;
   const topZwStack = zwOverlay.stackedResonances?.[0]?.palace;
   const dxTag = zwOverlay.activeDaXian ? `紫微${zwOverlay.activeDaXian.ganZhi}大限` : '';
   const driverParts = [
@@ -1054,6 +1264,8 @@ function evaluateEasternPeriodProfileAt(
     liunianGanZhi: ct.liunian.ganZhi,
     liuyueGanZhi: ct.liuyue.ganZhi,
     alignmentScore: alignment.score,
+    dayunElScore,
+    dominantElement,
     stance: alignment.stance,
     dailyBaseline,
     candidateBoost,
@@ -1105,17 +1317,20 @@ function collectCandidateTriggers(
       easternCache,
     );
     // Hard/malefic hits should gain salience when volatile rather than being buried by negative affinity
-    const affinityTerm = isHardOrVolatile ? 6 * Math.abs(affinity) : 6 * affinity;
-    const raw =
-      basePoints * (0.68 + 0.32 * sensitivity) +
-      44 * sensitivity +
-      aspectBonus +
+    const affinityTerm = isHardOrVolatile ? 4.5 * Math.abs(affinity) : 4.5 * affinity;
+    // P1-2: Smooth non-saturating East-West score mapping in [44, 96] so strong Eastern DaYun/DaXian differences
+    // never slam both genders flat against the 98 ceiling.
+    const linearSignal =
+      basePoints * (0.58 + 0.28 * sensitivity) +
+      24 * sensitivity +
+      aspectBonus * 0.68 +
       affinityTerm +
-      2.5 * Math.max(0, digAff) +
+      2.0 * Math.max(0, digAff) +
       reentryBonus +
       easternProfile.candidateBoost;
+    const compressed = 42 + 56 * (1 - Math.exp(-Math.max(0, linearSignal - 24) / 48));
     return {
-      score: Math.round(Math.max(42, Math.min(98, raw))),
+      score: Math.round(Math.max(42, Math.min(97, compressed))),
       easternProfile,
     };
   };
@@ -1387,7 +1602,7 @@ function collectCandidateTriggers(
     const ep = evaluateEasternPeriodProfileAt(sampleMs, layer1, layer2, ziweiChart, easternCache);
     if (seenEastKeys.has(ep.key)) continue;
     seenEastKeys.add(ep.key);
-    if (ep.easternImpact < 16) continue;
+    if (ep.easternImpact < 14 && Math.abs(ep.alignmentScore) < 0.45) continue;
 
     const { startMs, endMs } = clipWindowSpan(
       sampleMs - 5 * DAY_MS,
@@ -1395,9 +1610,10 @@ function collectCandidateTriggers(
       rangeStartMs,
       rangeEndMs,
     );
-    const lonDeg = getApparentGeocentricLongitudeDeg(dominantFivePlanet, sampleMs);
-    const dignity = resolveDignity(dominantFivePlanet, Math.floor(lonDeg / 30));
-    const pCn = PLANET_CN[dominantFivePlanet];
+    const eastPlanet = ELEMENT_TO_PLANET[ep.dominantElement] ?? dominantFivePlanet;
+    const lonDeg = getApparentGeocentricLongitudeDeg(eastPlanet, sampleMs);
+    const dignity = resolveDignity(eastPlanet, Math.floor(lonDeg / 30));
+    const pCn = PLANET_CN[eastPlanet];
     const dynamics: DynamicsMode =
       ep.netPolarity === 'tension'
         ? 'friction'
@@ -1410,14 +1626,15 @@ function collectCandidateTriggers(
         : ep.netPolarity === 'dialectic'
           ? 'breakthrough'
           : 'expansion';
+    const eastRaw = ep.easternImpact * 0.95 + ep.candidateBoost * 1.1 + Math.abs(ep.dayunElScore) * 8;
     const eastScore = Math.round(
-      Math.max(58, Math.min(95, 56 + ep.easternImpact * 1.15 + ep.candidateBoost * 0.7)),
+      Math.max(54, Math.min(96, 48 + 48 * (1 - Math.exp(-Math.max(0, eastRaw) / 36)))),
     );
 
     candidates.push({
       id: `east-${ep.liunianGanZhi}-${ep.liuyueGanZhi}-${formatIsoDayKey(sampleMs)}`,
       kind: 'eastern-peak',
-      planet: dominantFivePlanet,
+      planet: eastPlanet,
       easternDriverSummary: ep.driverSummary,
       peakMs: sampleMs,
       startMs,
@@ -1548,7 +1765,9 @@ function buildWindowVerdict(
     return `这 ${durationDays} 天重点落在${domain}，照护者把握「${posture.shortCue}」的温和节奏，守好日常起居即可。`;
   }
 
-  const domain = PLANET_COPY[cand.planet].domain;
+  const domain = cand.outerTriggerPlanet
+    ? OUTER_PLANET_COPY[cand.outerTriggerPlanet].domain
+    : PLANET_COPY[cand.planet].domain;
   const posture = BAGUA_POSTURES[bagua];
 
   if (stance === 'favorable') {
@@ -1596,7 +1815,7 @@ function buildClimateAction(
   if (stance === 'strained') {
     return '重要判断前先安排 15 分钟安静独处或书面二次核对，让节奏重新回到自己掌控。';
   }
-  return '先锁定当下最能改变局面的那 1 个现实条件，验证清楚后再决定投入多大精力。';
+  return '先锁定当下最能改变局面的那 1 个现实条件，验证清楚后再决定倾注多大精力。';
 }
 
 const NATAL_HOUSE_META: Readonly<
@@ -1654,6 +1873,7 @@ function resolveWesternHouseOverlay(
   layer2: MetaphysicsFusionPayload,
   sectorIndexOverride?: number,
   lifeStage: RhythmLifeStageV47 = 'adult',
+  outerPlanet?: OuterPlanetId,
 ): WesternHouseTransitV35 {
   const norm = normalizeAngleDeg(lonDeg);
   const signIdx =
@@ -1668,8 +1888,8 @@ function resolveWesternHouseOverlay(
   const houseNum = matchedHouse.houseNumber;
   const houseTable = lifeStage === 'infant_child' ? NURTURING_HOUSE_META : NATAL_HOUSE_META;
   const houseMeta = houseTable[houseNum] ?? houseTable[1]!;
-  const planetCn = PLANET_CN[planet];
-  const dignityCn = DIGNITY_CN_MAP[dignity];
+  const planetCn = outerPlanet ? OUTER_PLANET_CN[outerPlanet] : PLANET_CN[planet];
+  const dignityCn = outerPlanet ? '世代外行星 · 宏观深层触发' : DIGNITY_CN_MAP[dignity];
 
   const narrative =
     lifeStage === 'infant_child'
@@ -1804,7 +2024,7 @@ function buildMultiDisciplineSynthesisV35(params: {
 
     const ziweiClause =
       annLu && monLu && monJi
-        ? `紫微「${ziweiChart.bureauName}」流年命宫走入本命「${ziweiOverlay.liunianMingNatalPalace}宫」，流年${annLu.star}化禄点亮「${annLu.natalPalace}宫」，流月${monLu.star}化禄在「${monLu.natalPalace}宫」递来突破口、${monJi.star}化忌提示「${monJi.natalPalace}宫」放缓核实。`
+        ? `紫微「${ziweiChart.bureauName}」流年命宫走入本命「${formatPalaceName(ziweiOverlay.liunianMingNatalPalace)}」，流年${annLu.star}化禄点亮「${formatPalaceName(annLu.natalPalace)}」，流月${monLu.star}化禄在「${formatPalaceName(monLu.natalPalace)}」递来突破口、${monJi.star}化忌提示「${formatPalaceName(monJi.natalPalace)}」放缓核实。`
         : ziweiOverlay.summaryNarrative;
 
     const focusTieIn = convergence.primaryFocus
@@ -1867,7 +2087,11 @@ function synthesizeWindow(
       ? `触发星体所落扇区另带${triggerBagua}卦意象作为辅助层次。`
       : '';
 
-  const pCopy = isNurturing ? NURTURING_PLANET_COPY[cand.planet] : PLANET_COPY[cand.planet];
+  const pCopy = isNurturing
+    ? NURTURING_PLANET_COPY[cand.planet]
+    : cand.outerTriggerPlanet
+      ? OUTER_PLANET_COPY[cand.outerTriggerPlanet]
+      : PLANET_COPY[cand.planet];
   const stanceLabel =
     eastern.stance === 'favorable'
       ? '助喜顺势'
@@ -1889,6 +2113,7 @@ function synthesizeWindow(
     layer2,
     cand.targetSectorIndex,
     lifeStage,
+    cand.outerTriggerPlanet,
   );
 
   const synthesisV35 = buildMultiDisciplineSynthesisV35({
@@ -1965,7 +2190,7 @@ function synthesizeWindow(
   const personalizedDo2 = isNurturing
     ? `成长节律陪伴：${pCopy.doCore[finalDynamics]}`
     : monLu
-      ? `借流月紫微「${monLu.star}化禄入${monLu.natalPalace}宫」与八字「${synthesisV35.baziDynamics.periodTenGods.liuyueStemGod}」当令势能，${pCopy.doCore[finalDynamics]}`
+      ? `借流月紫微「${monLu.star}化禄入${formatPalaceName(monLu.natalPalace)}」与八字「${synthesisV35.baziDynamics.periodTenGods.liuyueStemGod}」当令势能，${pCopy.doCore[finalDynamics]}`
       : pCopy.doCore[finalDynamics];
   const personalizedDo3 = isNurturing
     ? xkPref
@@ -1980,7 +2205,7 @@ function synthesizeWindow(
   const personalizedAvoid1 = isNurturing
     ? `作息与情绪守护：${pCopy.avoidCore[finalDynamics]}`
     : monJi
-      ? `留意流月「${monJi.star}化忌入${monJi.natalPalace}宫」提示：在${monJi.natalPalace}相关事项上别凭一时执念硬顶，${pCopy.avoidCore[finalDynamics]}`
+      ? `留意流月「${monJi.star}化忌入${formatPalaceName(monJi.natalPalace)}」提示：在${monJi.natalPalace}相关事项上别凭一时执念硬顶，${pCopy.avoidCore[finalDynamics]}`
       : pCopy.avoidCore[finalDynamics];
   const personalizedAvoid2 = isNurturing
     ? xkQuiet
@@ -2010,7 +2235,7 @@ function synthesizeWindow(
   const evidenceSummary = `${eastern.pillarLabel}（${stanceLabel}） × ${baguaSpec.label} × ${cand.westernBrief}`;
   const symbolicText =
     `东方岁运落于${eastern.pillarLabel}（${eventBaZi.currentTimeline.liuyue.solarTermName}当令，${synthesisV35.baziDynamics.periodTenGods.liuyueStemGod}主事），相对本命${layer2.bazi.dayMaster.stem}日主与${CLIMATE_CN[layer2.balanceNeed.seasonalClimate]}调候整体${stanceLabel}。${hotDryNote}` +
-    `紫微${ziweiChart.bureauName}流年命宫走入「${synthesisV35.ziweiOverlay.liunianMingNatalPalace}宫」，当令后天八卦为「${baguaSpec.label}」；${secondaryBaguaClause}` +
+    `紫微${ziweiChart.bureauName}流年命宫走入「${formatPalaceName(synthesisV35.ziweiOverlay.liunianMingNatalPalace)}」，当令后天八卦为「${baguaSpec.label}」；${secondaryBaguaClause}` +
     `${cand.westernDetail}`;
 
   return {
@@ -2215,6 +2440,42 @@ export function computeRhythmTimelineV3(
   const windows = selectedCandidates.map((cand) =>
     synthesizeWindow(cand, cand.id === annualPeakId, layer1, layer2, ziweiChart),
   );
+
+  // P1-4 Annual High-Convergence Scarcity Calibration:
+  // Preserve "多脉强同频" badge strictly on at most the Top 2 strongest consensus windows per year,
+  // keeping remaining windows honest as gentle cross-discipline echoes (overlapClusters) instead of blanket-lighting 5/5!
+  const convRanked = windows
+    .filter((w) => Boolean(w.synthesisV35?.convergence?.primaryFocus))
+    .sort(
+      (a, b) =>
+        (b.synthesisV35!.convergence!.primaryFocus!.score -
+          a.synthesisV35!.convergence!.primaryFocus!.score) ||
+        (b.personalRelevanceScore - a.personalRelevanceScore),
+    );
+  if (convRanked.length > 2) {
+    const keepIds = new Set(convRanked.slice(0, 2).map((w) => w.id));
+    for (const win of windows) {
+      if (!keepIds.has(win.id) && win.synthesisV35?.convergence?.primaryFocus) {
+        const syn = win.synthesisV35;
+        const conv = syn.convergence!;
+        const demotedClusters = (conv.overlapClusters ?? []).map((c) =>
+          c.tier === 'core_consensus'
+            ? { ...c, tier: 'echo_overlap' as const, tierLabel: `${c.channelCount} 脉跨派温和呼应` }
+            : c,
+        );
+        syn.convergence = {
+          ...conv,
+          hasHighConvergence: false,
+          primaryFocus: null,
+          secondaryFocus: null,
+          overlapClusters: demotedClusters,
+        };
+        const annLu = syn.ziweiOverlay.annualSiHua[0];
+        const hex = syn.baguaSummary.sovereignHexagram;
+        syn.fourDisciplineTagline = `八字·${syn.baziDynamics.periodTenGods.liuyueStemGod} × 紫微·${annLu ? `${annLu.star}禄入${annLu.natalPalace}` : ziweiChart.bureauName} × 星盘·第${syn.westernOverlay.natalHouseNumber}宫 × ${win.baguaPrimary}卦${hex ? `·${hex.nameCn}` : ''}`;
+      }
+    }
+  }
 
   // Guarantee unique curiosity hook titles across all selected highlight cards
   const seenHooks = new Set<string>();

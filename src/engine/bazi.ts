@@ -1314,12 +1314,34 @@ function computeBalanceNeed(
   const isExcessiveResource =
     pct[resource] >= 46 && pct[peer] <= 18 && raw[resource] >= 2.5 * Math.max(1, effectivePeerRaw);
 
+  // Branch-root counts used for both strength-floor protection (P1-3) and Dominant-One gating
+  const monthMainIsDm = bazi.pillars.month.hiddenStems.some(
+    (hs) => hs.role === 'main' && hs.element === dm
+  );
+  const dmMainBranchCount = pillars.filter((p) =>
+    p.hiddenStems.some((hs) => hs.role === 'main' && hs.element === dm)
+  ).length;
+  const supportMainBranchCount = pillars.filter((p) =>
+    p.hiddenStems.some((hs) => hs.role === 'main' && (hs.element === dm || hs.element === resource))
+  ).length;
+  const hasOpposingMainBranch = pillars.some((p) =>
+    p.hiddenStems.some((hs) => hs.role === 'main' && (hs.element === power || hs.element === wealth))
+  );
+  const opposingPct = pct[power] + pct[wealth];
+
   const rawSupportRatio = clamp((raw[resource] + effectivePeerRaw) / effectiveTotalRaw, 0, 1);
   // Subtle root calibration: strong main roots slightly bolster true standing, floating stems slightly trim
   const rootAdj = hasMainRoot ? 0.02 : dmRootScore === 0 ? -0.015 : 0;
   const dayMasterSupportRatio =
     totalRaw > 0 ? roundTo(clamp(rawSupportRatio + rootAdj, 0, 1), 4) : 0.5;
-  const dayMasterStrength = classifyDayMasterStrength(dayMasterSupportRatio);
+  let dayMasterStrength = classifyDayMasterStrength(dayMasterSupportRatio);
+  // P1-3: When Day Master holds Month Lu/Ren + >=3 same-element branches and opposing Wealth/Power is tiny (<5%),
+  // NEVER classify as 'balanced' (e.g. 1978-06-13 11:30 戊午 戊午 丙午 甲午)!
+  if (monthMainIsDm && dmMainBranchCount >= 3 && opposingPct < 5) {
+    dayMasterStrength = !hasOpposingMainBranch ? 'very_strong' : 'strong';
+  } else if (monthMainIsDm && supportMainBranchCount >= 3 && opposingPct < 10 && dayMasterStrength === 'balanced') {
+    dayMasterStrength = 'strong';
+  }
 
   // Earth humidity diagnostic (湿土 辰/丑 vs 燥土 未/戌)
   let wetWeight = 0;
@@ -1352,9 +1374,15 @@ function computeBalanceNeed(
     ? `【南半球季节气候镜像（实验性）：月令${monthBranch}按对冲${climateBranch}季评估】`
     : '';
 
+  // P2-2: Double-Hai clashing Si (双亥冲巳灭火) with Metal+Water >= 50% extinguishes summer heat into cool/balanced climate
+  const haiCount = branches.filter((b) => b === '亥').length;
+  const isHaiExtinguishSi =
+    climateBranch === '巳' && haiCount >= 2 && pct.water + pct.metal >= 50;
+
   const isScorchingSummer =
     (climateBranch === '巳' || climateBranch === '午' || climateBranch === '未') &&
-    !(pct.water >= 35 && pct.fire < 20);
+    !(pct.water >= 35 && pct.fire < 20) &&
+    !isHaiExtinguishSi;
   const isDryAutumnFire = climateBranch === '戌' && pct.fire >= 25 && pct.water <= 12;
   const isFreezingWinter =
     (climateBranch === '亥' || climateBranch === '子' || climateBranch === '丑') &&
@@ -1366,7 +1394,15 @@ function computeBalanceNeed(
     (climateBranch === '辰' && (pct.water >= 15 || pct.fire < 20)) ||
     ((climateBranch === '寅' || climateBranch === '卯') && pct.water >= 25 && pct.fire < 15);
 
-  if (isScorchingSummer || isDryAutumnFire) {
+  if (isHaiExtinguishSi) {
+    seasonalClimate = pct.water >= 35 && pct.fire < 20 ? 'cold_wet' : 'mild_balanced';
+    climateScores.fire = 0.25;
+    climateScores.wood = 0.2;
+    climateScores.earth = 0.12;
+    climateScores.water = -0.18;
+    climateScores.metal = -0.1;
+    climateNote = `${mirrorPrefix}巳月虽临夏令，但原局双亥冲巳灭火且金水过半（${(pct.water + pct.metal).toFixed(1)}%），炎燥之气已显著折减并转偏凉中和，调候宜温润流通、慎防寒水再过泛。`;
+  } else if (isScorchingSummer || isDryAutumnFire) {
     seasonalClimate = 'hot_dry';
     climateScores.water = 0.75;
     climateScores.metal = 0.45;
@@ -1452,7 +1488,11 @@ function computeBalanceNeed(
     dayMasterSupportRatio < 0.24 &&
     !otherStems.some((p) => p.stemElement === CONTROLLED_BY[adjacentCombine!.element]);
 
-  // Check C: Dominant-One Chart (专旺格: supportRatio > 78% + 成方成局/多支同气 + 无透干强官杀逆克)
+  // Check C: Dominant-One Chart (专旺格 & P1-3 专旺兼食伤泄秀)
+  // Pure Dominant-One: supportRatio > 78% + 成方成局/多支同气 + 无透干强官杀逆克
+  // Output-Shining Dominant-One (专旺兼食伤泄秀，如 戊午 戊午 丙午 甲午):
+  //   dm+resource+output >= 92% && supportRatio >= 52% && monthMainIsDm && >=3 support main branches
+  //   && !hasRevealedPowerStem && !hasOpposingMainBranch && pct[power] < 3 && pct[wealth] < 3
   const hasSupportSanHuiOrSanHe =
     SAN_HUI_GROUPS.some(
       (g) => (g.element === dm || g.element === resource) && g.members.every((m) => branchSet.has(m))
@@ -1463,15 +1503,24 @@ function computeBalanceNeed(
       { members: ['寅', '午', '戌'], el: 'fire' as WuXing },
       { members: ['巳', '酉', '丑'], el: 'metal' as WuXing },
     ].some((g) => (g.el === dm || g.el === resource) && g.members.every((m) => branchSet.has(m)));
-  const supportMainBranchCount = pillars.filter((p) =>
-    p.hiddenStems.some((hs) => hs.role === 'main' && (hs.element === dm || hs.element === resource))
-  ).length;
   const hasRevealedPowerStem = otherStems.some((p) => p.stemElement === power);
-  const isDominantOneCandidate =
+  const supportPlusOutputPct = pct[dm] + pct[resource] + pct[output];
+  const isPureDominantOne =
     dayMasterSupportRatio > 0.78 &&
     (hasSupportSanHuiOrSanHe || supportMainBranchCount >= 3) &&
     !hasRevealedPowerStem &&
     !isExcessiveResource;
+  const isOutputShiningDominantOne =
+    supportPlusOutputPct >= 92 &&
+    dayMasterSupportRatio >= 0.52 &&
+    monthMainIsDm &&
+    supportMainBranchCount >= 3 &&
+    !hasRevealedPowerStem &&
+    !hasOpposingMainBranch &&
+    pct[power] < 3 &&
+    pct[wealth] < 3 &&
+    !isExcessiveResource;
+  const isDominantOneCandidate = isPureDominantOne || isOutputShiningDominantOne;
 
   if (isFollowCandidate && nonSupportTotal > 0) {
     const sortedNonSupport = [...nonSupportEls].sort((a, b) => raw[b] - raw[a]);
@@ -1569,6 +1618,7 @@ function computeBalanceNeed(
     }
     climateNote = `${specialPattern.labelCn}：${specialPattern.confidenceNote}`;
   } else if (isDominantOneCandidate) {
+    dayMasterStrength = 'very_strong';
     const dominantNames: Record<WuXing, string> = {
       wood: '曲直专旺格',
       fire: '炎上专旺格',
@@ -1576,12 +1626,16 @@ function computeBalanceNeed(
       metal: '从革专旺格',
       water: '润下专旺格',
     };
+    const labelSuffix = isOutputShiningDominantOne && !isPureDominantOne ? '（兼食伤泄秀）' : '';
     specialPattern = {
       type: 'dominant_one',
-      labelCn: dominantNames[dm],
+      labelCn: `${dominantNames[dm]}${labelSuffix}`,
       isQuasiFollow: false,
       dominantElements: [peer, output, resource],
-      confidenceNote: `本局生扶占比达 ${(dayMasterSupportRatio * 100).toFixed(1)}% 且地支成方成势、无透干强官杀逆克，按「${dominantNames[dm]}」顺其专旺之气，喜${WUXING_CN_LABEL[peer]}、${WUXING_CN_LABEL[resource]}及${WUXING_CN_LABEL[output]}泄秀，大忌${WUXING_CN_LABEL[power]}官杀犯旺。`,
+      confidenceNote:
+        isOutputShiningDominantOne && !isPureDominantOne
+          ? `本局月令得禄刃且多支同气，印比与食伤合计占比达 ${supportPlusOutputPct.toFixed(1)}%（财官极微且无实根），按「${dominantNames[dm]}兼食伤泄秀」顺其专旺泄秀之势，喜${WUXING_CN_LABEL[peer]}、${WUXING_CN_LABEL[output]}与${WUXING_CN_LABEL[resource]}，大忌${WUXING_CN_LABEL[power]}官杀逆克犯旺。`
+          : `本局生扶占比达 ${(dayMasterSupportRatio * 100).toFixed(1)}% 且地支成方成势、无透干强官杀逆克，按「${dominantNames[dm]}」顺其专旺之气，喜${WUXING_CN_LABEL[peer]}、${WUXING_CN_LABEL[resource]}及${WUXING_CN_LABEL[output]}泄秀，大忌${WUXING_CN_LABEL[power]}官杀犯旺。`,
     };
     scores[peer] = 0.76;
     scores[output] = 0.72;
@@ -1717,6 +1771,7 @@ function computeBalanceNeed(
     specialPattern,
     tiaoHouReference,
     earthHumidity,
+    isExcessiveResource,
   };
 }
 

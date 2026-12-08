@@ -159,7 +159,8 @@ const NAYIN_BUREAU_BY_PAIR: Readonly<Record<string, { num: 2 | 3 | 4 | 5 | 6; na
 };
 
 /**
- * Standard 《紫微斗数全书》 Ten-Stem SiHua Table: [化禄, 化权, 化科, 化忌]
+ * Modern Zhongzhou / mainstream Three-Harmony Ten-Stem SiHua Table (中州派 / 现代通行十干四化表): [化禄, 化权, 化科, 化忌]
+ * Notably uses 庚：太阳、武曲、太阴、天同 & 壬：天梁、紫微、左辅、武曲.
  */
 const SIHUA_TABLE: Readonly<Record<string, readonly [string, string, string, string]>> = {
   甲: ['廉贞', '破军', '武曲', '太阳'],
@@ -364,6 +365,10 @@ function hourToBranchIndex(hour: number): number {
   return Math.floor(((hour + 1) % 24) / 2);
 }
 
+function formatPalaceName(name: string): string {
+  return name.endsWith('宫') ? name : `${name}宫`;
+}
+
 function resolveSiHuaHits(
   stem: string,
   palaces: readonly ZiWeiPalaceV35[],
@@ -388,10 +393,9 @@ function resolveSiHuaHits(
         : undefined;
     const starCue = starMap[star] ?? '能量聚焦';
     const domain = domainMap[palace.name];
-    const palaceLabel = (name: string) => (name.endsWith('宫') ? name : `${name}宫`);
     const annualPart =
       annualPalace && annualPalace !== palace.name
-        ? `（同时映照流年${palaceLabel(annualPalace)}）`
+        ? `（同时映照流年${formatPalaceName(annualPalace)}）`
         : '';
     return {
       type,
@@ -399,7 +403,7 @@ function resolveSiHuaHits(
       natalPalace: palace.name,
       annualPalace,
       branch: palace.branch,
-      plainMeaning: `${star}${type}入本命${palaceLabel(palace.name)}${annualPart}：在「${domain}」引动${starCue}，${toneMap[type].meaning}。`,
+      plainMeaning: `${star}${type}入本命${formatPalaceName(palace.name)}${annualPart}：在「${domain}」引动${starCue}，${toneMap[type].meaning}。`,
     };
   });
 }
@@ -611,7 +615,7 @@ export function computeZiWeiChart(
 
   return {
     schoolNote:
-      '通行《紫微斗数全书》三合派安星与十干四化（注：与中州派仅个别四化微异；东八区定朔、晚子时独立进次日、流年按正月初一换岁）',
+      '采用现代中州派通行十干四化表（庚：阳武阴同、壬：梁紫左武）与三合安星体系（东八区定朔、晚子时独立进次日、流年按正月初一换岁）',
     lunarDateLabel,
     bureauName: bureau.name,
     bureauNumber: bureau.num,
@@ -623,7 +627,7 @@ export function computeZiWeiChart(
     shenMajorStars,
     palaces: orderedPalaces,
     natalSiHua,
-    sihuaSchool: 'quanshu',
+    sihuaSchool: 'zhongzhou',
     lunarYearGanZhi: `${yearStem}${yearBranch}`,
     lunarBirthYear,
     lateZiAdvanced,
@@ -737,8 +741,8 @@ export function computeZiWeiTransitOverlay(
       fromPalace: entry.hit.natalPalace,
       impactedPalace: oppPalaceObj.name,
       plainMeaning: isNurturing
-        ? `${entry.sourceLabel}${entry.hit.star}化忌落「${entry.hit.natalPalace}宫」并遥冲对宫「${oppPalaceObj.name}宫」的${domainMap[oppPalaceObj.name]}，提示照护者多留意起居冷暖与作息留白。`
-        : `${entry.sourceLabel}${entry.hit.star}化忌落「${entry.hit.natalPalace}宫」并遥冲对宫「${oppPalaceObj.name}宫」的${domainMap[oppPalaceObj.name]}，提示在这条对宫轴线上提前做好细节核查与节奏留白。`,
+        ? `${entry.sourceLabel}${entry.hit.star}化忌落「${formatPalaceName(entry.hit.natalPalace)}」并遥冲对宫「${formatPalaceName(oppPalaceObj.name)}」的${domainMap[oppPalaceObj.name]}，提示照护者多留意起居冷暖与作息留白。`
+        : `${entry.sourceLabel}${entry.hit.star}化忌落「${formatPalaceName(entry.hit.natalPalace)}」并遥冲对宫「${formatPalaceName(oppPalaceObj.name)}」的${domainMap[oppPalaceObj.name]}，提示在这条对宫轴线上提前做好细节核查与节奏留白。`,
     });
   }
 
@@ -785,32 +789,32 @@ export function computeZiWeiTransitOverlay(
       branch: info.branch,
       layers: info.layers,
       polarity,
-      summary: `本命「${palace}宫」同见${info.layers.join('、')}，${moodText}。`,
+      summary: `本命「${formatPalaceName(palace)}」同见${info.layers.join('、')}，${moodText}。`,
     });
   }
 
   const dxPrefix = activeDaXian
-    ? `当前行${activeDaXian.startAge}–${activeDaXian.endAge}岁「${activeDaXian.ganZhi}大限」落本命${activeDaXian.natalPalaceName}宫；`
+    ? `当前行${activeDaXian.startAge}–${activeDaXian.endAge}岁「${activeDaXian.ganZhi}大限」落本命${formatPalaceName(activeDaXian.natalPalaceName)}；`
     : '';
   const luText = annLu
-    ? `流年${annLu.star}化禄照亮本命「${annLu.natalPalace}宫」的${domainMap[annLu.natalPalace]}`
+    ? `流年${annLu.star}化禄照亮本命「${formatPalaceName(annLu.natalPalace)}」的${domainMap[annLu.natalPalace]}`
     : '';
-  const quanText = annQuan ? `、${annQuan.star}化权赋能「${annQuan.natalPalace}宫」` : '';
+  const quanText = annQuan ? `、${annQuan.star}化权赋能「${formatPalaceName(annQuan.natalPalace)}」` : '';
   const jiText = annJi
     ? isNurturing
-      ? `；同时${annJi.star}化忌落在「${annJi.natalPalace}宫」，提示照护者在${domainMap[annJi.natalPalace]}上多加细心照看、放慢节奏。`
-      : `；同时${annJi.star}化忌落在「${annJi.natalPalace}宫」，提示你在${domainMap[annJi.natalPalace]}上多做核实、少凭执念硬扛。`
+      ? `；同时${annJi.star}化忌落在「${formatPalaceName(annJi.natalPalace)}」，提示照护者在${domainMap[annJi.natalPalace]}上多加细心照看、放慢节奏。`
+      : `；同时${annJi.star}化忌落在「${formatPalaceName(annJi.natalPalace)}」，提示你在${domainMap[annJi.natalPalace]}上多做核实、少凭执念硬扛。`
     : '。';
   const monText =
     monLu && monJi
       ? isNurturing
-        ? `细看「${period.liuyue.ganZhi}流月」，${monLu.star}化禄温和滋养「${monLu.natalPalace}宫」，${monJi.star}化忌则提醒「${monJi.natalPalace}宫」放缓节拍、多给安稳休养。`
-        : `细看「${period.liuyue.ganZhi}流月」，${monLu.star}化禄引动「${monLu.natalPalace}宫」作为近期突破口，${monJi.star}化忌则提醒「${monJi.natalPalace}宫」放缓节奏留白。`
+        ? `细看「${period.liuyue.ganZhi}流月」，${monLu.star}化禄温和滋养「${formatPalaceName(monLu.natalPalace)}」，${monJi.star}化忌则提醒「${formatPalaceName(monJi.natalPalace)}」放缓节拍、多给安稳休养。`
+        : `细看「${period.liuyue.ganZhi}流月」，${monLu.star}化禄引动「${formatPalaceName(monLu.natalPalace)}」作为近期突破口，${monJi.star}化忌则提醒「${formatPalaceName(monJi.natalPalace)}」放缓节奏留白。`
       : '';
   const stackText =
     stackedResonances.length > 0 ? `三层叠宫提示：${stackedResonances[0]!.summary}` : '';
 
-  const summaryNarrative = `本命${chart.bureauName}、${chart.mingMajorStars.join('·')}守命；${dxPrefix}${effectiveLiunian.ganZhi}流年命宫走入本命「${annualMingPalace.name}宫」（主星${liunianMingStars.join('·')}），${luText}${quanText}${jiText}${monText}${stackText}`;
+  const summaryNarrative = `本命${chart.bureauName}、${chart.mingMajorStars.join('·')}守命；${dxPrefix}${effectiveLiunian.ganZhi}流年命宫走入本命「${formatPalaceName(annualMingPalace.name)}」（主星${liunianMingStars.join('·')}），${luText}${quanText}${jiText}${monText}${stackText}`;
 
   return {
     liunianGanZhi: effectiveLiunian.ganZhi,

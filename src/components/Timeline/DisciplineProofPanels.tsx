@@ -35,6 +35,9 @@ const PERIOD_CN_MAP: Record<XuanKongStarNumber, string> = {
   9: '九',
 };
 
+const formatPalaceName = (palace: string): string =>
+  palace.endsWith('宫') ? palace : `${palace}宫`;
+
 export const XuanKongNinePalacePanel: React.FC<{
   xuankong: XuanKongOverlayV4;
   panelId?: string;
@@ -423,10 +426,10 @@ export const DisciplineProofStrip: React.FC<{
           </div>
           <div className="rhythm-ziwei-annual-bar">
             <span>
-              流年命宫走入本命 <strong>「{ziweiOverlay.liunianMingNatalPalace}宫」</strong>（
+              流年命宫走入本命 <strong>「{formatPalaceName(ziweiOverlay.liunianMingNatalPalace)}」</strong>（
               {ziweiOverlay.liunianMingBranch}宫 · 主星 {ziweiOverlay.liunianMingStars.join('·')}）
               {ziweiOverlay.activeDaXian
-                ? ` · 当前行 ${ziweiOverlay.activeDaXian.startAge}–${ziweiOverlay.activeDaXian.endAge}岁「${ziweiOverlay.activeDaXian.ganZhi}大限」落${ziweiOverlay.activeDaXian.natalPalaceName}宫`
+                ? ` · 当前行 ${ziweiOverlay.activeDaXian.startAge}–${ziweiOverlay.activeDaXian.endAge}岁「${ziweiOverlay.activeDaXian.ganZhi}大限」落${formatPalaceName(ziweiOverlay.activeDaXian.natalPalaceName)}`
                 : ''}
             </span>
           </div>
@@ -442,7 +445,7 @@ export const DisciplineProofStrip: React.FC<{
                       {h.star}
                       {h.type}
                     </em>
-                    <span>入{h.natalPalace}宫</span>
+                    <span>入{formatPalaceName(h.natalPalace)}</span>
                   </span>
                 ))}
               </div>
@@ -461,7 +464,7 @@ export const DisciplineProofStrip: React.FC<{
                       {h.type}
                     </span>
                     <span className="rhythm-sihua-palace">
-                      入本命{h.natalPalace}宫
+                      入本命{formatPalaceName(h.natalPalace)}
                       {h.annualPalace && h.annualPalace !== h.natalPalace
                         ? ` / 流年${h.annualPalace}`
                         : ''}
@@ -481,7 +484,7 @@ export const DisciplineProofStrip: React.FC<{
                     {h.star}
                     {h.type}
                   </em>
-                  <span>入{h.natalPalace}宫</span>
+                  <span>入{formatPalaceName(h.natalPalace)}</span>
                 </span>
               ))}
             </div>
@@ -494,7 +497,7 @@ export const DisciplineProofStrip: React.FC<{
                   className={`rhythm-hit-row tone-${sr.polarity === 'tension' ? 'tension' : sr.polarity === 'flow' ? 'flow' : 'catalyst'}`}
                 >
                   <span className="rhythm-hit-badge">
-                    三层叠宫·{sr.palace}宫
+                    三层叠宫·{formatPalaceName(sr.palace)}
                   </span>
                   <span>{sr.summary}</span>
                 </div>

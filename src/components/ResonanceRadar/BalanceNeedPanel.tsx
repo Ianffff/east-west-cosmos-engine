@@ -47,6 +47,10 @@ export const BalanceNeedPanel: React.FC<BalanceNeedPanelProps> = ({
   const specialPattern = balanceNeed.specialPattern;
   const isSpecialChart = Boolean(specialPattern && specialPattern.type !== 'regular');
 
+  const strengthDisplayLabel = balanceNeed.isExcessiveResource
+    ? '印重埋身（宜泄耗疏通）'
+    : STRENGTH_LABELS[balanceNeed.dayMasterStrength];
+
   const guardrailReason = (() => {
     if (!rejectedMeta) return '';
     if (isSpecialChart && specialPattern) {
@@ -58,7 +62,7 @@ export const BalanceNeedPanel: React.FC<BalanceNeedPanelProps> = ({
     if (balanceNeed.seasonalClimate === 'cold_wet') {
       return `当前寒湿水旺格局下，盲目补足「${rejectedMeta.cn}」易加重阴寒滞重（如水冷金寒之局寒金再生冻水）`;
     }
-    return `结合日主强弱（${STRENGTH_LABELS[balanceNeed.dayMasterStrength]}）与气候状态后，补足「${rejectedMeta.cn}」会打破原局扶抑与调候平衡`;
+    return `结合日主强弱（${strengthDisplayLabel}）与气候状态后，补足「${rejectedMeta.cn}」会打破原局扶抑与调候平衡`;
   })();
 
   return (
@@ -85,7 +89,7 @@ export const BalanceNeedPanel: React.FC<BalanceNeedPanelProps> = ({
           <div className="climate-metric-box">
             <span className="climate-metric-label">日主强弱判定</span>
             <span className="climate-metric-val">
-              {STRENGTH_LABELS[balanceNeed.dayMasterStrength]}
+              {strengthDisplayLabel}
             </span>
             <span className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
               生扶占比 (印+比，不含日干): {(balanceNeed.dayMasterSupportRatio * 100).toFixed(1)}%

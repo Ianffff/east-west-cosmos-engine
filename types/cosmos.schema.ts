@@ -561,6 +561,8 @@ export interface BalanceNeedProfile {
   tiaoHouReference?: BaZiTiaoHouReference;
   /** V5.0 earth humidity diagnostic separating wet earth (辰/丑) vs dry earth (未/戌) */
   earthHumidity?: 'wet' | 'dry' | 'mixed';
+  /** V5.0 excessive-resource burying Day Master diagnostic (印重埋身, e.g. 厚土埋金) */
+  isExcessiveResource?: boolean;
 }
 
 export interface WholeSignHouseEntry {

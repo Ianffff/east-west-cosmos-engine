@@ -1340,14 +1340,16 @@ export function computePersonalNatalProfileV4(
     careerLever = `善用组织资源、业绩数据与向上管理（${careerLead.careerTone}），把个人专业交付精准对齐到老板/客户的营收指标上。`;
     careerWatch = `防因顾忌规则过多而错过独立拓盘的窗口；每半年为自己打造 1 项可带走的个人核心资产（人脉、案例或方法论）。`;
   } else {
-    careerArchetype = tenGods.七杀 >= 1 ? '独立攻坚 · 自主开局' : '纵深沉淀 · 厚积薄发';
+    // P2-4: Only treat 七杀 as prominent career archetype when revealed in heavenly stems or Month-branch main Qi (not hidden residual Qi)
+    const hasProminentQiSha = isRevealedOrMonth('七杀');
+    careerArchetype = hasProminentQiSha ? '独立攻坚 · 自主开局' : '纵深沉淀 · 厚积薄发';
     careerPatternNote = `${dmInfo.careerDrive}，以「${classicalPatternName}（月柱${bazi.pillars.month.ganZhi}）」为事业底盘`;
     careerLever = `紧扣官禄宫「${starsLabel(zwCareer)}」（${careerLead.careerTone}），土星落第${satQ?.houseNumber ?? 10}宫提示“前期慢热、后期稳赢”，死磕 1 条高复利赛道最能拉开身位。`;
     careerWatch = zwCareerJi
       ? `官禄宫「${starsLabel(zwCareer)}」带化忌且土星落第${satQ?.houseNumber ?? 10}宫，推进「${classicalPatternName}」主线时易因过度完美主义拖慢节奏，关键节点先交付 80 分可用版再迭代。`
       : westernAspects.sunSaturnHard
         ? `本命日土硬相位叠加「${classicalPatternName}」格局，职场前期易背负过重自我苛求；定期复盘阶段成果，别把外部反馈延迟误判为能力不足。`
-        : tenGods.七杀 >= 1
+        : hasProminentQiSha
           ? `「${classicalPatternName}」配官禄「${starsLabel(zwCareer)}」行动力锐利，但忌同时铺开多条高耗能战线；每季度锁死 1 个真正抬高身价的硬结果最划算。`
           : `「${classicalPatternName}」配土星落第${satQ?.houseNumber ?? 10}宫，偏重稳扎稳打却易在窗口期犹豫观望；主动对外展示「${starsLabel(zwCareer)}」成果，能更快拿到关键资源。`;
   }
@@ -1506,9 +1508,13 @@ export function computePersonalNatalProfileV4(
   const top1 = sortedByScore[0]!;
   const top2 = sortedByScore[1]!;
 
+  const strengthHeaderLabel = balanceNeed.isExcessiveResource
+    ? '印重埋身（宜泄耗疏通）'
+    : STRENGTH_CN[balanceNeed.dayMasterStrength];
+
   const identity: NatalIdentityCardV4 = {
     dayMasterLabel: `${dmStem}${dmElCn}日主 · ${classicalPatternName}`,
-    strengthAndClimateLabel: `${STRENGTH_CN[balanceNeed.dayMasterStrength]} · ${climateLabel}（${favCue}）`,
+    strengthAndClimateLabel: `${strengthHeaderLabel} · ${climateLabel}（${favCue}）`,
     ziweiCoreLabel: `${starsLabel(zwMing)}守命 · ${ziwei.bureauName} · 身宫在${ziwei.shenPalaceName}`,
     westernBigThreeLabel: `${sunInfo.short}日 · ${moonInfo.short}月 · ${ascInfo.short}升`,
     personalKuaLabel: `${kua.kuaNumber} 命卦（${kua.group === 'east_four' ? '东四命' : '西四命'}）`,

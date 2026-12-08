@@ -258,32 +258,35 @@ export function extractDisciplineVotesV4(
     return fallback;
   };
 
-  // 1. BaZi Ten Gods & Branch Interactions (bazi — natal personalized channel)
+  // 1. BaZi Ten Gods & Branch Interactions (bazi — natal personalized channel, capped to 1–2 highest-conviction domains)
+  const baziCandidates: ConvergenceVoteV4[] = [];
   const baziFlowDefault: VotePolarityV4 =
     easternStance === 'strained' ? 'tension_calibration' : 'catalytic_flow';
   const lyGod = baziDynamics.periodTenGods.liuyueStemGod;
   const lnGod = baziDynamics.periodTenGods.liunianStemGod;
   const lyDomain = TENGOD_TO_DOMAIN[lyGod];
-  votes.push({
+  const hasBaziStructuralHits = baziDynamics.interactions.length > 0;
+
+  baziCandidates.push({
     channel: 'bazi',
     channelCn: '八字十神',
     traditionAxis: 'east_destiny',
     domain: lyDomain,
     polarity: resolveTenGodPolarity(lyGod, baziFlowDefault),
-    strength: 0.72,
+    strength: hasBaziStructuralHits ? 0.72 : 0.66,
     weight: CHANNEL_WEIGHT.bazi,
     badgeText: `八字·${lyGod}当令`,
     evidenceBrief: `流月${baziDynamics.periodTenGods.liuyueLabel}（${lyGod}）主事`,
   });
 
-  if (TENGOD_TO_DOMAIN[lnGod] !== lyDomain) {
-    votes.push({
+  if (hasBaziStructuralHits && TENGOD_TO_DOMAIN[lnGod] !== lyDomain) {
+    baziCandidates.push({
       channel: 'bazi',
       channelCn: '八字十神',
       traditionAxis: 'east_destiny',
       domain: TENGOD_TO_DOMAIN[lnGod],
       polarity: resolveTenGodPolarity(lnGod, baziFlowDefault),
-      strength: 0.62,
+      strength: 0.58,
       weight: CHANNEL_WEIGHT.bazi,
       badgeText: `八字·流年${lnGod}`,
       evidenceBrief: `流年${baziDynamics.periodTenGods.liunianLabel}透${lnGod}`,
@@ -306,7 +309,7 @@ export function extractDisciplineVotesV4(
       hitDomain = 'wellbeing';
     }
     const pol: VotePolarityV4 = hit.tone === 'tension' ? 'tension_calibration' : 'catalytic_flow';
-    votes.push({
+    baziCandidates.push({
       channel: 'bazi',
       channelCn: '八字十神',
       traditionAxis: 'east_destiny',
@@ -324,16 +327,19 @@ export function extractDisciplineVotesV4(
     });
   }
 
-  // Twelve Life Stage 休整位 -> Wellbeing calibration signal (only when monthly branch is genuinely in 病/死/墓/绝)
+  // Twelve Life Stage 休整位 -> Wellbeing calibration signal (only when monthly branch is in 病/死/墓/绝 AND strained/tense)
   const restStages = new Set(['病', '死', '墓', '绝']);
-  if (restStages.has(baziDynamics.periodTenGods.liuyueLifeStage)) {
-    votes.push({
+  if (
+    restStages.has(baziDynamics.periodTenGods.liuyueLifeStage) &&
+    (easternStance === 'strained' || baziDynamics.interactions.some((h) => h.tone === 'tension'))
+  ) {
+    baziCandidates.push({
       channel: 'bazi',
       channelCn: '八字十神',
       traditionAxis: 'east_destiny',
       domain: 'wellbeing',
       polarity: 'tension_calibration',
-      strength: 0.76,
+      strength: 0.74,
       weight: CHANNEL_WEIGHT.bazi,
       badgeText: `八字·长生${baziDynamics.periodTenGods.liuyueLifeStage}位`,
       evidenceBrief: '日主行至静潜蓄能位，宜留白护续航',
@@ -350,7 +356,7 @@ export function extractDisciplineVotesV4(
   );
   const lyBranch = baziDynamics.periodTenGods.liuyueLabel[1] ?? '';
   if (personalYiMaSet.has(lyBranch)) {
-    votes.push({
+    baziCandidates.push({
       channel: 'bazi',
       channelCn: '八字十神',
       traditionAxis: 'east_destiny',
@@ -363,6 +369,28 @@ export function extractDisciplineVotesV4(
         ? '流月引动本命驿马，适合天气晴朗时短途户外见光，外出留足吃睡缓冲'
         : '流月引动本命驿马，利于换场调研与梳理出行排期',
     });
+  }
+
+  // P1-4: Deduplicate BaZi by (domain, polarity) and cap strictly to top 1–2 dominant domains (no carpet voting)
+  const baziDedup = new Map<string, ConvergenceVoteV4>();
+  for (const bv of baziCandidates) {
+    const key = `${bv.domain}:${bv.polarity}`;
+    const prev = baziDedup.get(key);
+    if (!prev || bv.strength > prev.strength) baziDedup.set(key, bv);
+  }
+  const baziDomainRank = new Map<FocusDomainId, number>();
+  for (const bv of baziDedup.values()) {
+    baziDomainRank.set(bv.domain, Math.max(baziDomainRank.get(bv.domain) ?? 0, bv.strength));
+  }
+  const maxBaziDomains = hasBaziStructuralHits ? 2 : 1;
+  const topBaziDomains = new Set(
+    [...baziDomainRank.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, maxBaziDomains)
+      .map(([dom]) => dom),
+  );
+  for (const bv of baziDedup.values()) {
+    if (topBaziDomains.has(bv.domain)) votes.push(bv);
   }
 
   // 2. Zi Wei Dou Shu (ziwei — focused high-conviction votes, capped to prevent blanket flooding)
@@ -410,6 +438,8 @@ export function extractDisciplineVotesV4(
     }
   }
 
+  const formatPalaceName = (palace: string) => (palace.endsWith('宫') ? palace : `${palace}宫`);
+
   // 2b. Annual SiHua: always emit 化禄 & 化忌; emit 化权 only for core palaces
   for (const h of ziweiOverlay.annualSiHua) {
     if (h.type === '化科') continue;
@@ -425,13 +455,14 @@ export function extractDisciplineVotesV4(
       strength: h.type === '化禄' || h.type === '化忌' ? 0.84 : 0.74,
       weight: CHANNEL_WEIGHT.ziwei,
       badgeText: `紫微·${h.star}${h.type}入${h.natalPalace}`,
-      evidenceBrief: `流年${h.star}${h.type}照入本命${h.natalPalace}宫`,
+      evidenceBrief: `流年${h.star}${h.type}照入本命${formatPalaceName(h.natalPalace)}`,
     });
   }
 
-  // 2c. Monthly SiHua: strictly 化禄 & 化忌 only (eliminates 11-vote carpet bombing)
+  // 2c. Monthly SiHua: strictly 化禄 & 化忌 on core palaces only (prevents multi-domain flooding)
   for (const h of ziweiOverlay.monthlySiHua) {
     if (h.type !== '化禄' && h.type !== '化忌') continue;
+    if (!corePalaces.has(h.natalPalace)) continue;
     const dom = ZIWEI_PALACE_TO_DOMAIN[h.natalPalace];
     const pol: VotePolarityV4 = h.type === '化忌' ? 'tension_calibration' : 'catalytic_flow';
     ziweiCandidates.push({
@@ -440,10 +471,10 @@ export function extractDisciplineVotesV4(
       traditionAxis: 'east_destiny',
       domain: dom,
       polarity: pol,
-      strength: 0.78,
+      strength: 0.76,
       weight: CHANNEL_WEIGHT.ziwei,
       badgeText: `紫微·流月${h.star}${h.type}`,
-      evidenceBrief: `流月${h.star}${h.type}照入本命${h.natalPalace}宫`,
+      evidenceBrief: `流月${h.star}${h.type}照入本命${formatPalaceName(h.natalPalace)}`,
     });
   }
 
@@ -465,7 +496,7 @@ export function extractDisciplineVotesV4(
     });
   }
 
-  // Deduplicate ZiWei by (domain, polarity) and cap to top 5 focused high-conviction votes (<= 6)
+  // Deduplicate ZiWei by (domain, polarity) and focus on top <= 2 highest-conviction domains (preserving intra-domain 禄忌交战)
   const zwDedup = new Map<string, ConvergenceVoteV4>();
   for (const z of ziweiCandidates) {
     const key = `${z.domain}:${z.polarity}`;
@@ -474,9 +505,20 @@ export function extractDisciplineVotesV4(
       zwDedup.set(key, z);
     }
   }
+  const zwDomainRank = new Map<FocusDomainId, number>();
+  for (const z of zwDedup.values()) {
+    zwDomainRank.set(z.domain, Math.max(zwDomainRank.get(z.domain) ?? 0, z.strength));
+  }
+  const topZwDomains = new Set(
+    [...zwDomainRank.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 2)
+      .map(([dom]) => dom),
+  );
   const focusedZiWei = [...zwDedup.values()]
+    .filter((z) => topZwDomains.has(z.domain))
     .sort((a, b) => b.strength - a.strength)
-    .slice(0, 5);
+    .slice(0, 4);
   votes.push(...focusedZiWei);
 
   // 3. Western Astrology Whole-Sign 12 Houses & Transit Dynamics (astro — natal personalized channel)
@@ -517,9 +559,9 @@ export function extractDisciplineVotesV4(
     evidenceBrief: xuankongOverlay.quickGlanceLine,
   });
 
-  // Cross-domain star combos only fire when anchored in a personalized Kua palace, center palace, or high-conviction active/warning palace
+  // P1-1: Align XuanKong palace.score thresholds strictly to xuankongEngine [-2.0, +2.5] scale (favorable_active >= 0.38)
   const isHighConvictionPalace = (p: XuanKongOverlayV4['palaces'][number]) =>
-    p.isPersonalKuaMatch || p.palaceNumber === 5 || (p.state === 'favorable_active' && p.score >= 76);
+    p.isPersonalKuaMatch || p.palaceNumber === 5 || (p.state === 'favorable_active' && p.score >= 0.55);
 
   const hasOneFour = xuankongOverlay.palaces.some(
     (p) => isHighConvictionPalace(p) && p.comboLabel?.includes('一四同宫'),
@@ -545,7 +587,7 @@ export function extractDisciplineVotesV4(
     (p) =>
       p.isPersonalKuaMatch &&
       p.state === 'favorable_active' &&
-      p.score >= 72 &&
+      p.score >= 0.38 &&
       p.annualStar !== 5 &&
       p.monthlyStar !== 5 &&
       (p.annualStar === 9 || p.monthlyStar === 9),
@@ -554,7 +596,7 @@ export function extractDisciplineVotesV4(
     (p) =>
       p.isPersonalKuaMatch &&
       p.state === 'favorable_active' &&
-      p.score >= 72 &&
+      p.score >= 0.38 &&
       p.annualStar !== 5 &&
       p.monthlyStar !== 5 &&
       (p.annualStar === 1 || p.monthlyStar === 1),
@@ -655,16 +697,18 @@ export function extractDisciplineVotesV4(
     });
   }
 
-  // 5. I-Ching Later-Heaven Bagua (bagua — w = 0.70 seasonal posture)
+  // 5. I-Ching Later-Heaven Bagua (bagua — w = 0.70 seasonal posture; only crosses 0.55 gate when backed by structural hits)
   const bg = BAGUA_TO_DOMAINS[baguaPrimary];
   const bgCue = isNurturing ? NURTURING_BAGUA_CUE[baguaPrimary] : bg.cue;
+  const hasActiveEastTrigger =
+    hasBaziStructuralHits || (ziweiOverlay.stackedResonances?.length ?? 0) > 0;
   votes.push({
     channel: 'bagua',
     channelCn: '易学八卦',
     traditionAxis: 'east_spacetime',
     domain: bg.domain,
     polarity: bg.polarity,
-    strength: 0.72,
+    strength: hasActiveEastTrigger ? 0.68 : 0.52,
     weight: CHANNEL_WEIGHT.bagua,
     badgeText: bgCue,
     evidenceBrief: `当令「${bgCue}」节律`,
@@ -796,14 +840,22 @@ export function computeMultiDisciplineConvergence(
 
     // 3. Three-axis transparent score capped strictly at 99 (preserving 1% human agency)
     const sMass = 72 * Math.min(1, wTotal / 3.6);
-    const sPol = coherence >= 0.55 ? 16 * coherence : channelCount >= 3 ? 8 : 0;
+    const sPol =
+      hasIntraChannelDialectic && natalChannelCount >= 3
+        ? 16
+        : coherence >= 0.55
+          ? 16 * coherence
+          : channelCount >= 3
+            ? 8
+            : 0;
     const sOrtho = 4 * axes.size;
     const score = Math.min(99, Math.round(sMass + sPol + sOrtho));
     domainScores[domain] = score;
 
     const sortedVotes = [...domainVotes].sort((a, b) => b.weight * b.strength - a.weight * a.strength);
     const meta = FOCUS_DOMAIN_META[domain];
-    const isCoreConsensus = channelCount >= 3 && natalChannelCount >= 2 && score >= 60;
+    // P1-4: Raised high-conviction core-consensus gate (N >= 3 AND natal >= 2 AND score >= 72)
+    const isCoreConsensus = channelCount >= 3 && natalChannelCount >= 2 && score >= 72;
 
     // 4. Hard High-Convergence Gate (Anti-Collinearity: N >= 3 AND natal >= 2 AND score >= 60)
     if (isCoreConsensus) {
