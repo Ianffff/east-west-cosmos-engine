@@ -95,11 +95,18 @@ export function buildSharePosterModel(
   bundle: CosmosClientBundle,
   options: { shareUrl?: string } = {},
 ): SharePosterModel {
-  const { snapshot, lifeFireV3, natalProfileV4, rhythmV3 } = bundle;
+  const { snapshot, lifeFireV3, natalProfileV4, rhythmV3, lifelongCurveV52 } = bundle;
   const lifeStage = rhythmV3.observationGuard?.lifeStage ?? 'adult';
-  const isNurturing = lifeStage === 'infant_child';
+  const minorSubStage = rhythmV3.observationGuard?.minorSubStage;
+  const isYouthWindow = minorSubStage === 'youth_study';
+  const isNurturingWindow = lifeStage === 'infant_child' && !isYouthWindow;
+  // P2-1: Portrait & Top-2 Strengths reflect the person's actual present age (never flip adult to baby on birth-year drill-down)
+  const isNatalChild =
+    lifelongCurveV52?.currentAgeIndex !== null && lifelongCurveV52?.currentAgeIndex !== undefined
+      ? lifelongCurveV52.currentAgeIndex < 12
+      : isNurturingWindow;
   const plainPortrait = buildPlainLifeFirePortrait(snapshot, lifeFireV3, natalProfileV4, {
-    isNurturing,
+    isNurturing: isNatalChild,
   });
 
   const topStrengths: SharePosterStrengthItem[] = natalProfileV4.topStrengthIds
@@ -107,7 +114,7 @@ export function buildSharePosterModel(
     .map((id) => natalProfileV4.dimensions.find((d) => d.id === id))
     .filter((d): d is NonNullable<typeof d> => Boolean(d))
     .map((d) => {
-      if (isNurturing) {
+      if (isNatalChild) {
         const safe = NURTURING_DIM_TITLES[d.id];
         return {
           titleCn: safe?.titleCn ?? d.titleCn,
@@ -134,6 +141,38 @@ export function buildSharePosterModel(
       : peakWin.fullSpanLabel
     : '平稳静观期';
 
+  // P1-4: Accurately label drilled past/future years (e.g. "2052年最值得关注的关键期") instead of mislabeling as "今年"
+  const realCurrentYear =
+    lifelongCurveV52?.currentAgeIndex !== null && lifelongCurveV52?.currentAgeIndex !== undefined
+      ? lifelongCurveV52.birthBaziYear + lifelongCurveV52.currentAgeIndex
+      : new Date().getUTCFullYear();
+  const birthYear = snapshot.layer1.input.year;
+  const drilledNonBirthYear =
+    bundle.focusedCalendarYear !== null &&
+    bundle.focusedCalendarYear !== birthYear &&
+    bundle.focusedCalendarYear !== realCurrentYear
+      ? bundle.focusedCalendarYear
+      : null;
+
+  let peakWindowLabel: string;
+  if (lifeStage === 'pre_birth') {
+    peakWindowLabel = '纯粹天象背景参考';
+  } else if (bundle.transitMode === 'birth_year') {
+    peakWindowLabel = '出生首年重点照护期';
+  } else if (drilledNonBirthYear !== null) {
+    peakWindowLabel = isYouthWindow
+      ? `${drilledNonBirthYear}年最值得关注的成长关键期`
+      : isNurturingWindow
+        ? `${drilledNonBirthYear}年年度照护重点期`
+        : `${drilledNonBirthYear}年最值得关注的关键期`;
+  } else if (isYouthWindow) {
+    peakWindowLabel = '今年最值得关注的成长关键期';
+  } else if (isNurturingWindow) {
+    peakWindowLabel = '年度照护重点期';
+  } else {
+    peakWindowLabel = '今年最值得关注的关键期';
+  }
+
   const qrUrl = sanitizePublicShareUrl(options.shareUrl);
   const displayHost = qrUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
 
@@ -149,12 +188,7 @@ export function buildSharePosterModel(
     secondaryElement: lifeFireV3.secondaryElement,
     weights: { ...lifeFireV3.weights },
     topStrengths,
-    peakWindowLabel:
-      lifeStage === 'pre_birth'
-        ? '纯粹天象背景参考'
-        : isNurturing
-          ? '年度照护重点期'
-          : '今年最值得关注的关键期',
+    peakWindowLabel,
     peakWindowSpan: safeWindowSpan,
     peakWindowHeadline:
       lifeStage === 'pre_birth'
@@ -162,16 +196,11 @@ export function buildSharePosterModel(
         : peakWin
           ? toPlainWindowHook(peakWin.hookTitle)
           : '平稳蓄能 · 节奏自主',
+    // P1-4: 100% reuse page classifyPlainWindowStance(peakWin) — NEVER override yellow breakthrough to orange!
     peakWindowStatusLabel:
       lifeStage === 'pre_birth'
         ? '纯天象静观期'
-        : peakStance?.key === 'breakthrough' &&
-            peakWin &&
-            /警惕|承压|校准|检修|暗礁/.test(peakWin.hookTitle)
-          ? isNurturing
-            ? '🟠 多休息护作息'
-            : '🟠 减速避坑期'
-          : (peakStance?.badge ?? '🟢 顺风机会期'),
+        : (peakStance?.badge ?? '🟢 顺风机会期'),
     peakWindowScore: lifeStage === 'pre_birth' ? null : (peakWin?.personalRelevanceScore ?? null),
     peakFocusText:
       lifeStage === 'pre_birth' || !peakWin
@@ -517,10 +546,16 @@ export function renderCosmosPosterToCanvas(
   const winY = 1442;
   const winH = 182;
   const isCautionPoster = Boolean(
-    model.peakWindowStatusLabel?.includes('避坑') || model.peakWindowStatusLabel?.includes('休息'),
+    model.peakWindowStatusLabel?.includes('🟠') ||
+      model.peakWindowStatusLabel?.includes('避坑') ||
+      model.peakWindowStatusLabel?.includes('休息') ||
+      model.peakWindowStatusLabel?.includes('减负'),
   );
   const isBreakthroughPoster = Boolean(
-    model.peakWindowStatusLabel?.includes('破局') || model.peakWindowStatusLabel?.includes('过渡'),
+    model.peakWindowStatusLabel?.includes('🟡') ||
+      model.peakWindowStatusLabel?.includes('破局') ||
+      model.peakWindowStatusLabel?.includes('过渡') ||
+      model.peakWindowStatusLabel?.includes('磨合'),
   );
   ctx.fillStyle = 'rgba(16, 22, 31, 0.92)';
   ctx.strokeStyle = isCautionPoster

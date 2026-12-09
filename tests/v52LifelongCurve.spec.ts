@@ -4,11 +4,16 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/App';
+import { LifeFireSection } from '../src/components/LifeFire/LifeFireSection';
+import { LifelongCurvePanel } from '../src/components/Timeline/LifelongCurvePanel';
+import { RhythmTimelineSection } from '../src/components/Timeline/RhythmTimelineSection';
 import {
   computeLifelongCurveV52,
   reconcileMacroYearWithMicroWindows,
 } from '../src/engine/lifelongCurveEngine';
 import { BIRTH_PRESETS, computeCosmosClientBundle } from '../src/ui/cosmosClient';
+import { classifyPlainWindowStance } from '../src/ui/plainLanguage';
+import { buildSharePosterModel } from '../src/ui/sharePoster';
 import type {
   BirthInput,
   LifelongYearNode,
@@ -386,5 +391,244 @@ describe('V5.2 Lifelong Curve (0–85 Years Macro Waveform & Year Drill-Down): T
     const proText = proHtml.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
     expect(proText).toContain('一生波段');
     expect(proText).toMatch(/八字大运|大限轨/);
+  });
+});
+
+const CASE_1975_MALE: BirthInput = {
+  year: 1975,
+  month: 4,
+  day: 12,
+  hour: 9,
+  minute: 30,
+  second: 0,
+  latitude: 39.9042,
+  longitude: 116.4074,
+  locationName: '中国 · 北京',
+  gender: 'male',
+  ziHourSect: 2,
+  ianaTimezoneOverride: 'Asia/Shanghai',
+};
+
+const CASE_2026_1201: BirthInput = {
+  year: 2026,
+  month: 12,
+  day: 1,
+  hour: 10,
+  minute: 0,
+  second: 0,
+  latitude: 39.9042,
+  longitude: 116.4074,
+  locationName: '中国 · 北京',
+  gender: 'female',
+  ziHourSect: 2,
+  ianaTimezoneOverride: 'Asia/Shanghai',
+};
+
+describe('V5.2 Three-Party Audit Patch: 4 P1 + 5 P2 Regressions', () => {
+  it('P1-1: guarantees 0-age overlap between goldenBands and turningBands and caps every band span <= 16 years across T1–T6 & 1975 Male', () => {
+    const cases = [
+      BEIJING_1988_F,
+      BEIJING_1988_M,
+      CASE_1998_FOLLOW,
+      CASE_1978_FOUR_WU,
+      CASE_1991_QUASI_FOLLOW,
+      CASE_2026_NEWBORN,
+      CASE_1900_EARLY,
+      CASE_2090_FUTURE,
+      CASE_1975_MALE,
+    ];
+
+    for (const inp of cases) {
+      const curve = computeCosmosClientBundle(inp, { referenceUtcIso: REF_2026 }).lifelongCurveV52;
+      const goldenAges = new Set<number>();
+      for (const g of curve.goldenBands) {
+        const span = g.endAge - g.startAge + 1;
+        expect(span).toBeLessThanOrEqual(16);
+        for (let a = g.startAge; a <= g.endAge; a += 1) {
+          goldenAges.add(a);
+        }
+      }
+      for (const t of curve.turningBands) {
+        const span = t.endAge - t.startAge + 1;
+        expect(span).toBeLessThanOrEqual(16);
+        for (let a = t.startAge; a <= t.endAge; a += 1) {
+          expect(goldenAges.has(a)).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('P1-2: uses youth_study (12–16 yrs) academic/growth micro-window copy for 2026-12-01 drilled into 2038–2042 with ZERO infant feeding/toy words & ZERO adult workplace words', () => {
+    const FORBIDDEN_INFANT_WORDS = /规律喂养|喂养|绘本|熟悉的玩具|玩具|早教|拍嗝|趴卧|午睡|抱抱/;
+    const FORBIDDEN_ADULT_WORK_WORDS = /职场|求职|升职|加薪|跳槽|融资|商业|客户|报价|签约|主业/;
+
+    for (const year of [2038, 2041, 2042]) {
+      const b = computeCosmosClientBundle(CASE_2026_1201, {
+        referenceUtcIso: REF_2026,
+        focusedCalendarYear: year,
+      });
+      expect(b.rhythmV3.windows.length).toBeGreaterThan(0);
+
+      for (const w of b.rhythmV3.windows) {
+        expect(w.minorSubStage).toBe('youth_study');
+        const allText = [
+          w.hookTitle,
+          w.headline,
+          w.oneLineVerdict,
+          ...w.doList,
+          ...w.avoidList,
+          ...w.energyList,
+          w.synthesisV35?.runningPanorama ?? '',
+          w.synthesisV35?.convergence?.primaryFocus?.oneLineTakeaway ?? '',
+          w.synthesisV35?.convergence?.unifiedConsensusSummary ?? '',
+        ].join(' ');
+        expect(allText).not.toMatch(FORBIDDEN_INFANT_WORDS);
+        expect(allText).not.toMatch(FORBIDDEN_ADULT_WORK_WORDS);
+      }
+
+      // Check both Simple and Pro SSR rendering of RhythmTimelineSection for 2041 (age 15)
+      if (year === 2041) {
+        const simpleHtml = renderToStaticMarkup(
+          createElement(RhythmTimelineSection, {
+            snapshot: b.snapshot,
+            rhythm: b.rhythmV3,
+            referenceUtcIso: b.referenceUtcIso,
+            transitMode: b.transitMode,
+            focusedCalendarYear: 2041,
+            focusedAge: 15,
+            viewMode: 'simple',
+            onChangeReferenceDate: () => {},
+            onChangeTransitMode: () => {},
+          }),
+        );
+        expect(simpleHtml).not.toMatch(FORBIDDEN_INFANT_WORDS);
+        expect(simpleHtml).not.toMatch(FORBIDDEN_ADULT_WORK_WORDS);
+      }
+    }
+  });
+
+  it('P1-3 & P2-3: aligns Pro Mode reconciliation micro counts with Pro 5 window stance badges (1988 F drilled 2047) and shows YYYY-01-01 in Pro date picker', () => {
+    const b2047 = computeCosmosClientBundle(BEIJING_1988_F, {
+      referenceUtcIso: REF_2026,
+      focusedCalendarYear: 2047,
+    });
+    const node2047 = b2047.lifelongCurveV52.nodes.find((n) => n.calendarYear === 2047)!;
+    const rec = reconcileMacroYearWithMicroWindows(node2047, b2047.rhythmV3.windows);
+
+    const proHtml = renderToStaticMarkup(
+      createElement(RhythmTimelineSection, {
+        snapshot: b2047.snapshot,
+        rhythm: b2047.rhythmV3,
+        referenceUtcIso: b2047.referenceUtcIso,
+        transitMode: b2047.transitMode,
+        focusedCalendarYear: 2047,
+        focusedAge: node2047.age,
+        viewMode: 'pro',
+        onChangeReferenceDate: () => {},
+        onChangeTransitMode: () => {},
+      }),
+    );
+
+    // Count homologous stance badges rendered inside Pro window chips
+    const proChipStances = b2047.rhythmV3.windows.map((w) => classifyPlainWindowStance(w).key);
+    const expectedOpp = proChipStances.filter((k) => k === 'opportunity').length;
+    const expectedBrk = proChipStances.filter((k) => k === 'breakthrough').length;
+    const expectedCau = proChipStances.filter((k) => k === 'caution').length;
+    expect(rec.microOpportunityCount).toBe(expectedOpp);
+    expect(rec.microBreakthroughCount).toBe(expectedBrk);
+    expect(rec.microCautionCount).toBe(expectedCau);
+
+    // Every Pro chip renders its homologous 3-tier stance label matching the reconciliation count
+    if (expectedCau > 0) {
+      expect(proHtml).toContain('蓄力校准');
+    }
+    if (expectedBrk > 0) {
+      expect(proHtml).toContain('破局攻坚');
+    }
+    if (expectedOpp > 0) {
+      expect(proHtml).toContain('顺风机会');
+    }
+
+    // P2-3: Pro date input displays 2047-01-01 (not 2047-06-15) when drilled into full year 2047
+    expect(proHtml).toContain('value="2047-01-01"');
+    expect(proHtml).not.toContain('value="2047-06-15"');
+  });
+
+  it('P1-4: aligns 9:16 Share Poster status badge with classifyPlainWindowStance (no yellow->orange flip) and labels drilled year 2052 accurately instead of 今年', () => {
+    const b2052 = computeCosmosClientBundle(BEIJING_1988_F, {
+      referenceUtcIso: REF_2026,
+      focusedCalendarYear: 2052,
+    });
+    const peak2052 =
+      b2052.rhythmV3.windows.find((w) => w.isAnnualPeak) ?? b2052.rhythmV3.windows[0]!;
+    const pageStance2052 = classifyPlainWindowStance(peak2052);
+    const poster2052 = buildSharePosterModel(b2052, { shareUrl: 'https://qkxq.famli.cn/' });
+
+    expect(poster2052.peakWindowStatusLabel).toBe(pageStance2052.badge);
+    expect(poster2052.peakWindowLabel).toContain('2052');
+    expect(poster2052.peakWindowLabel).not.toContain('今年');
+
+    // Also check current year 2026/2027 default peak (no yellow->orange flip!)
+    const bNow = computeCosmosClientBundle(BEIJING_1988_F, { referenceUtcIso: REF_2026 });
+    const peakNow = bNow.rhythmV3.windows.find((w) => w.isAnnualPeak) ?? bNow.rhythmV3.windows[0]!;
+    const pageStanceNow = classifyPlainWindowStance(peakNow);
+    const posterNow = buildSharePosterModel(bNow, { shareUrl: 'https://qkxq.famli.cn/' });
+    expect(posterNow.peakWindowStatusLabel).toBe(pageStanceNow.badge);
+  });
+
+  it('P2-1, P2-2, P2-4 & P2-5: keeps adult Act 2 intact on birth-year drill-down, provides reset on 2090->2120, stops 2016 Saturn Return bleed, uses 偏忌承压, adds scroll CTA & silver 65+ copy', () => {
+    // P2-1: Adult 1988 drilled into birth year 1988 must STILL show adult Act 2 (not 宝宝成长特点)
+    const b1988Drilled = computeCosmosClientBundle(BEIJING_1988_F, {
+      referenceUtcIso: REF_2026,
+      focusedCalendarYear: 1988,
+    });
+    const act2Html = renderToStaticMarkup(
+      createElement(LifeFireSection, {
+        snapshot: b1988Drilled.snapshot,
+        lifeFire: b1988Drilled.lifeFireV3,
+        natalProfile: b1988Drilled.natalProfileV4,
+        currentFieldPercentages: b1988Drilled.currentFieldPercentages,
+        referenceUtcIso: REF_2026, // real today, NOT drilled 1988
+        viewMode: 'simple',
+      }),
+    );
+    expect(act2Html).toContain('我的核心特点');
+    expect(act2Html).not.toContain('宝宝成长特点');
+    expect(act2Html).not.toContain('黑白卡注视');
+
+    // P2-2 & P2-5: Future birth year 2090 drilled to 2120 provides reset button AND clickable scroll CTA
+    const b2120 = computeCosmosClientBundle(CASE_2090_FUTURE, {
+      referenceUtcIso: REF_2026,
+      focusedCalendarYear: 2120,
+    });
+    const panel2120Html = renderToStaticMarkup(
+      createElement(LifelongCurvePanel, {
+        curve: b2120.lifelongCurveV52,
+        focusedCalendarYear: 2120,
+        reconciliation: null,
+        viewMode: 'simple',
+        onSelectYear: () => {},
+        onResetToToday: () => {},
+      }),
+    );
+    expect(panel2120Html).toContain('lifelong-reset-btn');
+    expect(panel2120Html).toContain('查看 2120 年详细节奏');
+
+    // P2-4: Quarterly ephemeris starts Jan 1 -> Jan 1, preventing early-2017 Saturn Return from bleeding into 2016 (age 28) for 1988-07-15
+    const fCurve = computeCosmosClientBundle(BEIJING_1988_F, { referenceUtcIso: REF_2026 }).lifelongCurveV52;
+    const node2016 = fCurve.nodes.find((n) => n.calendarYear === 2016)!;
+    expect(node2016.milestones.some((m) => m.kind === 'saturn_return')).toBe(false);
+    const satYears = fCurve.nodes
+      .filter((n) => n.milestones.some((m) => m.kind === 'saturn_return'))
+      .map((n) => n.calendarYear);
+    expect(satYears).toContain(2017);
+    expect(fCurve.nodes.every((n) => !n.proOneLine.includes('偏燥承压'))).toBe(true);
+
+    // P2-5: Silver-hair >= 65 annual copy avoids 现金流 / 职场晋升 / 事业方向
+    const silverNodes = fCurve.nodes.filter((n) => n.age >= 65);
+    expect(silverNodes.length).toBe(21);
+    for (const sn of silverNodes) {
+      expect(sn.plainOneLine).not.toMatch(/现金流|职场|升职|事业方向|赛道/);
+    }
   });
 });

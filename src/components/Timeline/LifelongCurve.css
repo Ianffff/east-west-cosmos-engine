@@ -161,6 +161,14 @@
   white-space: nowrap;
 }
 
+.lifelong-pro-mobile-scroll-hint {
+  display: none;
+  font-size: 11px;
+  color: rgba(212, 175, 112, 0.78);
+  text-align: center;
+  margin-bottom: 4px;
+}
+
 .lifelong-svg-wrap {
   width: 100%;
   max-width: 100%;
@@ -169,12 +177,26 @@
   -webkit-user-select: none;
 }
 
+.lifelong-svg-wrap.is-pro {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
 .lifelong-svg {
   display: block;
   width: 100%;
   height: auto;
   cursor: crosshair;
   touch-action: pan-y;
+}
+
+.lifelong-svg.is-simple .lifelong-axis-label {
+  font-size: 13.5px;
+}
+
+.lifelong-svg.is-simple .lifelong-now-label {
+  font-size: 14.5px;
 }
 
 .lifelong-axis-label {
@@ -425,9 +447,31 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 8px 12px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
   font-size: 11.5px;
   color: var(--text-secondary, #9ea7b8);
+}
+
+.lifelong-jump-detail-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 175, 112, 0.44);
+  background: rgba(212, 175, 112, 0.12);
+  color: #f3dcab;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+
+.lifelong-jump-detail-btn:hover {
+  background: rgba(212, 175, 112, 0.24);
+  border-color: rgba(212, 175, 112, 0.78);
 }
 
 /* Pro-mode 3-pillar decomposition & milestone tags */
@@ -491,6 +535,23 @@
     padding: 10px 8px 8px;
   }
 
+  .lifelong-pro-mobile-scroll-hint {
+    display: block;
+  }
+
+  .lifelong-svg.is-pro {
+    min-width: 680px;
+    touch-action: pan-x pan-y;
+  }
+
+  .lifelong-svg.is-simple .lifelong-axis-label {
+    font-size: 15px;
+  }
+
+  .lifelong-svg.is-simple .lifelong-now-label {
+    font-size: 16px;
+  }
+
   .lifelong-bands-strip {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -515,5 +576,11 @@
   .lifelong-step-btn {
     padding: 0 7px;
     font-size: 11.5px;
+  }
+
+  .lifelong-jump-detail-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 7px 12px;
   }
 }

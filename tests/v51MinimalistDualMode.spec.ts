@@ -152,15 +152,25 @@ describe('Phase 2 (V5.1): Default Minimalist Plain-Language Mode + Pro Mode Swit
   });
 
   it('A.6: purifies 9:16 Share Poster model & canvas from codes/jargon and sanitizes download filename', async () => {
+    // 2026 full-year peak for BEIJING_1988 (辛金 / 杀印相生) is 🟠 减速避坑期; 2027 rolling peak is 🟡 破局攻坚期 (verified below & in P1-4)
     const bundle = computeCosmosClientBundle(BEIJING_1988.input, {
       referenceUtcIso: REF_2027,
-      transitMode: 'reference_year',
+      focusedCalendarYear: 2026,
     });
     const model = buildSharePosterModel(bundle, { shareUrl: 'https://qkxq.famli.cn/' });
 
     expect(model.traitTags).toBeDefined();
     expect(model.traitTags!.length).toBe(3);
     expect(model.peakWindowStatusLabel).toMatch(/顺风机会期|减速避坑期/);
+
+    const bundle2027 = computeCosmosClientBundle(BEIJING_1988.input, {
+      referenceUtcIso: REF_2027,
+      transitMode: 'reference_year',
+    });
+    const model2027 = buildSharePosterModel(bundle2027, { shareUrl: 'https://qkxq.famli.cn/' });
+    const peak2027 =
+      bundle2027.rhythmV3.windows.find((w) => w.isAnnualPeak) ?? bundle2027.rhythmV3.windows[0]!;
+    expect(model2027.peakWindowStatusLabel).toBe(classifyPlainWindowStance(peak2027).badge);
 
     const visiblePosterCopy = [
       model.title,
@@ -664,5 +674,18 @@ describe('V5.1 Final Polish: Stance-Headline Coherence, Zero Opening/Closing Dup
     );
     expect(preBirthHtml).toContain('当前观测年份早于出生日期');
     expect(preBirthHtml).not.toContain('暂无特别波动时段');
+  });
+
+  it('V5.2 Poster & Adult Act 2 Regression: never flips yellow breakthrough to orange on poster and keeps adult Act 2 intact', () => {
+    const b2052 = computeCosmosClientBundle(BEIJING_1988.input, {
+      referenceUtcIso: REF_2027,
+      focusedCalendarYear: 2052,
+    });
+    const peak = b2052.rhythmV3.windows.find((w) => w.isAnnualPeak) ?? b2052.rhythmV3.windows[0]!;
+    const stance = classifyPlainWindowStance(peak);
+    const poster = buildSharePosterModel(b2052, { shareUrl: 'https://qkxq.famli.cn/' });
+    expect(poster.peakWindowStatusLabel).toBe(stance.badge);
+    expect(poster.peakWindowLabel).toContain('2052');
+    expect(poster.peakWindowLabel).not.toContain('今年');
   });
 });

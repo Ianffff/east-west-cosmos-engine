@@ -399,7 +399,7 @@ export const App: React.FC<AppProps> = ({ initialViewMode }) => {
             lifeFire={activeBundle.lifeFireV3}
             natalProfile={activeBundle.natalProfileV4}
             currentFieldPercentages={activeBundle.currentFieldPercentages}
-            referenceUtcIso={activeBundle.referenceUtcIso}
+            referenceUtcIso={todayRefIso}
             onOpenPoster={() => setPosterOpen(true)}
             viewMode={viewMode}
           />

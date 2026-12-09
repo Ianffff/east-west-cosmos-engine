@@ -220,6 +220,15 @@ const NURTURING_FOCUS_DOMAIN_PLAIN: Readonly<Record<FocusDomainId, string>> = {
   mindset_breakthrough: '感官探索与认知发育',
 };
 
+const YOUTH_FOCUS_DOMAIN_PLAIN: Readonly<Record<FocusDomainId, string>> = {
+  career: '学业目标与成长主线',
+  wealth: '学习效率与知识积累',
+  relationships: '同伴相处与亲子沟通',
+  wellbeing: '作息精力与体育运动',
+  space_mobility: '课外拓展与视野成长',
+  mindset_breakthrough: '思维突破与兴趣特长',
+};
+
 const SOLAR_TERM_SEASON: Readonly<Record<string, string>> = {
   立春: '初春',
   雨水: '早春',
@@ -651,7 +660,8 @@ function hasCautionWindowTheme(win: RhythmWindowV3): boolean {
  * - 🟢 顺风机会期: genuine expansion or positive breakthrough with catalytic_flow / 助喜顺势 / 顺势起飞 and no caution headline
  */
 export function classifyPlainWindowStance(win: RhythmWindowV3): PlainWindowStance {
-  const isNurturing = win.lifeStage === 'infant_child';
+  const isYouth = win.minorSubStage === 'youth_study';
+  const isNurturing = win.lifeStage === 'infant_child' && !isYouth;
   const convState = win.synthesisV35?.convergence?.primaryFocus?.state ?? null;
 
   const isStressed =
@@ -666,8 +676,8 @@ export function classifyPlainWindowStance(win: RhythmWindowV3): PlainWindowStanc
   if (isStressed) {
     return {
       key: 'caution',
-      badge: isNurturing ? '🟠 多休息护作息' : '🟠 减速避坑期',
-      shortLabel: isNurturing ? '多休息护作息' : '减速避坑期',
+      badge: isYouth ? '🟠 减负调频期' : isNurturing ? '🟠 多休息护作息' : '🟠 减速避坑期',
+      shortLabel: isYouth ? '减负调频期' : isNurturing ? '多休息护作息' : '减速避坑期',
       toneClass: 'is-caution',
     };
   }
@@ -677,8 +687,8 @@ export function classifyPlainWindowStance(win: RhythmWindowV3): PlainWindowStanc
   if (hasCautionWindowTheme(win) || convState === 'dialectic_turning') {
     return {
       key: 'breakthrough',
-      badge: isNurturing ? '🟡 成长过渡期' : '🟡 破局攻坚期',
-      shortLabel: isNurturing ? '成长过渡期' : '破局攻坚期',
+      badge: isYouth ? '🟡 成长磨合期' : isNurturing ? '🟡 成长过渡期' : '🟡 破局攻坚期',
+      shortLabel: isYouth ? '成长磨合期' : isNurturing ? '成长过渡期' : '破局攻坚期',
       toneClass: 'is-breakthrough',
     };
   }
@@ -693,8 +703,8 @@ export function classifyPlainWindowStance(win: RhythmWindowV3): PlainWindowStanc
   if (isOpportunity) {
     return {
       key: 'opportunity',
-      badge: isNurturing ? '🟢 舒展好状态' : '🟢 顺风机会期',
-      shortLabel: isNurturing ? '舒展好状态' : '顺风机会期',
+      badge: isYouth ? '🟢 学习状态在线' : isNurturing ? '🟢 舒展好状态' : '🟢 顺风机会期',
+      shortLabel: isYouth ? '学习状态在线' : isNurturing ? '舒展好状态' : '顺风机会期',
       toneClass: 'is-opportunity',
     };
   }
@@ -702,16 +712,16 @@ export function classifyPlainWindowStance(win: RhythmWindowV3): PlainWindowStanc
   if (win.archetype === 'breakthrough') {
     return {
       key: 'breakthrough',
-      badge: isNurturing ? '🟡 成长过渡期' : '🟡 破局攻坚期',
-      shortLabel: isNurturing ? '成长过渡期' : '破局攻坚期',
+      badge: isYouth ? '🟡 成长磨合期' : isNurturing ? '🟡 成长过渡期' : '🟡 破局攻坚期',
+      shortLabel: isYouth ? '成长磨合期' : isNurturing ? '成长过渡期' : '破局攻坚期',
       toneClass: 'is-breakthrough',
     };
   }
 
   return {
     key: 'caution',
-    badge: isNurturing ? '🟠 多休息护作息' : '🟠 减速避坑期',
-    shortLabel: isNurturing ? '多休息护作息' : '减速避坑期',
+    badge: isYouth ? '🟠 减负调频期' : isNurturing ? '🟠 多休息护作息' : '🟠 减速避坑期',
+    shortLabel: isYouth ? '减负调频期' : isNurturing ? '多休息护作息' : '减速避坑期',
     toneClass: 'is-caution',
   };
 }
@@ -734,11 +744,13 @@ export function stripOccultActionText(raw: string): string {
     .replace(/空间与节奏留白[：:]\s*「[^」]*」保持整洁安静、暂缓大动干戈[；;]\s*/g, '')
     .replace(/居家环境微调[：:]\s*日常亲子陪伴与安稳作息可优先利用家中「[^」]*」明亮清朗区域[；;]\s*/g, '')
     .replace(/居家与作息留白[：:]\s*家中「[^」]*」保持整洁安静、减少嘈杂刺激[；;]\s*/g, '')
+    .replace(/学习空间微调[：:]\s*日常自习与深度思考可优先利用家中「[^」]*」明亮清朗区域[；;]\s*/g, '')
+    .replace(/学习环境留白[：:]\s*家中「[^」]*」保持整洁清爽、减少分心干扰[；;]\s*/g, '')
     .replace(/顺应八字「[^」]*」与「[^」]*」[：:]\s*/g, '')
-    .replace(/顺应「[^」]*卦[^」]*」节律养护[：:]\s*/g, '')
+    .replace(/顺应「[^」]*卦[^」]*」节律(?:养护|调整)[：:]\s*/g, '')
     .replace(/面对八字「[^」]*」对[^的]*的扰动，\s*/g, '')
     .replace(/当下岁运较贴合本命调候所喜（[^）]*），\s*/g, '这段时间整体推进更顺畅，')
-    .replace(/当下节律较贴合本命调候所喜（[^）]*），\s*/g, '这段时间宝宝整体节奏比较舒畅，')
+    .replace(/当下节律较贴合本命调候所喜（[^）]*），\s*/g, '这段时间整体节奏比较舒畅，')
     .replace(/，?本命(?:盛夏炎燥|寒湿|凉燥|温润|寒暖平和)底色易过载——/g, '，精力容易透支——')
     .replace(/与本命(?:盛夏炎燥|寒湿|凉燥|温润|寒暖平和)底色略偏敏感/g, '对作息和情绪稍微敏感')
     .replace(/，?正宜「[^」]*」——/g, '——')
@@ -832,6 +844,26 @@ const NURTURING_CLOSING_MANTRAS: Readonly<
   ],
 };
 
+const YOUTH_CLOSING_MANTRAS: Readonly<
+  Record<PlainWindowStance['key'], readonly string[]>
+> = {
+  opportunity: [
+    '这段时间思维清亮、吸收效率高，趁势夯实优势科目并展示自己的特长成果吧。',
+    '把每天最专注的整块时间留给核心难点和兴趣特长，稳步推进就能看到明显进步。',
+    '积极参与课堂互动、社团合作或结伴讨论，好状态配合好方法会越学越有自信。',
+  ],
+  breakthrough: [
+    '这段时间适合一边抓牢基础知识，一边复盘错题、微调学习方法，比硬熬更见效。',
+    '遇到学科卡点或同伴小分歧时先冷静拆解问题，多和师长或朋友交流就能豁然开朗。',
+    '把大目标拆成每天可完成的小任务，保质完成并留出体育运动放松，成长会更扎实。',
+  ],
+  caution: [
+    '这段时间先把多余的焦虑比较放一放，保证充足睡眠、规律运动和基础巩固最关键。',
+    '少熬夜盲目刷题，先挑出 1–2 个最薄弱的知识点逐个补齐，轻装前进效率更高。',
+    '情绪发闷时别憋在心里，去操场跑两圈或找信任的家人朋友聊一聊，很快就能回血。',
+  ],
+};
+
 function normCompare(s: string): string {
   return s.replace(/[\s，。；、：「」""''（）()—·・-]/g, '');
 }
@@ -849,7 +881,8 @@ export function buildPlainWindowClosings(
   for (let idx = 0; idx < windows.length; idx += 1) {
     const win = windows[idx]!;
     const stance = classifyPlainWindowStance(win);
-    const isNurturing = win.lifeStage === 'infant_child';
+    const isYouth = win.minorSubStage === 'youth_study';
+    const isNurturing = win.lifeStage === 'infant_child' && !isYouth;
     const opening = buildPlainWindowVerdict(win, stance);
     const openingNorm = normCompare(opening);
     const rawVerdictNorm = normCompare(stripOccultActionText(win.oneLineVerdict));
@@ -865,9 +898,11 @@ export function buildPlainWindowClosings(
       );
     };
 
-    const pool = isNurturing
-      ? NURTURING_CLOSING_MANTRAS[stance.key]
-      : CLOSING_MANTRAS[stance.key];
+    const pool = isYouth
+      ? YOUTH_CLOSING_MANTRAS[stance.key]
+      : isNurturing
+        ? NURTURING_CLOSING_MANTRAS[stance.key]
+        : CLOSING_MANTRAS[stance.key];
 
     // Never include energyList[0] (which duplicates oneLineVerdict); prefer energyList[1+] then curated mantras
     const rawCandidates = [
@@ -889,13 +924,17 @@ export function buildPlainWindowClosings(
 
 /**
  * Plain-language 1-line focus hint replacing "多脉共识度 90% · 4/5 脉同频聚焦".
- * Automatically uses nurturing growth domain labels for infant_child / birth_year windows.
+ * Automatically uses youth_study (12-16) or nurturing (0-11) growth domain labels.
  */
 export function buildPlainWindowFocusHint(win: RhythmWindowV3): string | null {
   const focus = win.synthesisV35?.convergence?.primaryFocus;
   if (!focus) return null;
   const domainMap =
-    win.lifeStage === 'infant_child' ? NURTURING_FOCUS_DOMAIN_PLAIN : FOCUS_DOMAIN_PLAIN;
+    win.minorSubStage === 'youth_study'
+      ? YOUTH_FOCUS_DOMAIN_PLAIN
+      : win.lifeStage === 'infant_child'
+        ? NURTURING_FOCUS_DOMAIN_PLAIN
+        : FOCUS_DOMAIN_PLAIN;
   const plainDomain = domainMap[focus.domain] ?? focus.domainCn;
   return `多项指标一致指向「${plainDomain}」`;
 }

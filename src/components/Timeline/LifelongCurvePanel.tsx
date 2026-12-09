@@ -20,10 +20,8 @@ export interface LifelongCurvePanelProps {
   onResetToToday: () => void;
 }
 
-const SVG_WIDTH = 880;
-const PLOT_LEFT = 22;
-const PLOT_RIGHT = 858;
-const PLOT_SPAN = PLOT_RIGHT - PLOT_LEFT;
+const PRO_SVG_WIDTH = 880;
+const SIMPLE_SVG_WIDTH = 640;
 const SCORE_MIN = 24;
 const SCORE_MAX = 96;
 
@@ -99,16 +97,24 @@ export const LifelongCurvePanel: React.FC<LifelongCurvePanelProps> = ({
 
   const isAtCurrentAge =
     curve.currentAgeIndex !== null && selectedNode.age === curve.currentAgeIndex;
-  const canReturnToToday =
-    curve.currentAgeIndex !== null && (focusedCalendarYear !== null || !isAtCurrentAge);
+  // P2-2: Always offer reset button after drilling away (even for future 2090 / early 1900 birth years where currentAgeIndex is null)
+  const canResetFocus =
+    focusedCalendarYear !== null || (curve.currentAgeIndex !== null && !isAtCurrentAge);
+  const resetButtonLabel =
+    curve.currentAgeIndex !== null ? '↺ 回到今年' : '↺ 回到默认视角';
 
-  // Geometry layout (Simple: pure calm curve; Pro: overlaid BaZi DaYun top ribbon + ZiWei DaXian bottom ribbon)
-  const svgHeight = isSimple ? 214 : 302;
-  const plotTop = isSimple ? 38 : 70;
-  const plotBottom = isSimple ? 178 : 220;
+  // P2-5: Tighter 600px viewBox in Simple Mode boosts mobile legibility (~1.5x larger curve & ticks);
+  // 880px Pro Mode viewBox scrolls smoothly inside its own local horizontal container on narrow phones (0px page overflow).
+  const svgWidth = isSimple ? SIMPLE_SVG_WIDTH : PRO_SVG_WIDTH;
+  const plotLeft = isSimple ? 18 : 22;
+  const plotRight = svgWidth - plotLeft;
+  const plotSpan = plotRight - plotLeft;
+  const svgHeight = isSimple ? 228 : 308;
+  const plotTop = isSimple ? 42 : 70;
+  const plotBottom = isSimple ? 188 : 224;
   const plotHeight = plotBottom - plotTop;
 
-  const xForAge = (age: number): number => PLOT_LEFT + (age / 85) * PLOT_SPAN;
+  const xForAge = (age: number): number => plotLeft + (age / 85) * plotSpan;
   const yForScore = (score: number): number => {
     const norm = (score - SCORE_MIN) / (SCORE_MAX - SCORE_MIN);
     return plotBottom - Math.max(0, Math.min(1, norm)) * plotHeight;
@@ -120,7 +126,7 @@ export const LifelongCurvePanel: React.FC<LifelongCurvePanelProps> = ({
         x: xForAge(n.age),
         y: yForScore(n.score),
       })),
-    [curve.nodes, plotTop, plotBottom],
+    [curve.nodes, plotLeft, plotSpan, plotTop, plotBottom],
   );
 
   const curvePath = useMemo(() => buildSmoothCurvePath(points), [points]);
@@ -163,9 +169,17 @@ export const LifelongCurvePanel: React.FC<LifelongCurvePanelProps> = ({
     if (!svg) return null;
     const rect = svg.getBoundingClientRect();
     if (rect.width <= 0) return null;
-    const svgX = ((clientX - rect.left) / rect.width) * SVG_WIDTH;
-    const ratio = (svgX - PLOT_LEFT) / PLOT_SPAN;
+    const svgX = ((clientX - rect.left) / rect.width) * svgWidth;
+    const ratio = (svgX - plotLeft) / plotSpan;
     return Math.max(0, Math.min(85, Math.round(ratio * 85)));
+  };
+
+  const handleScrollToYearDetail = () => {
+    if (typeof document === 'undefined') return;
+    const target = document.getElementById('rhythm-year-detail');
+    if (target && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   };
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -229,13 +243,13 @@ export const LifelongCurvePanel: React.FC<LifelongCurvePanelProps> = ({
         </div>
 
         <div className="lifelong-head-actions">
-          {canReturnToToday && (
+          {canResetFocus && (
             <button
               type="button"
               className="lifelong-reset-btn"
               onClick={onResetToToday}
             >
-              ↺ 回到今年
+              {resetButtonLabel}
             </button>
           )}
         </div>
@@ -269,11 +283,17 @@ export const LifelongCurvePanel: React.FC<LifelongCurvePanelProps> = ({
             )}
           </div>
 
-          <div className="lifelong-svg-wrap">
+          {!isSimple && (
+            <div className="lifelong-pro-mobile-scroll-hint">
+              ← 手机端可左右滑动波形，清晰查看完整八字大运与紫微大限轨 →
+            </div>
+          )}
+
+          <div className={`lifelong-svg-wrap ${isSimple ? 'is-simple' : 'is-pro'}`}>
             <svg
               ref={svgRef}
-              className="lifelong-svg"
-              viewBox={`0 0 ${SVG_WIDTH} ${svgHeight}`}
+              className={`lifelong-svg ${isSimple ? 'is-simple' : 'is-pro'}`}
+              viewBox={`0 0 ${svgWidth} ${svgHeight}`}
               role="img"
               aria-label="0至85岁人生波段全景图，支持点击或拖动选择年份"
               onPointerDown={handlePointerDown}
@@ -299,7 +319,7 @@ export const LifelongCurvePanel: React.FC<LifelongCurvePanelProps> = ({
               {/* Pro Mode Top Ribbon: 10-Year BaZi DaYun GanZhi Bands */}
               {!isSimple && (
                 <g aria-label="八字大运色带">
-                  <text x={PLOT_LEFT} y={13} className="lifelong-ribbon-caption">
+                  <text x={plotLeft} y={13} className="lifelong-ribbon-caption">
                     八字大运
                   </text>
                   {curve.dayunBands.map((band) => {
@@ -374,9 +394,9 @@ export const LifelongCurvePanel: React.FC<LifelongCurvePanelProps> = ({
                 return (
                   <line
                     key={`guide-${frac}`}
-                    x1={PLOT_LEFT}
+                    x1={plotLeft}
                     y1={y}
-                    x2={PLOT_RIGHT}
+                    x2={plotRight}
                     y2={y}
                     stroke="rgba(255, 255, 255, 0.06)"
                     strokeDasharray="2 5"
@@ -495,8 +515,8 @@ export const LifelongCurvePanel: React.FC<LifelongCurvePanelProps> = ({
                     strokeWidth={1.8}
                   />
                   <text
-                    x={Math.max(76, Math.min(SVG_WIDTH - 76, currentPt.x))}
-                    y={plotTop - 10}
+                    x={Math.max(76, Math.min(svgWidth - 76, currentPt.x))}
+                    y={plotTop - 12}
                     textAnchor="middle"
                     className="lifelong-now-label"
                   >
@@ -540,11 +560,11 @@ export const LifelongCurvePanel: React.FC<LifelongCurvePanelProps> = ({
                     />
                     <text
                       x={x}
-                      y={plotBottom + 16}
+                      y={plotBottom + 18}
                       textAnchor={t === 0 ? 'start' : t === 85 ? 'end' : 'middle'}
                       className="lifelong-axis-label"
                     >
-                      {t}岁 ({calYear})
+                      {isSimple ? `${t}岁` : `${t}岁 (${calYear})`}
                     </text>
                   </g>
                 );
@@ -553,7 +573,7 @@ export const LifelongCurvePanel: React.FC<LifelongCurvePanelProps> = ({
               {/* Pro Mode Bottom Ribbon: 10-Year ZiWei DaXian Track */}
               {!isSimple && (
                 <g aria-label="紫微十年大限轨">
-                  <text x={PLOT_LEFT} y={plotBottom + 36} className="lifelong-ribbon-caption">
+                  <text x={plotLeft} y={plotBottom + 36} className="lifelong-ribbon-caption">
                     紫微大限轨
                   </text>
                   {curve.daxianBands.map((dx) => {
@@ -763,9 +783,16 @@ export const LifelongCurvePanel: React.FC<LifelongCurvePanelProps> = ({
           <div className="lifelong-drill-status">
             <span>
               {focusedCalendarYear !== null
-                ? `已钻取 ${selectedNode.calendarYear} 年，下方年度关键期已同步更新`
-                : '点击曲线上任意一年，即可回看过去经历或预览未来年度关键期'}
+                ? `已同步切换至 ${selectedNode.calendarYear} 年关键时段`
+                : '点选曲线任意年份，即可回看过去或预览未来'}
             </span>
+            <button
+              type="button"
+              className="lifelong-jump-detail-btn"
+              onClick={handleScrollToYearDetail}
+            >
+              ↓ 查看 {selectedNode.calendarYear} 年详细节奏
+            </button>
           </div>
         </article>
       </div>

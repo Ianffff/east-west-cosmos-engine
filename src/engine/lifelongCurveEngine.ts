@@ -129,15 +129,15 @@ interface SlowPlanetGrid {
 function buildSlowPlanetQuarterlyGrid(birthBaziYear: number): SlowPlanetGrid {
   const totalSamples = LIFELONG_SPAN_YEARS * 4 + 1;
   const timestamps = new Array<number>(totalSamples);
-  const quarterMonths = [1, 4, 7, 10]; // Feb 15, May 15, Aug 15, Nov 15 (0-indexed months)
+  const quarterMonths = [0, 3, 6, 9]; // Jan 1, Apr 1, Jul 1, Oct 1 -> strictly Jan 1..next Jan 1 (zero cross-year bleed)
 
   for (let y = 0; y < LIFELONG_SPAN_YEARS; y += 1) {
     const calYear = birthBaziYear + y;
     for (let q = 0; q < 4; q += 1) {
-      timestamps[y * 4 + q] = Date.UTC(calYear, quarterMonths[q]!, 15, 0, 0, 0);
+      timestamps[y * 4 + q] = Date.UTC(calYear, quarterMonths[q]!, 1, 0, 0, 0);
     }
   }
-  timestamps[totalSamples - 1] = Date.UTC(birthBaziYear + LIFELONG_SPAN_YEARS, 1, 15, 0, 0, 0);
+  timestamps[totalSamples - 1] = Date.UTC(birthBaziYear + LIFELONG_SPAN_YEARS, 0, 1, 0, 0, 0);
 
   const longitudes: Record<string, Float64Array> = {};
   for (const body of SLOW_PLANETS) {
@@ -296,7 +296,40 @@ function buildPlainAnnualOneLine(
     );
   }
 
-  // Adult stage (>= 17)
+  // Silver-hair stage (>= 65): calm wellness, routines, family warmth & graceful pacing
+  if (age >= 65) {
+    if (stance === 'opportunity') {
+      return scrubLifelongPlainText(
+        variant === 0
+          ? '这一年身心舒展、气色安和，适合按从容作息享天伦之乐、发展雅趣爱好与轻松出游。'
+          : variant === 1
+            ? '精神头清爽明亮，人际温暖顺心，保持规律散步与轻度锻炼能让晚年节律格外安稳。'
+            : '稳健安享的好光景，多与亲友茶叙相聚、把生活过得舒心清雅，越从容越有福气。',
+      );
+    }
+    if (stance === 'caution') {
+      return scrubLifelongPlainText(
+        hasBreaker || hasTianKe
+          ? '这一年气候与日常节奏起伏略大，重点守好规律作息、定期体检与清淡饮食，少操心闲事最安稳。'
+          : variant === 0
+            ? '更适合静养蓄力的一年，减少奔波劳累与繁杂应酬，把好睡眠和日常康养放在第一位。'
+            : variant === 1
+              ? '对外界琐事多留几分宽容与留白，按自己的舒服节奏起居散步、稳健安享最为妥帖。'
+              : '以柔和保养为主的沉淀年，留意换季温差与关节护养，心里松弛、步子放缓就顺遂。',
+      );
+    }
+    return scrubLifelongPlainText(
+      hasSaturn
+        ? '步入生活节律微调期，适当精简繁杂事务，把重心留给身心康养与真正舒心的陪伴。'
+        : variant === 0
+          ? '状态总体稳健而略有换季起伏，保持规律作息与温和运动，动静相宜最养神。'
+          : variant === 1
+            ? '这一年适合把日常起居和兴趣生活理顺得更轻巧，量力而行、不急不躁最自在。'
+            : '从容调频的过渡年，少为旁人琐事分神，守住清净好眠与舒展心态就能稳步安享。',
+    );
+  }
+
+  // Adult stage (17..64)
   if (hasSaturn) {
     return scrubLifelongPlainText(
       stance === 'opportunity'
@@ -411,11 +444,14 @@ function extractBandHighlights(
     return dy ? `${dy.ganZhi}大运段` : `${startAge}–${endAge}岁`;
   };
 
-  // Helper: collect contiguous spans matching predicate (bridging 1-year dip)
-  const buildSpans = (mask: boolean[]): Array<{ start: number; end: number }> => {
+  // Helper: collect contiguous spans matching predicate (bridging 1-year dip ONLY if not forbidden)
+  const buildSpans = (
+    mask: boolean[],
+    forbiddenAges?: ReadonlySet<number>,
+  ): Array<{ start: number; end: number }> => {
     const bridged = [...mask];
     for (let i = 1; i < bridged.length - 1; i += 1) {
-      if (!bridged[i] && bridged[i - 1] && bridged[i + 1]) {
+      if (!bridged[i] && bridged[i - 1] && bridged[i + 1] && !forbiddenAges?.has(i)) {
         bridged[i] = true;
       }
     }
@@ -433,16 +469,50 @@ function extractBandHighlights(
     return spans;
   };
 
-  // --- 1. Golden Rising Bands (target 2–3) ---
+  // Cap overly long spans (> 14 years) to their sharpest 10–14 year core peak or core trough
+  const MAX_BAND_SPAN = 14;
+  const trimSpanToCore = (
+    sp: { start: number; end: number },
+    mode: 'golden' | 'turning',
+  ): { start: number; end: number } => {
+    const len = sp.end - sp.start + 1;
+    if (len <= MAX_BAND_SPAN) return sp;
+    const targetLen = 12;
+    let bestStart = sp.start;
+    let bestScore = -Infinity;
+    for (let s = sp.start; s + targetLen - 1 <= sp.end; s += 1) {
+      const e = s + targetLen - 1;
+      const slice = nodes.slice(s, e + 1);
+      const midAdultBonus = e >= 20 && s <= 70 ? 2.5 : 0;
+      let val: number;
+      if (mode === 'golden') {
+        const avg = slice.reduce((acc, n) => acc + n.score, 0) / slice.length;
+        val = avg + midAdultBonus;
+      } else {
+        const avgLow = slice.reduce((acc, n) => acc + (70 - n.score), 0) / slice.length;
+        const breakerRatio =
+          slice.filter((n) => n.hasSevereBreakerHit || n.isDualTrackTurning).length / slice.length;
+        val = avgLow + breakerRatio * 14 + midAdultBonus;
+      }
+      if (val > bestScore) {
+        bestScore = val;
+        bestStart = s;
+      }
+    }
+    return { start: bestStart, end: bestStart + targetLen - 1 };
+  };
+
+  // --- 1. Golden Rising Bands (target 2–3, strictly <= 14 yrs each) ---
   const sortedScores = [...nodes].map((n) => n.score).sort((a, b) => a - b);
   const p72 = sortedScores[Math.floor(sortedScores.length * 0.72)] ?? 65;
   const goldenThreshold = Math.max(63, Math.min(68, p72));
   const goldenMask = nodes.map(
     (n) => n.stance === 'opportunity' || (n.score >= goldenThreshold && !n.hasSevereBreakerHit),
   );
-  let goldenSpans = buildSpans(goldenMask)
+  const goldenSpans = buildSpans(goldenMask)
     .filter((sp) => sp.end - sp.start >= 1)
-    .map((sp) => {
+    .map((rawSp) => {
+      const sp = trimSpanToCore(rawSp, 'golden');
       const slice = nodes.slice(sp.start, sp.end + 1);
       const avg = slice.reduce((a, b) => a + b.score, 0) / slice.length;
       const peak = slice.reduce((best, cur) => (cur.score > best.score ? cur : best), slice[0]!);
@@ -478,10 +548,19 @@ function extractBandHighlights(
   }
   chosenGolden.sort((a, b) => a.start - b.start);
 
+  // Lock 100% of golden ages so turningBands can NEVER overlap goldenBands by even 1 year
+  const goldenAgeSet = new Set<number>();
+  for (const g of chosenGolden) {
+    for (let a = g.start; a <= g.end; a += 1) {
+      goldenAgeSet.add(a);
+    }
+  }
+
   const goldenBands: LifelongBandHighlight[] = chosenGolden.map((g, idx) => {
     const startNode = nodes[g.start]!;
     const endNode = nodes[g.end]!;
-    const stagePrefix = g.end <= 16 ? '成长顺风段' : idx === 0 ? '黄金起势段' : idx === 1 ? '高能收获段' : '舒展丰盈段';
+    const stagePrefix =
+      g.end <= 16 ? '成长顺风段' : idx === 0 ? '黄金起势段' : idx === 1 ? '高能收获段' : '舒展丰盈段';
     return {
       id: `golden-${g.start}-${g.end}`,
       kind: 'golden',
@@ -500,26 +579,27 @@ function extractBandHighlights(
     };
   });
 
-  // --- 2. Turning / Calibration Bands (target 1–2) ---
+  // --- 2. Turning / Calibration Bands (target 1–2, 100% disjoint from goldenAgeSet & <= 14 yrs) ---
   const p22 = sortedScores[Math.floor(sortedScores.length * 0.22)] ?? 54;
   const turningThreshold = Math.min(54, Math.max(46, p22));
   const turningMask = nodes.map(
     (n) =>
-      n.stance === 'caution' ||
-      n.hasSevereBreakerHit ||
-      n.isDualTrackTurning ||
-      n.dialecticTension >= 9 ||
-      n.score <= turningThreshold,
+      !goldenAgeSet.has(n.age) &&
+      (n.stance === 'caution' ||
+        n.hasSevereBreakerHit ||
+        n.isDualTrackTurning ||
+        n.score <= turningThreshold),
   );
-  const turningSpans = buildSpans(turningMask)
-    .map((sp) => {
+  const turningSpans = buildSpans(turningMask, goldenAgeSet)
+    .map((rawSp) => {
+      const sp = trimSpanToCore(rawSp, 'turning');
       const slice = nodes.slice(sp.start, sp.end + 1);
       const minNode = slice.reduce((low, cur) => (cur.score < low.score ? cur : low), slice[0]!);
       const maxTension = Math.max(...slice.map((n) => n.dialecticTension));
       const hasBreaker = slice.some((n) => n.hasSevereBreakerHit || n.isDualTrackTurning);
       const adultBonus = sp.end >= 18 && sp.start <= 75 ? 4 : 0;
       const severity =
-        (65 - minNode.score) + maxTension * 0.6 + (hasBreaker ? 6 : 0) + adultBonus;
+        (65 - minNode.score) + maxTension * 0.5 + (hasBreaker ? 8 : 0) + adultBonus;
       return { ...sp, minNode, severity };
     })
     .sort((a, b) => b.severity - a.severity);
@@ -527,21 +607,32 @@ function extractBandHighlights(
   const chosenTurning: typeof turningSpans = [];
   for (const sp of turningSpans) {
     if (chosenTurning.length >= 2) break;
-    const overlapsGolden = chosenGolden.some(
-      (g) => !(sp.end < g.start || sp.start > g.end) && sp.end - sp.start <= 1,
-    );
-    if (overlapsGolden) continue;
+    let touchesGolden = false;
+    for (let a = sp.start; a <= sp.end; a += 1) {
+      if (goldenAgeSet.has(a)) {
+        touchesGolden = true;
+        break;
+      }
+    }
+    if (touchesGolden) continue;
     if (chosenTurning.every((c) => sp.end < c.start - 3 || sp.start > c.end + 3)) {
       chosenTurning.push(sp);
     }
   }
   if (chosenTurning.length < 1) {
-    // Guaranteed fallback: single lowest-score adult turning window (3-year span around trough)
-    const adultNodes = nodes.slice(18, 76);
-    const trough = adultNodes.reduce((low, cur) => (cur.score < low.score ? cur : low), adultNodes[0]!);
-    const s = Math.max(0, trough.age - 1);
-    const e = Math.min(85, trough.age + 1);
-    chosenTurning.push({ start: s, end: e, minNode: trough, severity: 10 });
+    // Guaranteed disjoint fallback: lowest-score non-golden age with clipped <=3-year span
+    const candidateNodes = nodes
+      .slice(18, 76)
+      .filter((n) => !goldenAgeSet.has(n.age));
+    const fallbackPool = candidateNodes.length > 0 ? candidateNodes : nodes.filter((n) => !goldenAgeSet.has(n.age));
+    if (fallbackPool.length > 0) {
+      const trough = fallbackPool.reduce((low, cur) => (cur.score < low.score ? cur : low), fallbackPool[0]!);
+      let s = trough.age;
+      let e = trough.age;
+      if (s > 0 && !goldenAgeSet.has(s - 1)) s -= 1;
+      if (e < 85 && !goldenAgeSet.has(e + 1)) e += 1;
+      chosenTurning.push({ start: s, end: e, minNode: trough, severity: 10 });
+    }
   }
   chosenTurning.sort((a, b) => a.start - b.start);
 
@@ -977,7 +1068,7 @@ export function computeLifelongCurveV52(
             kind: 'sanhe_sanhui',
             source: 'bazi',
             polarity: 'tension',
-            proLabel: `${grp.label}·偏燥承压`,
+            proLabel: `${grp.label}·偏忌承压`,
             plainLabel: '精力透支提醒年',
             detailCn: `流年${ln.branch}补齐${grp.label}但偏忌神，宜防精力透支。`,
           });
@@ -1451,7 +1542,7 @@ export function reconcileMacroYearWithMicroWindows(
     wasAdjusted = true;
     reconciliationNotePlain =
       '这一年整体底色偏稳，但落到具体月份仍有几段紧凑考验，建议稳住节奏、分段推进。';
-    reconciliationNotePro = `宏观底色偏顺（${node.score}），但该年微观 5 窗口偏紧（顺风 ${microOpportunityCount} / 校准 ${microCautionCount}），综合校准为「${reconciledStance === 'breakthrough' ? '破局攻坚期' : '蓄力校准期'}」。`;
+    reconciliationNotePro = `宏观底色偏顺（${node.score}），但该年微观 5 窗口偏紧（顺风机会 ${microOpportunityCount} / 破局攻坚 ${microBreakthroughCount} / 蓄力校准 ${microCautionCount}），综合校准为「${reconciledStance === 'breakthrough' ? '破局攻坚期' : '蓄力校准期'}」。`;
   } else if (
     node.stance === 'caution' &&
     microOpportunityCount >= 3 &&
@@ -1461,7 +1552,7 @@ export function reconcileMacroYearWithMicroWindows(
     wasAdjusted = true;
     reconciliationNotePlain =
       '这一年大背景以蓄力调整为主，但年内藏着多段顺手的小窗口，踩准节奏也能稳稳出彩。';
-    reconciliationNotePro = `宏观底色偏守（${node.score}），但流月微观多段顺风窗打开（顺风 ${microOpportunityCount} / 校准 0），综合校准为「破局攻坚期」。`;
+    reconciliationNotePro = `宏观底色偏守（${node.score}），但流月微观多段顺风窗打开（顺风机会 ${microOpportunityCount} / 破局攻坚 ${microBreakthroughCount} / 蓄力校准 0），综合校准为「破局攻坚期」。`;
   }
 
   return {

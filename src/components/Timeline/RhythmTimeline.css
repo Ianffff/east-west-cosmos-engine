@@ -2249,3 +2249,37 @@
     font-size: 12px;
   }
 }
+
+/* V5.2 P1-3: Homologous Pro Mode 3-Tier Stance Pills */
+.rhythm-pro-stance-inline.is-opportunity {
+  color: #8ee0c9;
+  font-weight: 600;
+}
+
+.rhythm-pro-stance-inline.is-breakthrough {
+  color: #f4d88c;
+  font-weight: 600;
+}
+
+.rhythm-pro-stance-inline.is-caution {
+  color: #f5bf87;
+  font-weight: 600;
+}
+
+.rhythm-pro-stance-pill.is-opportunity {
+  background: rgba(88, 185, 158, 0.16);
+  color: #8ee0c9;
+  border-color: rgba(88, 185, 158, 0.42);
+}
+
+.rhythm-pro-stance-pill.is-breakthrough {
+  background: rgba(230, 193, 100, 0.16);
+  color: #f4d88c;
+  border-color: rgba(230, 193, 100, 0.44);
+}
+
+.rhythm-pro-stance-pill.is-caution {
+  background: rgba(222, 150, 82, 0.16);
+  color: #f5bf87;
+  border-color: rgba(222, 150, 82, 0.44);
+}

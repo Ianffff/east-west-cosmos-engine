@@ -346,11 +346,15 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
 
   const refDateValue = formatUtcDateOnly(referenceUtcIso);
   const displayedDateValue =
-    transitMode === 'birth_year' ? formatUtcDateOnly(rhythm.rangeStartUtc) : refDateValue;
+    transitMode === 'birth_year' || focusedCalendarYear !== null
+      ? formatUtcDateOnly(rhythm.rangeStartUtc)
+      : refDateValue;
   const rangeSpanTitle =
     transitMode === 'birth_year'
       ? `出生后首年（${formatUtcDateOnly(rhythm.rangeStartUtc).slice(0, 7)} — ${formatUtcDateOnly(rhythm.rangeEndUtc).slice(0, 7)}）`
-      : `未来一年（${formatUtcDateOnly(rhythm.rangeStartUtc).slice(0, 7)} — ${formatUtcDateOnly(rhythm.rangeEndUtc).slice(0, 7)}）`;
+      : focusedCalendarYear !== null
+        ? `${focusedCalendarYear} 全年（${formatUtcDateOnly(rhythm.rangeStartUtc).slice(0, 7)} — ${formatUtcDateOnly(rhythm.rangeEndUtc).slice(0, 7)}）`
+        : `未来一年（${formatUtcDateOnly(rhythm.rangeStartUtc).slice(0, 7)} — ${formatUtcDateOnly(rhythm.rangeEndUtc).slice(0, 7)}）`;
 
   if (viewMode === 'simple') {
     const simpleWindows = rhythm.windows.slice(0, 5);
@@ -409,7 +413,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
     const focusedAgeTag = focusedAge !== null ? `（${focusedAge}岁）` : '';
 
     return (
-      <div className="obs-panel obs-panel-bronze simple-rhythm-root">
+      <div id="rhythm-year-detail" className="obs-panel obs-panel-bronze simple-rhythm-root">
         <div className="simple-rhythm-head">
           <div className="simple-rhythm-head-row">
             <span className="simple-section-kicker">
@@ -419,13 +423,13 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                   ? '出生首年关键期'
                   : '今年关键期'}
             </span>
-            {(hasFocusedYear || isBirthYearSimple) && canResetToCurrentYear && (
+            {(hasFocusedYear || isBirthYearSimple) && (
               <button
                 type="button"
                 className="simple-rhythm-recover-pill"
-                onClick={handleResetToCurrentYear}
+                onClick={canResetToCurrentYear ? handleResetToCurrentYear : handleSwitchToBirthYear}
               >
-                ↺ 回到今年
+                {canResetToCurrentYear ? '↺ 回到今年' : '↺ 回到出生首年'}
               </button>
             )}
           </div>
@@ -588,8 +592,17 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
     );
   }
 
+  const PRO_STANCE_BADGE = {
+    opportunity: { label: '🟢 顺风机会', accent: '#58b99e', cls: 'is-opportunity' },
+    breakthrough: { label: '🟡 破局攻坚', accent: '#e6c164', cls: 'is-breakthrough' },
+    caution: { label: '🟠 蓄力校准', accent: '#de9652', cls: 'is-caution' },
+  } as const;
+  const activeWinProStance = activeWin
+    ? PRO_STANCE_BADGE[classifyPlainWindowStance(activeWin).key]
+    : null;
+
   return (
-    <div className="obs-panel obs-panel-bronze rhythm-v3-root">
+    <div id="rhythm-year-detail" className="obs-panel obs-panel-bronze rhythm-v3-root">
       <div className="obs-panel-header rhythm-v3-header">
         <div className="rhythm-v3-heading">
           <h3 className="obs-panel-title">
@@ -678,14 +691,12 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
               )}
             </span>
             <div className="rhythm-legend">
-              {(['expansion', 'breakthrough', 'calibration_recharge', 'consolidation_review'] as const).map(
-                (key) => (
-                  <span key={key} className="rhythm-leg-item">
-                    <span className="rhythm-dot" style={{ background: ARCHETYPE_THEME[key].accent }} />
-                    {ARCHETYPE_THEME[key].label}
-                  </span>
-                ),
-              )}
+              {(['opportunity', 'breakthrough', 'caution'] as const).map((key) => (
+                <span key={key} className="rhythm-leg-item">
+                  <span className="rhythm-dot" style={{ background: PRO_STANCE_BADGE[key].accent }} />
+                  {PRO_STANCE_BADGE[key].label.replace(/^[^\s]+\s+/, '')}
+                </span>
+              ))}
             </div>
           </div>
 
@@ -703,7 +714,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
               aria-label="年度高光共振窗口"
             >
               {rhythm.windows.map((win) => {
-                const theme = ARCHETYPE_THEME[win.archetype];
+                const proStance = PRO_STANCE_BADGE[classifyPlainWindowStance(win).key];
                 const isAct = activeWin?.id === win.id;
                 return (
                   <button
@@ -716,7 +727,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                     aria-pressed={isAct}
                     aria-controls="rhythm-action-hero-card"
                     className={`rhythm-peak-chip ${isAct ? 'active' : ''}`}
-                    style={{ '--chip-accent': theme.accent } as React.CSSProperties}
+                    style={{ '--chip-accent': proStance.accent } as React.CSSProperties}
                     onClick={() => selectWindow(win.id)}
                   >
                     {win.isAnnualPeak && <span className="rhythm-peak-crown">全年最强</span>}
@@ -734,7 +745,10 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                       </div>
                     )}
                     <div className="rhythm-peak-kind">
-                      ● {win.kindLabel} · {win.baguaPrimary}卦
+                      <span className={`rhythm-pro-stance-inline ${proStance.cls}`}>
+                        {proStance.label}
+                      </span>{' '}
+                      · {win.baguaPrimary}卦
                     </div>
                   </button>
                 );
@@ -1066,10 +1080,18 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                 <div className="rhythm-card-title-col">
                   <div className="rhythm-card-badges">
                     <span className="rhythm-span-pill mono">{activeWin.fullSpanLabel}</span>
-                    <span className="rhythm-kind-pill">{activeWin.kindLabel}</span>
+                    {activeWinProStance && (
+                      <span className={`rhythm-kind-pill rhythm-pro-stance-pill ${activeWinProStance.cls}`}>
+                        {activeWinProStance.label}
+                      </span>
+                    )}
                     <span className="rhythm-bagua-pill">{activeWin.baguaPostureLabel}</span>
                     {activeWin.lifeStage === 'infant_child' && (
-                      <span className="rhythm-care-pill">照护与成长节律</span>
+                      <span className="rhythm-care-pill">
+                        {activeWin.minorSubStage === 'youth_study'
+                          ? '青少年学业与成长节律'
+                          : '照护与成长节律'}
+                      </span>
                     )}
                   </div>
                   <h4 className="serif rhythm-card-title">{activeWin.headline}</h4>
@@ -1226,11 +1248,19 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                   <div className="rhythm-card-badges">
                     <span className="rhythm-span-pill mono">{dayProbe.probeDateLabel}</span>
                     <span className="rhythm-kind-pill">
-                      {dayProbe.lifeStage === 'infant_child' ? '安稳养护日' : '平稳蓄能日'}
+                      {dayProbe.minorSubStage === 'youth_study'
+                        ? '学业蓄力日'
+                        : dayProbe.lifeStage === 'infant_child'
+                          ? '安稳养护日'
+                          : '平稳蓄能日'}
                     </span>
                     <span className="rhythm-bagua-pill">{dayProbe.baguaPostureLabel}</span>
                     {dayProbe.lifeStage === 'infant_child' && (
-                      <span className="rhythm-care-pill">照护与成长节律</span>
+                      <span className="rhythm-care-pill">
+                        {dayProbe.minorSubStage === 'youth_study'
+                          ? '青少年学业与成长节律'
+                          : '照护与成长节律'}
+                      </span>
                     )}
                   </div>
                   <h4 className="serif rhythm-card-title">{dayProbe.quietHeadline}</h4>

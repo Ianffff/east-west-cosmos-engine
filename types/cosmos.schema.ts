@@ -933,9 +933,13 @@ export interface LifeFireSignatureV3 {
 }
 
 export type RhythmLifeStageV47 = 'pre_birth' | 'infant_child' | 'adult';
+/** V5.2 fine-grained minor sub-stage: infant (<1y), child (1-11y), youth_study (12-16y) */
+export type RhythmMinorSubStageV52 = 'infant' | 'child' | 'youth_study';
 
 export interface RhythmObservationGuardV47 {
   lifeStage: RhythmLifeStageV47;
+  /** V5.2 sub-stage separating 0-11 infant/child care from 12-16 youth study & growth */
+  minorSubStage?: RhythmMinorSubStageV52;
   ageYearsAtAnchor: number;
   birthDateLabel: string;
   noticeTitle?: string;
@@ -970,6 +974,8 @@ export interface RhythmWindowV3 {
   synthesisV35?: MultiDisciplineSynthesisV35;
   /** V4.7 age-stage context for window guidance */
   lifeStage?: RhythmLifeStageV47;
+  /** V5.2 fine-grained minor sub-stage (0-11 infant/child vs 12-16 youth study) */
+  minorSubStage?: RhythmMinorSubStageV52;
   /** V5.0 outer planet trigger if an outer-planet exact transit anchors or amplifies this window */
   outerTriggerPlanet?: OuterPlanetId;
   /** V5.0 explicit Eastern DaYun/LiuNian/ZiWei driver summary contributing to window selection & polarity */
@@ -1011,6 +1017,8 @@ export interface DayRhythmProbeV3 {
   synthesisV35?: MultiDisciplineSynthesisV35;
   /** V4.7 age-stage & pre-birth guard metadata */
   lifeStage?: RhythmLifeStageV47;
+  /** V5.2 fine-grained minor sub-stage (0-11 infant/child vs 12-16 youth study) */
+  minorSubStage?: RhythmMinorSubStageV52;
   preBirthNotice?: string;
 }
 
