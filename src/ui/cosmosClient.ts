@@ -16,6 +16,7 @@ import { computeBaZiAndQuantification } from '../engine/bazi';
 import { computeBirthEphemeris } from '../engine/ephemeris';
 import { computeMetaphysicsFusionPayload } from '../engine/fusionRules';
 import { computeLifeFireSignature } from '../engine/lifeFireEngine';
+import { computeLifelongCurveV52 } from '../engine/lifelongCurveEngine';
 import { computePersonalNatalProfileV4 } from '../engine/natalProfileEngine';
 import { computeRhythmTimelineV3, evaluateDayV3 } from '../engine/rhythmV3Engine';
 import { buildCosmosSnapshot } from '../engine/snapshot';
@@ -33,6 +34,7 @@ import {
   type FivePlanetId,
   type GeocentricBodyId,
   type LifeFireSignatureV3,
+  type LifelongCurvePayloadV52,
   type PersonalCosmologyPayload,
   type PersonalNatalProfileV4,
   type PersonalRhythmV3,
@@ -584,6 +586,12 @@ export interface CosmosClientOptions {
   referenceUtcIso?: string;
   /** Whether Layer 1 transits span 365 days from referenceUtcIso or from birth UTC */
   transitMode?: TransitWindowMode;
+  /** V5.2 optional focused calendar year drilled down from the 0–85 year lifelong curve */
+  focusedCalendarYear?: number | null;
+  /** V5.2 optional "real today" ISO for the lifelong curve's current-age anchor */
+  lifelongReferenceUtcIso?: string;
+  /** V5.2 optional cached lifelong curve for the same birth chart (avoids recomputing 86y on year click) */
+  existingLifelongCurve?: LifelongCurvePayloadV52 | null;
   /** Optional external Layer 3 provider (Agent 5 merge point) */
   layer3Provider?: (
     layer1: PhysicalAstroPayload,
@@ -602,12 +610,16 @@ export interface CosmosClientBundle {
   currentFieldPercentages: Record<WuXing, number> | null;
   referenceUtcIso: string;
   transitMode: TransitWindowMode;
+  /** V5.2 active calendar year drilled down from the lifelong curve (null = default window) */
+  focusedCalendarYear: number | null;
   /** V3 deterministic per-person 4D LifeFire aurora signature */
   lifeFireV3: LifeFireSignatureV3;
   /** V4.2 deterministic 8-dimension personal natal basic profile (Act 2 基本盘) */
   natalProfileV4: PersonalNatalProfileV4;
   /** V3 multi-day highlight windows, 365-day waveform, and Astrology×WuXing×Bagua guidance */
   rhythmV3: PersonalRhythmV3;
+  /** V5.2 0–85 year lifelong macro waveform & DaYun/DaXian/slow-planet bands */
+  lifelongCurveV52: LifelongCurvePayloadV52;
 }
 
 const MILLIS_PER_HOUR = 3_600_000;
@@ -653,14 +665,43 @@ export function computeCosmosClientBundle(
   input: BirthInput,
   options: CosmosClientOptions = {},
 ): CosmosClientBundle {
-  const referenceUtcIso = options.referenceUtcIso ?? new Date().toISOString();
-  const transitMode: TransitWindowMode = options.transitMode ?? 'reference_year';
+  const baseRefIso = options.referenceUtcIso ?? new Date().toISOString();
+  const baseRefMs = Date.parse(baseRefIso);
+  const validTodayRefIso = Number.isFinite(baseRefMs)
+    ? new Date(baseRefMs).toISOString()
+    : new Date().toISOString();
+  const lifelongRefIso = options.lifelongReferenceUtcIso ?? validTodayRefIso;
 
-  const refMs = Date.parse(referenceUtcIso);
-  const validRefIso = Number.isFinite(refMs) ? new Date(refMs).toISOString() : new Date().toISOString();
+  const focusedCalendarYear =
+    typeof options.focusedCalendarYear === 'number' &&
+    Number.isInteger(options.focusedCalendarYear) &&
+    options.focusedCalendarYear >= 1900 &&
+    options.focusedCalendarYear <= 2190
+      ? options.focusedCalendarYear
+      : null;
 
+  let transitMode: TransitWindowMode = options.transitMode ?? 'reference_year';
+  let validRefIso = validTodayRefIso;
   let transitRange: TransitQueryRange | undefined;
-  if (transitMode === 'reference_year') {
+
+  if (focusedCalendarYear !== null) {
+    if (focusedCalendarYear === input.year) {
+      transitMode = 'birth_year';
+      validRefIso = new Date(
+        Date.UTC(input.year, input.month - 1, input.day, input.hour, input.minute, input.second),
+      ).toISOString();
+      transitRange = undefined;
+    } else {
+      transitMode = 'reference_year';
+      const yStr = String(focusedCalendarYear).padStart(4, '0');
+      validRefIso = `${yStr}-06-15T00:00:00.000Z`;
+      transitRange = {
+        startUtc: `${yStr}-01-01T00:00:00.000Z`,
+        endUtc: `${yStr}-12-31T23:59:59.000Z`,
+        stepDays: 0.5,
+      };
+    }
+  } else if (transitMode === 'reference_year') {
     const startMs = Date.parse(validRefIso);
     transitRange = {
       startUtc: new Date(startMs).toISOString(),
@@ -738,15 +779,25 @@ export function computeCosmosClientBundle(
     snapshot.layer2,
     rhythmV3.ziweiChart,
   );
+  const lifelongCurveV52 =
+    options.existingLifelongCurve ??
+    computeLifelongCurveV52(
+      snapshot.layer1,
+      snapshot.layer2,
+      rhythmV3.ziweiChart,
+      lifelongRefIso,
+    );
 
   return {
     snapshot,
     currentFieldPercentages,
     referenceUtcIso: validRefIso,
     transitMode,
+    focusedCalendarYear,
     lifeFireV3,
     natalProfileV4,
     rhythmV3,
+    lifelongCurveV52,
   };
 }
 

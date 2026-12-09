@@ -40,6 +40,10 @@ interface RhythmTimelineSectionProps {
   transitMode: TransitWindowMode;
   defaultShowFullDetails?: boolean;
   viewMode?: ViewMode;
+  /** V5.2 optional focused calendar year drilled down from the 0–85 year lifelong curve */
+  focusedCalendarYear?: number | null;
+  focusedAge?: number | null;
+  onClearFocusedYear?: () => void;
   onChangeReferenceDate: (nextUtcIso: string) => void;
   onChangeTransitMode: (mode: TransitWindowMode) => void;
 }
@@ -112,6 +116,9 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
   transitMode,
   defaultShowFullDetails = false,
   viewMode = 'pro',
+  focusedCalendarYear = null,
+  focusedAge = null,
+  onClearFocusedYear,
   onChangeReferenceDate,
   onChangeTransitMode,
 }) => {
@@ -388,42 +395,57 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
     const canResetToCurrentYear = todayYear >= birthYear;
 
     const handleResetToCurrentYear = () => {
+      onClearFocusedYear?.();
       onChangeTransitMode('reference_year');
       onChangeReferenceDate(new Date().toISOString());
     };
 
     const handleSwitchToBirthYear = () => {
+      onClearFocusedYear?.();
       onChangeTransitMode('birth_year');
     };
+
+    const hasFocusedYear = focusedCalendarYear !== null;
+    const focusedAgeTag = focusedAge !== null ? `（${focusedAge}岁）` : '';
 
     return (
       <div className="obs-panel obs-panel-bronze simple-rhythm-root">
         <div className="simple-rhythm-head">
           <div className="simple-rhythm-head-row">
             <span className="simple-section-kicker">
-              {isBirthYearSimple ? '出生首年关键期' : '今年关键期'}
+              {hasFocusedYear
+                ? `${focusedCalendarYear}年关键期${focusedAgeTag}`
+                : isBirthYearSimple
+                  ? '出生首年关键期'
+                  : '今年关键期'}
             </span>
-            {isBirthYearSimple && canResetToCurrentYear && (
+            {(hasFocusedYear || isBirthYearSimple) && canResetToCurrentYear && (
               <button
                 type="button"
                 className="simple-rhythm-recover-pill"
                 onClick={handleResetToCurrentYear}
               >
-                切回未来一年
+                ↺ 回到今年
               </button>
             )}
           </div>
           <h3 className="serif simple-rhythm-title">
-            {isBirthYearSimple ? '出生后第一年重点看哪几天' : '未来一年重点看哪几天'}
+            {hasFocusedYear
+              ? `${focusedCalendarYear}年重点看哪几天`
+              : isBirthYearSimple
+                ? '出生后第一年重点看哪几天'
+                : '未来一年重点看哪几天'}
           </h3>
           <p className="simple-rhythm-sub">
             {isPreBirthRange
               ? canResetToCurrentYear
                 ? '当前观测年份早于出生日期，点击下方按钮一键切回今年即可查看你的专属年度节奏。'
                 : '当前出生年份晚于今年，可一键切换到出生首年查看初始成长节律。'
-              : isBirthYearSimple
-                ? `已为你筛出出生首年最值得照护留意的 ${simpleWindows.length} 个关键时段，点选即可查看陪伴要点。`
-                : `已为你筛出未来一年最值得留意的 ${simpleWindows.length} 个关键时段，点选即可查看该怎么安排。`}
+              : hasFocusedYear
+                ? `已为你筛出 ${focusedCalendarYear} 年${focusedAgeTag}最值得留意的 ${simpleWindows.length} 个关键时段，点选即可查看该怎么安排。`
+                : isBirthYearSimple
+                  ? `已为你筛出出生首年最值得照护留意的 ${simpleWindows.length} 个关键时段，点选即可查看陪伴要点。`
+                  : `已为你筛出未来一年最值得留意的 ${simpleWindows.length} 个关键时段，点选即可查看该怎么安排。`}
           </p>
           {isPreBirthRange && (
             <div className="simple-rhythm-recover-actions">
@@ -571,7 +593,11 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
       <div className="obs-panel-header rhythm-v3-header">
         <div className="rhythm-v3-heading">
           <h3 className="obs-panel-title">
-            <span>年度节律星轨与关键窗口</span>
+            <span>
+              {focusedCalendarYear !== null
+                ? `${focusedCalendarYear}年节律星轨与关键窗口${focusedAge !== null ? `（${focusedAge}岁）` : ''}`
+                : '年度节律星轨与关键窗口'}
+            </span>
             <span className="source-tag-pill source-tag-action">[行动参考]</span>
           </h3>
           <span className="rhythm-v3-sub">
@@ -580,12 +606,24 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
         </div>
 
         <div className="rhythm-controls-bar">
+          {focusedCalendarYear !== null && onClearFocusedYear && (
+            <button
+              type="button"
+              className="obs-btn"
+              onClick={onClearFocusedYear}
+            >
+              ↺ 回到今年
+            </button>
+          )}
           <div className="seg-group" role="group" aria-label="推演窗口模式">
             <button
               type="button"
-              aria-pressed={transitMode === 'reference_year'}
-              className={`seg-btn ${transitMode === 'reference_year' ? 'active' : ''}`}
-              onClick={() => onChangeTransitMode('reference_year')}
+              aria-pressed={transitMode === 'reference_year' && focusedCalendarYear === null}
+              className={`seg-btn ${transitMode === 'reference_year' && focusedCalendarYear === null ? 'active' : ''}`}
+              onClick={() => {
+                onClearFocusedYear?.();
+                onChangeTransitMode('reference_year');
+              }}
             >
               未来一年
             </button>
@@ -593,7 +631,10 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
               type="button"
               aria-pressed={transitMode === 'birth_year'}
               className={`seg-btn ${transitMode === 'birth_year' ? 'active' : ''}`}
-              onClick={() => onChangeTransitMode('birth_year')}
+              onClick={() => {
+                onClearFocusedYear?.();
+                onChangeTransitMode('birth_year');
+              }}
             >
               出生首年
             </button>
@@ -605,7 +646,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
               type="date"
               className="obs-input rhythm-date-input"
               min="1900-01-01"
-              max="2100-12-31"
+              max="2199-12-31"
               disabled={transitMode === 'birth_year'}
               value={displayedDateValue}
               onChange={(e) => {
@@ -613,6 +654,7 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                 if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return;
                 const iso = `${raw}T00:00:00.000Z`;
                 if (!DateTime.fromISO(iso, { zone: 'utc' }).isValid) return;
+                onClearFocusedYear?.();
                 onChangeReferenceDate(iso);
               }}
             />

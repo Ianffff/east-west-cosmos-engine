@@ -1,5 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import type { BirthInput, SourceTag } from '../types/cosmos.schema';
+import type {
+  BirthInput,
+  LifelongCurvePayloadV52,
+  SourceTag,
+} from '../types/cosmos.schema';
 import { BirthInputForm } from './components/BirthInputForm/BirthInputForm';
 import {
   SolarSystem3DStage,
@@ -7,7 +11,9 @@ import {
 } from './components/Compass/SolarSystem3DStage';
 import { LifeFireSection } from './components/LifeFire/LifeFireSection';
 import { SharePosterModal } from './components/Share/SharePosterModal';
+import { LifelongCurvePanel } from './components/Timeline/LifelongCurvePanel';
 import { RhythmTimelineSection } from './components/Timeline/RhythmTimelineSection';
+import { reconcileMacroYearWithMicroWindows } from './engine/lifelongCurveEngine';
 import {
   BIRTH_PRESETS,
   computeCosmosClientBundle,
@@ -53,8 +59,11 @@ export const App: React.FC<AppProps> = ({ initialViewMode }) => {
   const [birthInput, setBirthInput] = useState<BirthInput>(DEFAULT_PRESET.input);
   const [activePresetId, setActivePresetId] = useState<string | null>(DEFAULT_PRESET.id);
   const [referenceUtcIso, setReferenceUtcIso] = useState<string>(() => new Date().toISOString());
+  const [todayRefIso] = useState<string>(() => new Date().toISOString());
   const [transitMode, setTransitMode] = useState<TransitWindowMode>('reference_year');
+  const [focusedCalendarYear, setFocusedCalendarYear] = useState<number | null>(null);
   const lastValidBundleRef = useRef<CosmosClientBundle | null>(null);
+  const lifelongCacheRef = useRef<{ key: string; curve: LifelongCurvePayloadV52 } | null>(null);
   const [showFootnotes, setShowFootnotes] = useState<boolean>(false);
   const [generationNonce, setGenerationNonce] = useState<number>(0);
   const [pendingGenerateCount, setPendingGenerateCount] = useState<number>(0);
@@ -87,18 +96,28 @@ export const App: React.FC<AppProps> = ({ initialViewMode }) => {
     }
   };
 
+  const birthCacheKey = `${birthInput.year}-${birthInput.month}-${birthInput.day}-${birthInput.hour}-${birthInput.minute}-${birthInput.second ?? 0}|${birthInput.latitude}|${birthInput.longitude}|${birthInput.gender}|${birthInput.ziHourSect ?? 2}|${birthInput.ianaTimezoneOverride ?? ''}`;
+
   const computation = useMemo<{ bundle: CosmosClientBundle | null; error: string | null }>(() => {
     try {
+      const cachedCurve =
+        lifelongCacheRef.current && lifelongCacheRef.current.key === birthCacheKey
+          ? lifelongCacheRef.current.curve
+          : null;
       const bundle = computeCosmosClientBundle(birthInput, {
         referenceUtcIso,
         transitMode,
+        focusedCalendarYear,
+        lifelongReferenceUtcIso: todayRefIso,
+        existingLifelongCurve: cachedCurve,
       });
+      lifelongCacheRef.current = { key: birthCacheKey, curve: bundle.lifelongCurveV52 };
       return { bundle, error: null };
     } catch (err) {
       const message = formatCosmosErrorMessageCn(err, birthInput);
       return { bundle: null, error: message };
     }
-  }, [birthInput, referenceUtcIso, transitMode]);
+  }, [birthInput, birthCacheKey, referenceUtcIso, transitMode, focusedCalendarYear, todayRefIso]);
 
   if (computation.bundle) {
     lastValidBundleRef.current = computation.bundle;
@@ -147,13 +166,21 @@ export const App: React.FC<AppProps> = ({ initialViewMode }) => {
     setBirthInput(nextInput);
     setActivePresetId(presetId);
     setActiveSavedProfileId(null);
+    setFocusedCalendarYear(null);
   };
 
   const handleSelectSavedProfile = (profile: SavedBirthProfile) => {
     setBirthInput({ ...profile.input });
     setActivePresetId(null);
     setActiveSavedProfileId(profile.id);
+    setFocusedCalendarYear(null);
     setPendingGenerateCount((c) => c + 1);
+  };
+
+  const handleResetFocusedYear = () => {
+    setFocusedCalendarYear(null);
+    setTransitMode('reference_year');
+    setReferenceUtcIso(new Date().toISOString());
   };
 
   const handleSaveCurrentProfile = (label: string, inputToSave: BirthInput) => {
@@ -379,38 +406,71 @@ export const App: React.FC<AppProps> = ({ initialViewMode }) => {
         </section>
       )}
 
-      {/* ACT 3: 未来一年重点看哪几天 / 时空流转 */}
-      {activeBundle && (
-        <section id="act-3" className="cosmos-act" aria-labelledby="act-3-title">
-          <div className="act-header">
-            <div className="act-title-group">
-              <span className="act-index">三</span>
-              <h2 id="act-3-title" className="act-title">
-                {isSimple
-                  ? transitMode === 'birth_year'
-                    ? '出生首年关键期'
-                    : '今年关键期'
-                  : '时空流转'}
-              </h2>
-              {!isSimple && (
-                <p className="act-desc">
-                  一眼看懂全年关键共振窗口 · 八字十神 × 紫微斗数 × 玄空飞星 × 星盘落宫 × 易学八卦全维合参 · 多脉同频重点关注
-                </p>
-              )}
+      {/* ACT 3: 一生波段全景 + 未来一年重点看哪几天 / 时空流转 */}
+      {activeBundle && (() => {
+        const lifelong = activeBundle.lifelongCurveV52;
+        const activeLifelongNode =
+          focusedCalendarYear !== null
+            ? lifelong.nodes.find((n) => n.calendarYear === focusedCalendarYear) ??
+              lifelong.nodes[lifelong.defaultFocusAgeIndex]
+            : lifelong.nodes[lifelong.defaultFocusAgeIndex];
+        const lifelongReconciliation = activeLifelongNode
+          ? reconcileMacroYearWithMicroWindows(activeLifelongNode, activeBundle.rhythmV3.windows)
+          : null;
+        return (
+          <section id="act-3" className="cosmos-act" aria-labelledby="act-3-title">
+            <div className="act-header">
+              <div className="act-title-group">
+                <span className="act-index">三</span>
+                <h2 id="act-3-title" className="act-title">
+                  {isSimple
+                    ? focusedCalendarYear !== null
+                      ? `${focusedCalendarYear}年关键期`
+                      : transitMode === 'birth_year'
+                        ? '出生首年关键期'
+                        : '今年关键期'
+                    : '时空流转'}
+                </h2>
+                {!isSimple && (
+                  <p className="act-desc">
+                    0–85 岁一生波段宏观大势 × 全年关键共振窗口 · 八字十神 × 紫微斗数 × 玄空飞星 × 星盘落宫 × 易学八卦全维合参
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
 
-          <RhythmTimelineSection
-            snapshot={activeBundle.snapshot}
-            rhythm={activeBundle.rhythmV3}
-            referenceUtcIso={activeBundle.referenceUtcIso}
-            transitMode={transitMode}
-            onChangeReferenceDate={(iso) => setReferenceUtcIso(iso)}
-            onChangeTransitMode={(mode) => setTransitMode(mode)}
-            viewMode={viewMode}
-          />
-        </section>
-      )}
+            <LifelongCurvePanel
+              curve={lifelong}
+              focusedCalendarYear={focusedCalendarYear}
+              reconciliation={lifelongReconciliation}
+              viewMode={viewMode}
+              onSelectYear={(year) => setFocusedCalendarYear(year)}
+              onResetToToday={handleResetFocusedYear}
+            />
+
+            <RhythmTimelineSection
+              snapshot={activeBundle.snapshot}
+              rhythm={activeBundle.rhythmV3}
+              referenceUtcIso={activeBundle.referenceUtcIso}
+              transitMode={activeBundle.transitMode}
+              focusedCalendarYear={focusedCalendarYear}
+              focusedAge={
+                focusedCalendarYear !== null ? (activeLifelongNode?.age ?? null) : null
+              }
+              onClearFocusedYear={handleResetFocusedYear}
+              onChangeReferenceDate={(iso) => {
+                setFocusedCalendarYear(null);
+                setReferenceUtcIso(iso);
+              }}
+              onChangeTransitMode={(mode) => {
+                setFocusedCalendarYear(null);
+                setTransitMode(mode);
+              }}
+              viewMode={viewMode}
+            />
+          </section>
+        );
+      })()}
 
       {/* Simple Mode: Light 3D Solar System Visual Easter Egg Below Screen 3 */}
       {isSimple && activeBundle && (

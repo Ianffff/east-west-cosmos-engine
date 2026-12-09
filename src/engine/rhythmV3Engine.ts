@@ -11,6 +11,14 @@ import {
   extractDisciplineVotesV4,
 } from './convergenceEngine';
 import { getApparentGeocentricLongitudeDeg, normalizeAngleDeg } from './ephemeris';
+import {
+  BRANCH_CLASH_MAP,
+  BRANCH_ELEMENT,
+  BRANCH_HARMONY_MAP,
+  STEM_ELEMENT,
+  climateAffinity,
+  computeDaXianPalaceQuality as computeSharedDaXianPalaceQuality,
+} from './easternPeriodCore';
 import { computeXuanKongOverlay } from './xuankongEngine';
 import { computeZiWeiChart, computeZiWeiTransitOverlay } from './ziweiEngine';
 import type {
@@ -109,34 +117,6 @@ const CLIMATE_CN: Record<SeasonalClimate, string> = {
   warm_damp: '温润',
   hot_dry: '盛夏炎燥',
   mild_balanced: '寒暖平和',
-};
-
-const STEM_ELEMENT: Readonly<Record<string, WuXing>> = {
-  甲: 'wood',
-  乙: 'wood',
-  丙: 'fire',
-  丁: 'fire',
-  戊: 'earth',
-  己: 'earth',
-  庚: 'metal',
-  辛: 'metal',
-  壬: 'water',
-  癸: 'water',
-};
-
-const BRANCH_ELEMENT: Readonly<Record<string, WuXing>> = {
-  子: 'water',
-  丑: 'earth',
-  寅: 'wood',
-  卯: 'wood',
-  辰: 'earth',
-  巳: 'fire',
-  午: 'fire',
-  未: 'earth',
-  申: 'metal',
-  酉: 'metal',
-  戌: 'earth',
-  亥: 'water',
 };
 
 const BRANCH_TO_BAGUA: Readonly<Record<string, LaterHeavenBaguaId>> = {
@@ -281,70 +261,23 @@ const ELEMENT_TO_PLANET: Record<WuXing, FivePlanetId> = {
   water: 'Mercury',
 };
 
-const ZIWEI_BRIGHTNESS_SCORE: Record<ZiWeiStarBrightness, number> = {
-  庙: 2.0,
-  旺: 1.4,
-  得: 0.7,
-  利: 0.3,
-  平: 0,
-  不: -0.6,
-  陷: -1.2,
-};
-
-const BRANCH_CLASH_MAP: Readonly<Record<string, string>> = {
-  子: '午', 午: '子', 丑: '未', 未: '丑', 寅: '申', 申: '寅',
-  卯: '酉', 酉: '卯', 辰: '戌', 戌: '辰', 巳: '亥', 亥: '巳',
-};
-
-const BRANCH_HARMONY_MAP: Readonly<Record<string, string>> = {
-  子: '丑', 丑: '子', 寅: '亥', 亥: '寅', 卯: '戌', 戌: '卯',
-  辰: '酉', 酉: '辰', 巳: '申', 申: '巳', 午: '未', 未: '午',
-};
-
 function formatPalaceName(palace: string): string {
   return palace.endsWith('宫') ? palace : `${palace}宫`;
 }
 
 /**
- * Classically grounded ZiWei DaXian palace quality score in [-4.5, +4.5]
- * combining active DaXian palace star brightness (70% weight if borrowed empty palace),
- * auspicious vs malefic star net balance, and DaXian SiHua core-palace resonance.
+ * Classically grounded ZiWei DaXian palace quality score in [-4.5, +4.5],
+ * delegated to shared homologous `easternPeriodCore.ts` (zero drift with V5.2 macro curve).
  */
 function computeDaXianPalaceQuality(
   ziweiChart: ZiWeiChartV35,
   zwOverlay: ZiWeiTransitOverlayV35,
 ): number {
-  const dx = zwOverlay.activeDaXian;
-  if (!dx) return 0;
-  const palace = ziweiChart.palaces.find((p) => p.branch === dx.branch);
-  if (!palace) return 0;
-
-  let starScore = 0;
-  if (palace.majorStars.length > 0) {
-    const scores = palace.majorStars.map(
-      (s) => ZIWEI_BRIGHTNESS_SCORE[palace.majorStarBrightness?.[s] ?? '平'] ?? 0,
-    );
-    starScore = scores.reduce((a, b) => a + b, 0) / scores.length;
-  } else if (palace.isBorrowedEmptyPalace && (palace.borrowedMajorStars?.length ?? 0) > 0) {
-    const oppIdx = (ziweiChart.palaces.indexOf(palace) + 6) % 12;
-    const opp = ziweiChart.palaces[oppIdx];
-    const scores = (palace.borrowedMajorStars ?? []).map(
-      (s) => ZIWEI_BRIGHTNESS_SCORE[opp?.majorStarBrightness?.[s] ?? '平'] ?? 0,
-    );
-    starScore = (scores.reduce((a, b) => a + b, 0) / Math.max(1, scores.length)) * 0.7;
-  }
-
-  const auspBonus = Math.min(2.6, (palace.auspiciousStars?.length ?? 0) * 0.7);
-  const malPenalty = Math.min(3.0, (palace.maleficStars?.length ?? 0) * 0.8);
-  const corePalaces = new Set(['命宫', '官禄', '财帛', '夫妻']);
-  let siHuaNet = 0;
-  for (const h of zwOverlay.daxianSiHua ?? []) {
-    if (!corePalaces.has(h.natalPalace)) continue;
-    if (h.type === '化禄' || h.type === '化权') siHuaNet += 0.75;
-    else if (h.type === '化忌') siHuaNet -= 1.0;
-  }
-
-  return Math.max(-4.5, Math.min(4.5, starScore + auspBonus - malPenalty + siHuaNet));
+  return computeSharedDaXianPalaceQuality(
+    ziweiChart,
+    zwOverlay.activeDaXian,
+    zwOverlay.daxianSiHua,
+  );
 }
 
 interface CandidateTrigger {
@@ -1011,13 +944,6 @@ function formatFullSpan(startMs: number, endMs: number, durationDays: number): s
   const e = DateTime.fromMillis(endMs, { zone: 'utc' });
   const endPart = s.year === e.year ? `${e.month}月${e.day}日` : `${e.year}年${e.month}月${e.day}日`;
   return `${s.year}年${s.month}月${s.day}日 — ${endPart}（共 ${durationDays} 天）`;
-}
-
-function climateAffinity(balance: BalanceNeedProfile, element: WuXing): number {
-  const pref =
-    Number(balance.favorableElements.includes(element)) -
-    Number(balance.unfavorableElements.includes(element));
-  return 0.8 * balance.scores[element] + 0.2 * pref;
 }
 
 function evaluateEasternAlignment(

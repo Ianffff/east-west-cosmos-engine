@@ -1449,3 +1449,148 @@ export interface PersonalNatalProfileV4 {
   tag: '[符号隐喻]';
   classicalRef: string;
 }
+
+/* ============================================================================
+ * V5.2 LIFELONG CURVE (0–85 YEARS MACRO WAVEFORM & YEAR DRILL-DOWN)
+ * ============================================================================ */
+
+export type LifelongStance = 'opportunity' | 'breakthrough' | 'caution';
+export type LifelongAgeStage = 'child_nurturing' | 'youth_study' | 'adult';
+
+export type LifelongMilestoneKind =
+  | 'suiyun_binglin'
+  | 'tianke_dichong'
+  | 'tianhe_dihe'
+  | 'sanxing'
+  | 'sanhe_sanhui'
+  | 'branch_clash'
+  | 'dayun_shift'
+  | 'pattern_breaker'
+  | 'ziwei_double_lu'
+  | 'ziwei_double_ji'
+  | 'ziwei_lu_ji_clash'
+  | 'saturn_return'
+  | 'saturn_hard'
+  | 'jupiter_return'
+  | 'uranus_opposition'
+  | 'outer_transit';
+
+export interface LifelongMilestoneTag {
+  kind: LifelongMilestoneKind;
+  source: 'bazi' | 'ziwei' | 'astro';
+  polarity: 'positive' | 'tension' | 'turning';
+  proLabel: string;
+  plainLabel: string;
+  detailCn: string;
+}
+
+export interface LifelongYearNode {
+  /** Completed age in [0..85] */
+  age: number;
+  /** Nominal Chinese age (虚岁 = age + 1, in [1..86]) */
+  nominalAge: number;
+  /** BaZi / calendar year (birthBaziYear + age) */
+  calendarYear: number;
+  /** Age-appropriate communication tier */
+  ageStage: LifelongAgeStage;
+  /** Annual Liunian GanZhi (O(1) sexagenary lookup) */
+  liunianGanZhi: string;
+  liunianStem: string;
+  liunianBranch: string;
+  /** Active 10-year BaZi DaYun GanZhi (null before first DaYun starts) */
+  dayunGanZhi: string | null;
+  dayunIndex: number | null;
+  isDaYunTransitionYear: boolean;
+  /** Active 10-year ZiWei DaXian GanZhi */
+  daxianGanZhi: string | null;
+  daxianPalaceName: ZiWeiPalaceName | null;
+  /** Final S-curve calibrated macroscopic score in [28, 92] */
+  score: number;
+  /** Macro 3-tier stance */
+  stance: LifelongStance;
+  /** Transparent 3-pillar raw contributions */
+  baziRaw: number;
+  ziweiRaw: number;
+  astroRaw: number;
+  /** Dialectical tension accumulated across clashes, Lu-Ji conflicts, and hard transits */
+  dialecticTension: number;
+  /** True when a severe pattern-breaking DaYun or TianKeDiChong hits */
+  hasSevereBreakerHit: boolean;
+  /** True on borderline quasi-follow counter-DaYun (假从格双轨转折) */
+  isDualTrackTurning: boolean;
+  /** Key eastern & western milestones for this year */
+  milestones: LifelongMilestoneTag[];
+  /** Everyday zero-jargon 1-sentence annual readout (age-appropriate & taboo-scrubbed) */
+  plainOneLine: string;
+  /** Concise pro-mode summary citing DaYun × Liunian × DaXian × slow planets */
+  proOneLine: string;
+}
+
+export interface LifelongDaYunBand {
+  index: number;
+  ganZhi: string;
+  startAge: number;
+  endAge: number;
+  startYear: number;
+  endYear: number;
+  affinityScore: number;
+  stance: LifelongStance;
+  isPatternBreaker: boolean;
+}
+
+export interface LifelongDaXianBand {
+  index: number;
+  ganZhi: string;
+  natalPalaceName: ZiWeiPalaceName;
+  startAge: number;
+  endAge: number;
+  qualityScore: number;
+}
+
+export interface LifelongBandHighlight {
+  id: string;
+  kind: 'golden' | 'turning';
+  startAge: number;
+  endAge: number;
+  startYear: number;
+  endYear: number;
+  peakAge: number;
+  peakYear: number;
+  peakScore: number;
+  plainTitle: string;
+  plainSummary: string;
+  proLabel: string;
+}
+
+export interface LifelongReconciliationResult {
+  calendarYear: number;
+  macroStance: LifelongStance;
+  reconciledStance: LifelongStance;
+  wasAdjusted: boolean;
+  microOpportunityCount: number;
+  microBreakthroughCount: number;
+  microCautionCount: number;
+  reconciliationNotePlain: string | null;
+  reconciliationNotePro: string | null;
+}
+
+export interface LifelongCurvePayloadV52 {
+  birthBaziYear: number;
+  birthCivilYear: number;
+  /** Fixed 86 annual nodes covering age 0..85 (nominal age 1..86) */
+  nodes: LifelongYearNode[];
+  /** 10-year BaZi DaYun ribbon bands clipped to [0..85] */
+  dayunBands: LifelongDaYunBand[];
+  /** 10-year ZiWei DaXian ribbon bands clipped to [0..85] */
+  daxianBands: LifelongDaXianBand[];
+  /** 2–3 golden rising spans for Simple Mode quick pills & shading */
+  goldenBands: LifelongBandHighlight[];
+  /** 1–2 turning/calibration spans for Simple Mode quick pills & shading */
+  turningBands: LifelongBandHighlight[];
+  /** Age index [0..85] matching currentYear, or null if out of [0..85] */
+  currentAgeIndex: number | null;
+  /** Default focused age index when no explicit year has been clicked */
+  defaultFocusAgeIndex: number;
+  /** Real wall-clock computation duration in milliseconds */
+  computeDurationMs: number;
+}

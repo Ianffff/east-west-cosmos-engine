@@ -1,0 +1,519 @@
+/* ==========================================================================
+   V5.2 Lifelong Curve Panel (0–85 Years Macro Waveform & Year Drill-Down)
+   Eastern Astronomical Journal Palette: Obsidian + Gilded Bronze + Celadon + Amber
+   ========================================================================== */
+
+.lifelong-root {
+  margin-bottom: 16px;
+  max-width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.lifelong-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.lifelong-head-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.lifelong-kicker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lifelong-kicker {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--bronze-bright, #e0bd7b);
+  font-weight: 600;
+}
+
+.lifelong-title {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.3;
+  color: #f6eedb;
+  letter-spacing: 0.02em;
+}
+
+.lifelong-sub {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-secondary, #a2aab9);
+}
+
+.lifelong-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.lifelong-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 175, 112, 0.48);
+  background: rgba(212, 175, 112, 0.14);
+  color: #f4dfae;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+
+.lifelong-reset-btn:hover {
+  background: rgba(212, 175, 112, 0.24);
+  border-color: rgba(212, 175, 112, 0.78);
+}
+
+.lifelong-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Interactive SVG Stage */
+.lifelong-chart-stage {
+  position: relative;
+  background: radial-gradient(
+      120% 100% at 50% 0%,
+      rgba(212, 175, 112, 0.08) 0%,
+      rgba(12, 16, 25, 0.96) 52%,
+      rgba(8, 10, 15, 0.99) 100%
+    );
+  border: 1px solid rgba(212, 175, 112, 0.2);
+  border-radius: var(--radius-md, 14px);
+  padding: 12px 12px 10px;
+  max-width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.lifelong-chart-top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 6px;
+}
+
+.lifelong-legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--text-secondary, #a2aab9);
+}
+
+.lifelong-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.lifelong-legend-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.lifelong-legend-swatch.is-golden {
+  background: #58b99e;
+  box-shadow: 0 0 6px rgba(88, 185, 158, 0.55);
+}
+
+.lifelong-legend-swatch.is-turning {
+  background: #de9652;
+  box-shadow: 0 0 6px rgba(222, 150, 82, 0.48);
+}
+
+.lifelong-legend-swatch.is-now {
+  background: #f0cf85;
+  box-shadow: 0 0 8px rgba(240, 207, 133, 0.72);
+}
+
+.lifelong-hover-readout {
+  font-size: 11.5px;
+  color: #ebd5a4;
+  background: rgba(212, 175, 112, 0.12);
+  border: 1px solid rgba(212, 175, 112, 0.3);
+  border-radius: 999px;
+  padding: 2px 10px;
+  white-space: nowrap;
+}
+
+.lifelong-svg-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.lifelong-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.lifelong-axis-label {
+  fill: rgba(196, 204, 220, 0.84);
+  font-size: 12.5px;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+
+.lifelong-ribbon-caption {
+  fill: rgba(212, 175, 112, 0.86);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.lifelong-ribbon-text {
+  fill: rgba(246, 240, 228, 0.95);
+  font-size: 11.5px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.lifelong-ribbon-sub {
+  fill: rgba(196, 204, 220, 0.8);
+  font-size: 9.5px;
+  pointer-events: none;
+}
+
+.lifelong-now-label {
+  fill: #f7de9f;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+/* Pulse animation on the current-age anchor */
+@keyframes lifelongNowPulse {
+  0% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(2.15);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.15);
+  }
+}
+
+.lifelong-now-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lifelongNowPulse 2.4s ease-out infinite;
+}
+
+/* Tactile Scrubber Bar (1-handed mobile precision) */
+.lifelong-scrubber-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.lifelong-step-btn {
+  flex-shrink: 0;
+  min-width: 34px;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(20, 25, 36, 0.88);
+  color: #e2e7f2;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.lifelong-step-btn:hover:not(:disabled) {
+  border-color: rgba(212, 175, 112, 0.52);
+  background: rgba(212, 175, 112, 0.14);
+}
+
+.lifelong-step-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+.lifelong-range-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: #d4af70;
+  height: 6px;
+  cursor: pointer;
+}
+
+/* Quick Band Jump Pills */
+.lifelong-bands-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lifelong-band-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.25;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: rgba(18, 22, 33, 0.86);
+  color: #e8ecf4;
+  transition: transform 0.15s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.lifelong-band-pill.is-golden {
+  border-color: rgba(88, 185, 158, 0.36);
+  background: rgba(88, 185, 158, 0.1);
+}
+
+.lifelong-band-pill.is-golden:hover,
+.lifelong-band-pill.is-golden.active {
+  border-color: rgba(88, 185, 158, 0.85);
+  background: rgba(88, 185, 158, 0.22);
+  color: #e8fff8;
+}
+
+.lifelong-band-pill.is-turning {
+  border-color: rgba(222, 150, 82, 0.38);
+  background: rgba(222, 150, 82, 0.1);
+}
+
+.lifelong-band-pill.is-turning:hover,
+.lifelong-band-pill.is-turning.active {
+  border-color: rgba(222, 150, 82, 0.86);
+  background: rgba(222, 150, 82, 0.22);
+  color: #fff4e6;
+}
+
+.lifelong-band-years {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+/* Focused Year Readout Card */
+.lifelong-year-card {
+  border-radius: var(--radius-md, 14px);
+  border: 1px solid rgba(212, 175, 112, 0.24);
+  background: linear-gradient(135deg, rgba(20, 25, 37, 0.94) 0%, rgba(13, 17, 26, 0.98) 100%);
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lifelong-year-card.is-opportunity {
+  border-color: rgba(88, 185, 158, 0.42);
+}
+
+.lifelong-year-card.is-breakthrough {
+  border-color: rgba(226, 178, 86, 0.42);
+}
+
+.lifelong-year-card.is-caution {
+  border-color: rgba(222, 150, 82, 0.44);
+}
+
+.lifelong-year-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lifelong-year-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lifelong-year-badge {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f8efda;
+  letter-spacing: 0.02em;
+}
+
+.lifelong-now-chip {
+  font-size: 11px;
+  font-weight: 600;
+  color: #161922;
+  background: linear-gradient(135deg, #f2d38a, #d4af70);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.lifelong-stance-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.lifelong-stance-pill.is-opportunity {
+  background: rgba(88, 185, 158, 0.16);
+  color: #8ee0c9;
+  border: 1px solid rgba(88, 185, 158, 0.42);
+}
+
+.lifelong-stance-pill.is-breakthrough {
+  background: rgba(230, 193, 100, 0.16);
+  color: #f4d88c;
+  border: 1px solid rgba(230, 193, 100, 0.44);
+}
+
+.lifelong-stance-pill.is-caution {
+  background: rgba(222, 150, 82, 0.16);
+  color: #f5bf87;
+  border: 1px solid rgba(222, 150, 82, 0.44);
+}
+
+.lifelong-year-line {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #edf0f7;
+}
+
+.lifelong-reconcile-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #e6cf9b;
+  background: rgba(212, 175, 112, 0.09);
+  border-left: 2px solid rgba(212, 175, 112, 0.65);
+  padding: 6px 10px;
+  border-radius: 0 8px 8px 0;
+}
+
+.lifelong-drill-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-secondary, #9ea7b8);
+}
+
+/* Pro-mode 3-pillar decomposition & milestone tags */
+.lifelong-pro-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.1);
+  font-size: 11.5px;
+  color: #c5cedf;
+}
+
+.lifelong-pro-metric-chip {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+
+.lifelong-pro-milestones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lifelong-milestone-chip {
+  font-size: 11.5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e9eef8;
+}
+
+.lifelong-milestone-chip.is-positive {
+  border-color: rgba(88, 185, 158, 0.45);
+  background: rgba(88, 185, 158, 0.14);
+  color: #9be5cf;
+}
+
+.lifelong-milestone-chip.is-tension {
+  border-color: rgba(226, 128, 96, 0.46);
+  background: rgba(226, 128, 96, 0.14);
+  color: #f7b8a3;
+}
+
+.lifelong-milestone-chip.is-turning {
+  border-color: rgba(230, 193, 100, 0.46);
+  background: rgba(230, 193, 100, 0.14);
+  color: #f6dc9c;
+}
+
+/* Mobile Responsive (< 640px) — Zero Horizontal Overflow */
+@media (max-width: 640px) {
+  .lifelong-title {
+    font-size: 17px;
+  }
+
+  .lifelong-chart-stage {
+    padding: 10px 8px 8px;
+  }
+
+  .lifelong-bands-strip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .lifelong-bands-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .lifelong-band-pill {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .lifelong-year-card {
+    padding: 12px;
+  }
+
+  .lifelong-step-btn {
+    padding: 0 7px;
+    font-size: 11.5px;
+  }
+}
