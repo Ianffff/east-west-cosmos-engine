@@ -79,6 +79,9 @@ function resolveLifeStage(
   if (ageYears < MINOR_AGE_THRESHOLD_YEARS && calAge <= 16) {
     return { lifeStage: 'infant_child', ageYears, minorSubStage: 'youth_study' };
   }
+  if (ageYears >= 65 || calAge >= 65) {
+    return { lifeStage: 'senior', ageYears };
+  }
   return { lifeStage: 'adult', ageYears };
 }
 
@@ -1078,7 +1081,7 @@ const YOUTH_PLANET_COPY: Record<
     },
     avoidCore: {
       flow: '避免因为状态好就盲目立下超出精力上限的庞大计划，留点余地更从容。',
-      friction: '不要看到别人学什么就焦虑跟风，顺着自己的优势赛道深耕更有效。',
+      friction: '不要看到别人学什么就焦虑跟风，顺着自己的优势方向深耕更有效。',
       review: '避免光想不做计划停留在纸面，先落实本周能完成的最小一步。',
       reset: '切忌因一次尝试没立刻拿奖就泄气，每次探索本身都在拓宽你的底盘。',
     },
@@ -1284,6 +1287,358 @@ function adaptConvergenceForYouth(
     unifiedConsensusSummary,
     dispersedNote:
       '此时空各脉信号温和分散，适合按部就班夯实基础、发展个人兴趣并保持规律作息。',
+  };
+}
+
+/* ============================================================================
+ * V5.2 P2-5a: SENIOR WELLNESS & GRACEFUL LIVING COPY TABLES (65+ YEARS OLD)
+ * Zero workplace/career/overtime/office jargon; warm wellness, leisure & family voice.
+ * ============================================================================ */
+
+const SENIOR_BAGUA_POSTURES: Record<LaterHeavenBaguaId, BaguaPostureSpec> = {
+  震: {
+    label: '震卦 · 晨练舒筋',
+    shortCue: '晴日舒展筋骨',
+    doAction: '趁清晨阳光温和时出门慢走、打套舒缓拳或舒展肩颈，把一天的好气色唤醒。',
+    avoidAction: '切忌一时兴起运动过猛或迎着冷风久走，量力而行、微微出汗最养人。',
+  },
+  巽: {
+    label: '巽卦 · 和风缓行',
+    shortCue: '从容茶叙慢聊',
+    doAction: '约老友品茗散步或给晚辈打个暖心电话，在轻松柔和的交流中愉悦心境。',
+    avoidAction: '避免为家中琐碎小事着急上火，放缓语速、顺其自然反倒处处顺心。',
+  },
+  离: {
+    label: '离卦 · 暖阳舒怀',
+    shortCue: '见光怡情静心',
+    doAction: '白天保持客厅明亮通风、晒晒温和太阳，傍晚调柔灯光听听戏曲轻音乐助眠。',
+    avoidAction: '避免正午烈日下久晒或晚间看屏过久，守好午休与夜间安睡最护精气神。',
+  },
+  坤: {
+    label: '坤卦 · 厚土颐养',
+    shortCue: '规律起居温补',
+    doAction: '守住固定的三餐时间、清淡温热饮食与午后小憩，在踏实居家节拍里养足底气。',
+    avoidAction: '不要在身体略显乏力时勉强长途走动或劳累家务，先让身心吃香睡稳。',
+  },
+  兑: {
+    label: '兑卦 · 茶叙欢颜',
+    shortCue: '天伦欢聚怡情',
+    doAction: '多享儿孙承欢、老友茶叙或社区雅集，在笑语闲谈中涵养愉悦开朗的好心态。',
+    avoidAction: '避免在闲谈中为旧事较真动气，宽怀大度、开心自得便是晚年最好的福气。',
+  },
+  乾: {
+    label: '乾卦 · 从容定心',
+    shortCue: '安稳规律作息',
+    doAction: '按自己最舒服的晨起、散步、阅读与入睡节奏安排每日起居，从容自主不慌忙。',
+    avoidAction: '避免被外界繁杂安排打乱原本的舒适步调，凡事不必勉强事事亲力亲为。',
+  },
+  坎: {
+    label: '坎卦 · 静水安眠',
+    shortCue: '防寒静养护眠',
+    doAction: '细心留意换季添衣、温水泡脚与夜间睡眠深度，雨雪大风天安心居家品茶看书。',
+    avoidAction: '切忌在天气骤变或倦意抬头时勉强外出奔波，留出充足休养余量最安妥。',
+  },
+  艮: {
+    label: '艮卦 · 清静留白',
+    shortCue: '少操闲心静养',
+    doAction: '主动精简不必要的应酬走动，把整块清闲时光留给养花读书、品茶静坐与好睡眠。',
+    avoidAction: '不要把日常排得过于劳累紧凑，从容留白、少操身外闲心才是最好的康养之道。',
+  },
+};
+
+const SENIOR_PLANET_COPY: Record<
+  FivePlanetId,
+  {
+    domain: string;
+    hooks: Record<DynamicsMode, string>;
+    headlines: Record<DynamicsMode, string>;
+    doCore: Record<DynamicsMode, string>;
+    avoidCore: Record<DynamicsMode, string>;
+  }
+> = {
+  Mercury: {
+    domain: '阅读阅历、家常交流与清朗心智',
+    hooks: {
+      flow: '心智清朗 · 茶叙阅读窗',
+      friction: '减噪静心 · 缓步沟通期',
+      review: '整理阅历 · 温故安闲期',
+      reset: '思路舒展 · 轻快畅谈期',
+    },
+    headlines: {
+      flow: '思路清朗顺心期：适合阅读看报、笔墨记事与老友茶叙',
+      friction: '信息降噪静心周：少看繁杂杂音、家常话慢慢说更和顺',
+      review: '阅历沉淀梳理期：整理相册书信与居家物件，舒心惬意',
+      reset: '兴致回暖舒展期：联系牵挂的老友亲人，轻松聊聊近况',
+    },
+    doCore: {
+      flow: '趁清晨头脑清爽读几页好书、练练书法或记录生活随笔，也可以约老友喝茶闲谈。',
+      friction: '把手机里繁杂的推送消息关掉一些，家常大事不急着一时定夺，慢聊细看最稳妥。',
+      review: '趁清闲整理家中常用证件、备药清单与心爱藏书，把居家生活打理得井井有条。',
+      reset: '给久未联系的老朋友或晚辈打个暖心电话，分享彼此近况会让心情格外舒朗。',
+    },
+    avoidCore: {
+      flow: '避免因聊得兴起或看书太久忘记起身活动与喝水，隔半小时舒展一下肩颈更舒服。',
+      friction: '不要轻信未经家人核实的陌生消息或推销信息，重要开销与家人商量最安心。',
+      review: '避免睡前长时间刷手机或反复琢磨陈年小事，放下思虑早点安睡最养神。',
+      reset: '切忌因为一点口头小误会闷在心里，敞亮温和地表达出来全家都轻松。',
+    },
+  },
+  Venus: {
+    domain: '天伦温情、老友茶叙与居家雅趣',
+    hooks: {
+      flow: '天伦和美 · 舒心茶叙窗',
+      friction: '温和体谅 · 顺心调适期',
+      review: '居家怡情 · 细品清欢期',
+      reset: '暖意回温 · 雅兴舒展期',
+    },
+    headlines: {
+      flow: '天伦与人情温润期：适合家庭小聚、老友品茗与怡情养性',
+      friction: '情绪细腻调适周：多一份宽容体谅、少操晚辈闲心更自在',
+      review: '居家清欢沉淀期：把日子收回到最让自己舒心的人和雅趣上',
+      reset: '生活暖意焕新期：养花听曲、添置居家小物点亮好心情',
+    },
+    doCore: {
+      flow: '安排一次轻松的家常聚餐或午后茶叙，与老伴、儿孙或老友共享温暖欢愉时光。',
+      friction: '与家人生活习惯偶有不同时多一份豁达笑谈，把时间和精力多留给自己开心。',
+      review: '细细打理心爱的花草茶具、听听经典戏曲或轻音乐，在熟悉惬意里滋养好心态。',
+      reset: '挑个晴朗午后去公园散散步、看看花木，换个清朗风景让精气神自然舒展。',
+    },
+    avoidCore: {
+      flow: '避免聚会饮食过于油腻甜腻，浅尝辄止、清淡温润最护肠胃。',
+      friction: '不要因为顾及面子勉强参加让自己劳累的喧闹应酬，量力推辞最懂照顾自己。',
+      review: '避免为亲友间的是非闲话耗费心神，远离消耗情绪的场合心情更亮堂。',
+      reset: '切忌冲动购置华而不实的保健品或高价摆件，日常舒心实用最重要。',
+    },
+  },
+  Mars: {
+    domain: '筋骨舒展、体能养护与从容节奏',
+    hooks: {
+      flow: '气色饱满 · 晨练舒筋窗',
+      friction: '缓步静气 · 防劳保平安',
+      review: '体能回蓄 · 慢养补安眠',
+      reset: '精神回升 · 轻快散步期',
+    },
+    headlines: {
+      flow: '精气神饱满期：适合规律晨练、公园慢走与打理家常雅趣',
+      friction: '防燥减劳校准周：凡事慢半拍、忌急忌累，护好血压与睡眠',
+      review: '体能静养回蓄期：减少家务奔波、把午后小憩与早睡排首位',
+      reset: '活力温和回升期：顺着舒适天气循序恢复散步与舒缓锻炼',
+    },
+    doCore: {
+      flow: '在阳光柔和的上午出门慢走 20–30 分钟或打套舒缓太极，活动筋骨后气色更佳。',
+      friction: '遇事感觉心浮气躁时先坐下喝杯温茶、做几次深呼吸，居家杂务分批慢慢做。',
+      review: '主动给自己放个轻省假，减少登高搬重与长途奔波，用午后小憩补足精力。',
+      reset: '结合早晚温差循序恢复日常散步和拉伸，动作轻柔舒展、贵在天天坚持。',
+    },
+    avoidCore: {
+      flow: '避免兴致高时一口气走太远或提重物闪腰，中途记得歇脚补水。',
+      friction: '切忌情绪激动争执或清晨过早迎着冷风剧烈活动，平心静气最护身心。',
+      review: '不要在身体略感疲乏时硬撑着把所有家务做完，请家人搭把手更省心。',
+      reset: '避免短时间内连续安排多场外出走动，留出安静居家休整日最养人。',
+    },
+  },
+  Jupiter: {
+    domain: '短途漫游、阅历滋养与豁达心境',
+    hooks: {
+      flow: '心境豁达 · 晴日漫游窗',
+      friction: '安排从简 · 切忌太劳神',
+      review: '岁月沉淀 · 细品从容期',
+      reset: '雅兴重开 · 悠然寻趣期',
+    },
+    headlines: {
+      flow: '心境开阔顺畅期：适合晴日短途踏青、访友茶叙与阅历分享',
+      friction: '生活瘦身校准期：少即是多，精简繁杂奔波守住清闲自在',
+      review: '岁月阅历沉淀期：回味人生佳事、与家人晚辈温情交流',
+      reset: '雅兴舒展窗口：在轻松安稳的日常里添一抹新鲜生活情趣',
+    },
+    doCore: {
+      flow: '趁天气晴好安排轻松的公园漫步、短途周边游或参观展览，在开阔景致里畅怀怡情。',
+      friction: '把近期亲友聚会与外出安排做个减法，每天只留 1 件轻松舒心的事，其余静养。',
+      review: '闲暇时翻翻老照片、写写回忆随笔或整理家传好习惯，把珍贵阅历从容留存。',
+      reset: '尝试一项温和有趣的新雅好（品新茶、听新戏、养新花），让晚年生活常有小惊喜。',
+    },
+    avoidCore: {
+      flow: '外出漫游别把行程赶得太紧，穿好防滑软底鞋、带齐温水与常备衣物最稳妥。',
+      friction: '警惕因为兴致高答应过多走动邀约，行程太满容易夜间倦乏难眠。',
+      review: '避免拿自家情况与旁人盲目攀比，平安顺遂、自得其乐就是最好的光景。',
+      reset: '不要在天气多变时仓促远行，近处清幽、随时可归家歇息最惬意。',
+    },
+  },
+  Saturn: {
+    domain: '规律作息、康养根基与安稳起居',
+    hooks: {
+      flow: '起居稳健 · 康养夯基期',
+      friction: '舒缓减负 · 守好睡眠线',
+      review: '换季调养 · 细察冷暖期',
+      reset: '节律理顺 · 稳步安享期',
+    },
+    headlines: {
+      flow: '康养作息稳健期：规律饮食与从容起居让身心底盘更扎实',
+      friction: '精力减负守护周：少操闲心、减少奔波，把安稳好眠放第一',
+      review: '顺时起居微调期：随季节温差细心添衣护膝、调润三餐',
+      reset: '生活秩序焕新窗：用更轻省舒心的日常节拍安享每一天',
+    },
+    doCore: {
+      flow: '延续规律的早起、温热三餐、午后小憩与晚间泡脚仪式，安稳节律最养元气。',
+      friction: '主动放下不必要的琐碎操心，多让晚辈分担跑腿杂务，自己安心品茶静养。',
+      review: '结合季节冷暖检查衣被厚薄、室内湿度与常规体检安排，把日常康养细节顾周全。',
+      reset: '调顺每日散步、看书与歇息的时间比例，让居家生活既充实又毫无紧绷感。',
+    },
+    avoidCore: {
+      flow: '不必因为偶尔一天睡得略浅而焦虑不安，放平心态次日自然恢复香甜。',
+      friction: '不要把外界琐事或晚辈生活全揽在自己心头，学会适度放手全家更轻松。',
+      review: '避免忽略早晚温差与关节保暖，出门随手多带一件轻便外套最妥帖。',
+      reset: '切忌给自己定过于刻板的清规戒律，顺着当下胃口与精神灵活调养最舒心。',
+    },
+  },
+};
+
+const SENIOR_HOUSE_META: Readonly<
+  Record<number, { title: string; arena: string; actionAngle: string }>
+> = {
+  1: { title: '第一宫（命宫 · 身心气色）', arena: '精气神、身心状态与从容生活步调', actionAngle: '顺着自己最舒服的体能节拍安排晨练、散步与静养' },
+  2: { title: '第二宫（财帛宫 · 颐养蓄余）', arena: '日常起居保障、稳健养老蓄余与生活质感', actionAngle: '把每日饮食温润与生活起居打理得从容安心，不必为琐事操劳' },
+  3: { title: '第三宫（兄弟宫 · 读报茶叙）', arena: '读书看报、手足问候与轻松日常闲谈', actionAngle: '常与老友手足喝茶聊天、读几页清雅好书，保持心智鲜活' },
+  4: { title: '第四宫（田宅宫 · 安居港湾）', arena: '安居老宅、居家清雅与阖家安宁', actionAngle: '把居室打理得通风明亮、温暖舒适，尽享居家静谧福泽' },
+  5: { title: '第五宫（子女宫 · 天伦雅趣）', arena: '儿孙天伦、书法园艺与晚晴雅兴', actionAngle: '多享儿孙承欢之乐，投入养花品茶、戏曲笔墨等舒心爱好' },
+  6: { title: '第六宫（奴仆宫 · 康养作息）', arena: '规律起居、饮食调养与筋骨舒展', actionAngle: '守好三餐温热、适度散步与规律午休，把日常康养做到细水长流' },
+  7: { title: '第七宫（夫妻宫 · 伴侣老友）', arena: '老伴相守、亲友默契与温情陪伴', actionAngle: '与老伴或知心老友多一份温和体谅、相伴散步品茗最惬意' },
+  8: { title: '第八宫（疾厄宫 · 静心修养）', arena: '深度睡眠、情绪释怀与内在元气修复', actionAngle: '放下繁杂牵挂，用足眠、温水泡脚与清静独处充分养足精气神' },
+  9: { title: '第九宫（迁移宫 · 晴日漫游）', arena: '公园漫步、短途出游与人生阅历沉淀', actionAngle: '挑天气晴朗时近处漫游赏景、晒晒暖阳，心境自然开阔舒畅' },
+  10: { title: '第十宫（官禄宫 · 晚年雅望）', arena: '家风传承、人生阅历与清闲生活重心', actionAngle: '以豁达从容的心境分享人生智慧，享受清闲自得的生活重心' },
+  11: { title: '第十一宫（福德宫 · 老友雅集）', arena: '老友圈子、邻里和睦与社区雅集', actionAngle: '常与合拍老友相聚品茶、互致问候，在温暖人情里常保好心情' },
+  12: { title: '第十二宫（玄秘宫 · 静谧安神）', arena: '安静留白、深度安眠与清心涵养', actionAngle: '减少喧闹打扰与过度思虑，在清茶静坐与深度好眠里涵养身心' },
+};
+
+const SENIOR_FOCUS_DOMAIN_COPY: Readonly<
+  Record<
+    FocusDomainId,
+    {
+      cn: string;
+      flowAction: string;
+      tensionAction: string;
+      dialecticAction: string;
+      flowCommon: string;
+      tensionCommon: string;
+      dialecticCommon: string;
+    }
+  >
+> = {
+  career: {
+    cn: '晚年雅兴与生活重心',
+    flowAction: '趁气色舒朗把喜欢的居家雅趣、晨练习惯或回忆整理安排得有滋有味。',
+    tensionAction: '近期生活步调宜放慢半拍，精简繁杂琐事，先让起居舒心与安眠打底。',
+    dialecticAction: '兴致饱满与体力需顾并存——挑 1 件最舒心的雅事慢慢享，不急不累最惬意。',
+    flowCommon: '共同指向「气色舒朗与雅兴在线」——适合按从容节奏享受居家爱好与日常清欢。',
+    tensionCommon: '共同指向「减负缓行与安稳打底」——提示近期少操身外闲心，守住轻松作息最养人。',
+    dialecticCommon: '共同聚焦「兴致盎然 × 需防劳顿并存」——顺心安排轻松活动，同时留足歇息余量。',
+  },
+  wealth: {
+    cn: '颐养保障与从容积蓄',
+    flowAction: '把每日温润三餐与居家起居打理得从容安心，享受细水长流的踏实生活质感。',
+    tensionAction: '大额消费或陌生推销一律放缓、多与家人商量，日常开支从容稳妥最省心。',
+    dialecticAction: '生活添彩与稳妥守护并重——适度添置舒心居家好物，同时避开冲动开销。',
+    flowCommon: '共同指向「起居安稳与日常丰润」——适合稳步享受温润饮食与踏实舒心生活。',
+    tensionCommon: '共同指向「稳妥守护与谨防杂扰」——提示遇陌生推销或繁杂琐事多缓一步，稳妥最安心。',
+    dialecticCommon: '共同聚焦「舒心享乐 × 稳健守成并行」——该享用的清欢从容享受，大额事项慢定。',
+  },
+  relationships: {
+    cn: '天伦亲情与老友茶叙',
+    flowAction: '多与老伴、儿孙或知心老友喝茶闲聊、家常小聚，温暖亲情最滋养好心情。',
+    tensionAction: '与家人亲友遇小分歧时先缓口气、宽怀笑谈，少替晚辈过度操心反倒更和睦。',
+    dialecticAction: '人情热络与静养需求交织——开心赴约合拍老友，也给自己留足清静歇息时间。',
+    flowCommon: '共同指向「天伦融洽与茶叙欢颜」——一致点亮家庭温情与老友往来，相处格外舒心。',
+    tensionCommon: '共同指向「宽心体谅与减少操劳」——提示人情往来量力而行，温和沟通最省神。',
+    dialecticCommon: '共同聚焦「欢聚暖意 × 需要静歇同场」——享受温馨相聚，疲惫前及时回家歇息。',
+  },
+  wellbeing: {
+    cn: '康养作息与身心舒缓',
+    flowAction: '顺应舒展节律坚持清晨散步、清淡三餐与早睡安眠，精气神会越养越饱满。',
+    tensionAction: '把高质量睡眠、午后小憩与防寒保暖排在第一位，主动推掉劳累奔波。',
+    dialecticAction: '适度活动与静心休养需平衡——上午晴暖慢走舒筋，午后安心小憩养神。',
+    flowCommon: '共同指向「作息顺滑与身心康泰」——适合巩固规律晨练与温润起居，越养越精神。',
+    tensionCommon: '共同指向「静养护眠与减少劳顿」——不约而同提示宜缓行静养，早睡安神最要紧。',
+    dialecticCommon: '共同聚焦「晴日舒展 × 午后静歇平衡」——动静相宜、量力而行最护体能。',
+  },
+  space_mobility: {
+    cn: '居家安顿与短途漫游',
+    flowAction: '晴好天气适合公园慢走或近郊轻松赏景，居家保持开窗通风、明亮清朗最惬意。',
+    tensionAction: '天气多变时减少长途奔波，居家保持地面清爽干燥、安静整洁最稳妥。',
+    dialecticAction: '晴日漫游与居家安顿并重——出门以近处轻松、随时可歇为宜，守好舒适老宅。',
+    flowCommon: '共同指向「晴日见光与居所舒朗」——适合上午公园散步，并享受明亮通透的居家氛围。',
+    tensionCommon: '共同指向「减少奔波与居所守静」——提示暂缓劳累远行，安心居家品茶静养更妥帖。',
+    dialecticCommon: '共同聚焦「近处赏景 × 居家静养并行」——短途轻松出游不赶路，早归安歇最舒心。',
+  },
+  mindset_breakthrough: {
+    cn: '阅历沉淀与怡情雅趣',
+    flowAction: '心境澄明通达，适合读书看报、练习书法园艺、听曲品茶或记录珍贵人生回忆。',
+    tensionAction: '少琢磨烦心琐事，换首轻快老歌或出门晒晒太阳就能让心头立刻敞亮起来。',
+    dialecticAction: '思绪活络与需防劳神并存——白天轻快动脑享雅趣，傍晚早些收心准备安眠。',
+    flowCommon: '共同指向「心境澄明与雅趣滋养」——适合阅读笔墨、养花品茗，在从容中自得其乐。',
+    tensionCommon: '共同指向「宽心减噪与清静养神」——提示少看杂乱信息、放下闲愁最护睡眠。',
+    dialecticCommon: '共同聚焦「怡情动脑 × 静心歇息兼顾」——白天悦享雅兴，入夜清静安眠。',
+  },
+};
+
+function adaptConvergenceForSenior(
+  conv: MultiDisciplineConvergenceV4,
+): MultiDisciplineConvergenceV4 {
+  const adaptFocus = (
+    focus: MultiDisciplineConvergenceV4['primaryFocus'],
+  ): MultiDisciplineConvergenceV4['primaryFocus'] => {
+    if (!focus) return null;
+    const meta = SENIOR_FOCUS_DOMAIN_COPY[focus.domain];
+    const takeaway =
+      focus.state === 'catalytic_flow'
+        ? meta.flowAction
+        : focus.state === 'tension_calibration'
+          ? meta.tensionAction
+          : meta.dialecticAction;
+    return {
+      ...focus,
+      domainCn: meta.cn,
+      headline: `${focus.channelCount}/5 脉同频聚焦 · ${meta.cn}`,
+      oneLineTakeaway: takeaway,
+    };
+  };
+
+  const primaryFocus = adaptFocus(conv.primaryFocus);
+  const secondaryFocus = adaptFocus(conv.secondaryFocus);
+
+  const overlapClusters = conv.overlapClusters?.map((cluster) => {
+    const meta = SENIOR_FOCUS_DOMAIN_COPY[cluster.domain];
+    const sharedCoreSummary =
+      cluster.state === 'catalytic_flow'
+        ? meta.flowCommon
+        : cluster.state === 'tension_calibration'
+          ? meta.tensionCommon
+          : meta.dialecticCommon;
+    return {
+      ...cluster,
+      domainCn: meta.cn,
+      sharedCoreSummary,
+    };
+  });
+
+  let unifiedConsensusSummary = conv.unifiedConsensusSummary;
+  if (primaryFocus) {
+    const topCluster = overlapClusters?.[0];
+    unifiedConsensusSummary = topCluster
+      ? `多脉合参在康养与晚晴生活维度聚焦「${primaryFocus.domainCn}」：${topCluster.sharedCoreSummary}`
+      : `多脉合参聚焦「${primaryFocus.domainCn}」：${primaryFocus.oneLineTakeaway}`;
+  } else {
+    unifiedConsensusSummary =
+      '当前阶段各脉节律平和舒缓，按自己最舒适的作息步调散步品茶、享受天伦与安稳好眠即可。';
+  }
+
+  return {
+    ...conv,
+    primaryFocus,
+    secondaryFocus,
+    overlapClusters,
+    unifiedConsensusSummary,
+    dispersedNote:
+      '此时空各脉信号温和舒缓，无需刻意操劳奔波，顺着熟悉的康养起居从容静享日常即可。',
   };
 }
 
@@ -1848,7 +2203,7 @@ function collectCandidateTriggers(
       archetype,
       physicalText: `于 ${formatCnDate(peakMs)}，外行星${outerCn}地心视黄经抵达 ${oa.transitLonDeg.toFixed(2)}°，与出生时刻${tCn}黄经 ${oa.natalLonDeg.toFixed(2)}° 精确形成 ${oa.aspectDeg}° 夹角（有效观察跨度为 ${formatCnDate(startMs)} 至 ${formatCnDate(endMs)}）。`,
       westernBrief: `${outerCn}与本命${tCn} ${oa.aspectDeg}°`,
-      westernDetail: `宏观世代外行星${outerCn}精准触动本命${tCn}形成${aspectCn}（不归东方五行），常对应年度深层赛道转型与格局重塑节点。`,
+      westernDetail: `宏观世代外行星${outerCn}精准触动本命${tCn}形成${aspectCn}（不归东方五行），常对应年度深层生活转折与内在格局更新节点。`,
     });
   }
 
@@ -2061,6 +2416,24 @@ function buildEnergyTip(
     return '顺应孩子自然清醒与困倦的信号，白天温和陪伴见光，傍晚提前放慢节拍转入安睡仪式。';
   }
 
+  if (lifeStage === 'senior') {
+    if (isHotDryAntiWood) {
+      return '盛夏炎燥格局重在清凉润燥：室内通风避暑、规律喝温水，午后小憩且晚间早些停屏安眠。';
+    }
+    if (balance.seasonalClimate === 'cold_wet' || balance.seasonalClimate === 'cold_dry') {
+      return stance === 'strained'
+        ? '寒凉底色遇节奏偏紧时，注意关节与脚部保暖、吃好温热三餐，上午晒晒暖阳最养元气。'
+        : '趁晴暖上午出门慢走舒展筋骨、约老友茶叙，温润起居最能涵养饱满精气神。';
+    }
+    if (stance === 'strained') {
+      return '把充足睡眠与午后小憩排在首位：少操身外闲心，睡前温水泡脚、早些入眠恢复最快。';
+    }
+    if (bagua === '艮' || bagua === '坎') {
+      return '从容静养最养人：每天留出清静品茗、看书听曲的整块时光，不必为琐事赶行程。';
+    }
+    return '顺应晴好天气上午舒缓散步、午后品茶静歇，傍晚与家人闲话家常便是最滋养的晚晴节奏。';
+  }
+
   if (isHotDryAntiWood) {
     return '降温降噪优先：每天固定 30 分钟彻底远离屏幕与消息流，清淡补水、早点入睡最提神。';
   }
@@ -2110,6 +2483,18 @@ function buildWindowVerdict(
       return `这 ${durationDays} 天外界节律对${domain}与本命${climateWord}底色略偏敏感，放慢节奏、多给安静留白与充足睡眠，孩子更踏实舒心。`;
     }
     return `这 ${durationDays} 天重点落在${domain}，照护者把握「${posture.shortCue}」的温和节奏，守好日常起居即可。`;
+  }
+
+  if (lifeStage === 'senior') {
+    const domain = SENIOR_PLANET_COPY[cand.planet].domain;
+    const posture = SENIOR_BAGUA_POSTURES[bagua];
+    if (stance === 'favorable') {
+      return `这 ${durationDays} 天围绕${domain}的节律温润舒畅，正宜「${posture.shortCue}」——顺着饱满气色慢享居家雅趣与亲友相伴。`;
+    }
+    if (stance === 'strained') {
+      return `这 ${durationDays} 天外界节律对${domain}与本命${climateWord}底色略偏敏感，放慢步调、少操闲心并守好睡眠最养身心。`;
+    }
+    return `这 ${durationDays} 天重心落在${domain}，把握「${posture.shortCue}」的从容步调，安稳起居、自得其乐最舒心。`;
   }
 
   const domain = cand.outerTriggerPlanet
@@ -2167,6 +2552,22 @@ function buildClimateAction(
     return '留意季节温差与孩子日常睡眠信号，顺势微调穿衣盖被与陪伴节奏即可。';
   }
 
+  if (lifeStage === 'senior') {
+    if (isHotDryAntiWood) {
+      return '保持居室清凉通风与温和补水，饮食清淡润燥，避开正午酷热并留出午后安稳小憩。';
+    }
+    const favNames = balance.favorableElements.map((e) => ELEMENT_CN[e]).join('、');
+    if (stance === 'favorable') {
+      return favNames
+        ? `当下岁运较贴合本命调候所喜（${favNames}），适合趁气色舒朗安排公园散步、品茗阅读或家人小聚。`
+        : '当下整体康养节律顺畅温润，按熟悉从容的起居步调慢享日常即可。';
+    }
+    if (stance === 'strained') {
+      return '近期不宜奔波劳神或操心琐事，优先守好规律三餐、早晚保暖与充足夜间好眠。';
+    }
+    return '顺应换季温差与当下精神状态温和微调散步时长，不急不累、舒心最要紧。';
+  }
+
   if (isHotDryAntiWood) {
     return '遇到急促催促时先用冷静清单降噪，以客观数据和书面步骤替代情绪化推进。';
   }
@@ -2221,6 +2622,28 @@ const NURTURING_BAGUA_CLASSICAL_IMAGE: Record<LaterHeavenBaguaId, string> = {
   艮: '《说卦传》「成言乎艮」——山止知节，终始之枢，贵在主动留白与守住安静休整',
 };
 
+const YOUTH_BAGUA_CLASSICAL_IMAGE: Record<LaterHeavenBaguaId, string> = {
+  震: '《说卦传》「帝出乎震」——雷动春生，万象始发，贵在主动攻克难点与充满朝气',
+  巽: '《说卦传》「齐乎巽」——风行无隙，柔顺渐入，贵在循序整理笔记与融会贯通',
+  离: '《说卦传》「相见乎离」——火明中天，清朗耀目，贵在课堂展示与守住规律睡眠',
+  坤: '《说卦传》「致役乎坤」——地厚载物，踏实承托，贵在夯实课本基本功与体能底盘',
+  兑: '《说卦传》「说言乎兑」——泽润相悦，敞开交流，贵在同伴互助与坦诚沟通',
+  乾: '《说卦传》「战乎乾」——天行健毅，自律向上，贵在定清学习目标与自主掌控节律',
+  坎: '《说卦传》「劳乎坎」——水行潜藏，静深思辨，贵在沉心攻克薄弱环节并运动减压',
+  艮: '《说卦传》「成言乎艮」——山止知节，终始之枢，贵在减负复盘与劳逸结合',
+};
+
+const SENIOR_BAGUA_CLASSICAL_IMAGE: Record<LaterHeavenBaguaId, string> = {
+  震: '《说卦传》「帝出乎震」——雷动春生，生机舒畅，贵在晴日晨练舒筋与心情明朗',
+  巽: '《说卦传》「齐乎巽」——风行无隙，柔顺和畅，贵在从容缓行与老友茶叙慢聊',
+  离: '《说卦传》「相见乎离」——火明中天，暖意融融，贵在见光怡情同时防暑静心',
+  坤: '《说卦传》「致役乎坤」——地厚载物，温润颐养，贵在规律三餐与安稳居家起居',
+  兑: '《说卦传》「说言乎兑」——泽润相悦，和乐安康，贵在天伦欢聚与豁达笑谈',
+  乾: '《说卦传》「战乎乾」——天行健毅，清朗从容，贵在按舒适步调定好每日康养作息',
+  坎: '《说卦传》「劳乎坎」——水行潜藏，静深养神，贵在防寒保暖与夜间安稳深眠',
+  艮: '《说卦传》「成言乎艮」——山止知节，终始之枢，贵在清静留白与少操身外闲心',
+};
+
 const DIGNITY_CN_MAP: Record<DignityStatus, string> = {
   domicile: '入庙 · 本位有力',
   exaltation: '曜升 · 气势高扬',
@@ -2252,11 +2675,14 @@ function resolveWesternHouseOverlay(
     ) ?? layer2.wheelAlignment.wholeSignHouses[0]!;
   const houseNum = matchedHouse.houseNumber;
   const isYouth = minorSubStage === 'youth_study';
+  const isSenior = lifeStage === 'senior';
   const houseTable = isYouth
     ? YOUTH_HOUSE_META
     : lifeStage === 'infant_child'
       ? NURTURING_HOUSE_META
-      : NATAL_HOUSE_META;
+      : isSenior
+        ? SENIOR_HOUSE_META
+        : NATAL_HOUSE_META;
   const houseMeta = houseTable[houseNum] ?? houseTable[1]!;
   const planetCn = outerPlanet ? OUTER_PLANET_CN[outerPlanet] : PLANET_CN[planet];
   const dignityCn = outerPlanet ? '世代外行星 · 宏观深层触发' : DIGNITY_CN_MAP[dignity];
@@ -2265,7 +2691,9 @@ function resolveWesternHouseOverlay(
     ? `流运${planetCn}行经${sector.zodiacCn}（尊贵度：${dignityCn}），映照本命星盘第 ${houseNum} 宫（${houseMeta.arena}）。${aspectSummary}，学习与成长节奏宜${houseMeta.actionAngle}。`
     : lifeStage === 'infant_child'
       ? `流运${planetCn}行经${sector.zodiacCn}（尊贵度：${dignityCn}），映照本命星盘第 ${houseNum} 宫（${houseMeta.arena}）。${aspectSummary}，照护节奏宜${houseMeta.actionAngle}。`
-      : `流运${planetCn}行经${sector.zodiacCn}（尊贵度：${dignityCn}），正落入你本命星盘的${houseMeta.title}——把天象能量直接投射到「${houseMeta.arena}」。${aspectSummary}，适合${houseMeta.actionAngle}。`;
+      : isSenior
+        ? `流运${planetCn}行经${sector.zodiacCn}（尊贵度：${dignityCn}），映照本命星盘第 ${houseNum} 宫（${houseMeta.arena}）。${aspectSummary}，晚晴康养节奏宜${houseMeta.actionAngle}。`
+        : `流运${planetCn}行经${sector.zodiacCn}（尊贵度：${dignityCn}），正落入你本命星盘的${houseMeta.title}——把天象能量直接投射到「${houseMeta.arena}」。${aspectSummary}，适合${houseMeta.actionAngle}。`;
 
   return {
     transitPlanetCn: planetCn,
@@ -2309,6 +2737,7 @@ function buildMultiDisciplineSynthesisV35(params: {
     probeUtcIso,
   } = params;
   const isYouth = minorSubStage === 'youth_study';
+  const isSenior = lifeStage === 'senior';
   const ct = eventBaZi.currentTimeline;
   const activeDayun =
     ct.currentDayunIndex === null
@@ -2334,6 +2763,7 @@ function buildMultiDisciplineSynthesisV35(params: {
       },
     },
     lifeStage,
+    minorSubStage,
   );
 
   const ziweiOverlay = computeZiWeiTransitOverlay(
@@ -2343,11 +2773,17 @@ function buildMultiDisciplineSynthesisV35(params: {
       liuyue: { stem: ct.liuyue.stem, branch: ct.liuyue.branch, ganZhi: ct.liuyue.ganZhi },
     },
     lifeStage,
-    { probeUtcIso: probeUtcIso ?? ct.referenceUtcIso },
+    { probeUtcIso: probeUtcIso ?? ct.referenceUtcIso, minorSubStage },
   );
 
-  const sovereignHexagram = resolveSovereignHexagram(ct.liuyue.branch, lifeStage);
-  const xuankongOverlay = computeXuanKongOverlay(eventBaZi, balanceNeed, layer1.input, lifeStage);
+  const sovereignHexagram = resolveSovereignHexagram(ct.liuyue.branch, lifeStage, minorSubStage);
+  const xuankongOverlay = computeXuanKongOverlay(
+    eventBaZi,
+    balanceNeed,
+    layer1.input,
+    lifeStage,
+    minorSubStage,
+  );
   const stagePhrase = formatLifeStageForProse(baziDynamics.periodTenGods.liuyueLifeStage);
   const dayMasterBaselineLabel = `${baziDynamics.natalPatternLabel} · 流月十二长生「${stagePhrase}」`;
 
@@ -2361,19 +2797,24 @@ function buildMultiDisciplineSynthesisV35(params: {
     easternStance: stance,
     balanceNeed,
     lifeStage,
+    minorSubStage,
   });
   const baseConvergence = computeMultiDisciplineConvergence(rawVotes, dayMasterBaselineLabel);
   const convergence = isYouth
     ? adaptConvergenceForYouth(baseConvergence)
     : lifeStage === 'infant_child'
       ? adaptConvergenceForNurturing(baseConvergence)
-      : baseConvergence;
+      : isSenior
+        ? adaptConvergenceForSenior(baseConvergence)
+        : baseConvergence;
 
   const baguaSpec = isYouth
     ? YOUTH_BAGUA_POSTURES[baguaPrimary]
     : lifeStage === 'infant_child'
       ? NURTURING_BAGUA_POSTURES[baguaPrimary]
-      : BAGUA_POSTURES[baguaPrimary];
+      : isSenior
+        ? SENIOR_BAGUA_POSTURES[baguaPrimary]
+        : BAGUA_POSTURES[baguaPrimary];
   const topHit = baziDynamics.interactions[0];
   const annLu = ziweiOverlay.annualSiHua[0];
   const monLu = ziweiOverlay.monthlySiHua[0];
@@ -2398,6 +2839,15 @@ function buildMultiDisciplineSynthesisV35(params: {
       ? `多脉节律共同提示照护重点落在「${convergence.primaryFocus.domainCn}（${convergence.primaryFocus.stateLabel}）」，顺应「${baguaSpec.label}」守稳作息与温和陪伴最安心。`
       : `合参「${baguaSpec.label}」，照护者围绕「${baguaSpec.shortCue}」稳步守护吃睡节律即可。`;
     runningPanorama = `${timePrefix}${climatePhrase}${careFocusClause}`;
+  } else if (isSenior) {
+    const timePrefix = durationDays
+      ? `在这 ${durationDays} 天里，当前处于银发康养与慢享岁月阶段，日主行经「${baziDynamics.periodTenGods.dayunLabel} · ${baziDynamics.periodTenGods.liunianLabel} · ${baziDynamics.periodTenGods.liuyueLabel}（十二长生·${stagePhrase}）」，时令消息卦值「${sovereignHexagram.nameCn}·${sovereignHexagram.phaseLabel}」。`
+      : `这一天处于银发康养与慢享岁月阶段，日主行于「${baziDynamics.periodTenGods.dayunLabel} · ${baziDynamics.periodTenGods.liunianLabel} · ${baziDynamics.periodTenGods.liuyueLabel}」，时令消息卦值「${sovereignHexagram.nameCn}」。`;
+    const climatePhrase = `结合本命${CLIMATE_CN[balanceNeed.seasonalClimate]}调候底色与西方行运${westernOverlay.transitPlanetCn}映照的「${westernOverlay.natalHouseArena}」，`;
+    const seniorFocusClause = convergence.primaryFocus
+      ? `多脉节律共同提示康养重点落在「${convergence.primaryFocus.domainCn}（${convergence.primaryFocus.stateLabel}）」，顺应「${baguaSpec.label}」从容调养、舒心享天伦最妥帖。`
+      : `合参「${baguaSpec.label}」，围绕「${baguaSpec.shortCue}」安稳起居、悠然品茶即可。`;
+    runningPanorama = `${timePrefix}${climatePhrase}${seniorFocusClause}`;
   } else {
     const timeLead = durationDays
       ? `在这 ${durationDays} 天里，你的${baziDynamics.dayMaster}${ELEMENT_CN[baziDynamics.dayMasterElement]}日主行经「${baziDynamics.periodTenGods.dayunLabel} · ${baziDynamics.periodTenGods.liunianLabel}（${baziDynamics.periodTenGods.liunianStemGod}） · ${baziDynamics.periodTenGods.liuyueLabel}（${baziDynamics.periodTenGods.liuyueStemGod}／十二长生·${stagePhrase}）」，时令消息卦值「${sovereignHexagram.nameCn}·${sovereignHexagram.phaseLabel}」。`
@@ -2423,6 +2873,14 @@ function buildMultiDisciplineSynthesisV35(params: {
     ? `★ ${convergence.primaryFocus.headline}（${convergence.primaryFocus.stateLabel}） · 第${westernOverlay.natalHouseNumber}宫 × ${baguaPrimary}卦`
     : `八字·${baziDynamics.periodTenGods.liuyueStemGod} × 紫微·${annLu ? `${annLu.star}禄入${annLu.natalPalace}` : ziweiChart.bureauName} × 星盘·第${westernOverlay.natalHouseNumber}宫 × ${baguaPrimary}卦·${sovereignHexagram.nameCn}`;
 
+  const baguaImageTable = isYouth
+    ? YOUTH_BAGUA_CLASSICAL_IMAGE
+    : lifeStage === 'infant_child'
+      ? NURTURING_BAGUA_CLASSICAL_IMAGE
+      : isSenior
+        ? SENIOR_BAGUA_CLASSICAL_IMAGE
+        : BAGUA_CLASSICAL_IMAGE;
+
   return {
     runningPanorama,
     fourDisciplineTagline,
@@ -2433,7 +2891,7 @@ function buildMultiDisciplineSynthesisV35(params: {
       trigram: baguaPrimary,
       postureLabel: baguaSpec.label,
       seasonalNote: `${ct.liuyue.solarTermName}当令 · ${sovereignHexagram.unicode} ${sovereignHexagram.nameCn}（${sovereignHexagram.phaseLabel}） · 本命${CLIMATE_CN[balanceNeed.seasonalClimate]}调候`,
-      classicalImage: `${(lifeStage === 'infant_child' ? NURTURING_BAGUA_CLASSICAL_IMAGE : BAGUA_CLASSICAL_IMAGE)[baguaPrimary]}；消息卦提示：${sovereignHexagram.turningNote}`,
+      classicalImage: `${baguaImageTable[baguaPrimary]}；消息卦提示：${sovereignHexagram.turningNote}`,
       sovereignHexagram,
     },
     xuankongOverlay,
@@ -2458,6 +2916,7 @@ function synthesizeWindow(
   const { lifeStage, minorSubStage } = resolveLifeStage(birthMs, cand.peakMs, layer1.input.year);
   const isYouth = minorSubStage === 'youth_study';
   const isNurturing = lifeStage === 'infant_child' && !isYouth;
+  const isSenior = lifeStage === 'senior';
 
   const eventBaZi = computeBaZiAndQuantification(layer1, peakUtcIso).bazi;
   const eastern = evaluateEasternAlignment(eventBaZi, layer2.balanceNeed);
@@ -2466,7 +2925,9 @@ function synthesizeWindow(
     ? YOUTH_BAGUA_POSTURES[baguaPrimary]
     : isNurturing
       ? NURTURING_BAGUA_POSTURES[baguaPrimary]
-      : BAGUA_POSTURES[baguaPrimary];
+      : isSenior
+        ? SENIOR_BAGUA_POSTURES[baguaPrimary]
+        : BAGUA_POSTURES[baguaPrimary];
   const triggerBagua = resolveBaguaFromLongitude(
     cand.targetSectorIndex !== undefined ? cand.targetSectorIndex * 30 + 15 : cand.lonDeg,
   );
@@ -2479,9 +2940,11 @@ function synthesizeWindow(
     ? YOUTH_PLANET_COPY[cand.planet]
     : isNurturing
       ? NURTURING_PLANET_COPY[cand.planet]
-      : cand.outerTriggerPlanet
-        ? OUTER_PLANET_COPY[cand.outerTriggerPlanet]
-        : PLANET_COPY[cand.planet];
+      : isSenior
+        ? SENIOR_PLANET_COPY[cand.planet]
+        : cand.outerTriggerPlanet
+          ? OUTER_PLANET_COPY[cand.outerTriggerPlanet]
+          : PLANET_COPY[cand.planet];
   const stanceLabel =
     eastern.stance === 'favorable'
       ? '助喜顺势'
@@ -2573,7 +3036,9 @@ function synthesizeWindow(
     ? YOUTH_HOUSE_META
     : isNurturing
       ? NURTURING_HOUSE_META
-      : NATAL_HOUSE_META;
+      : isSenior
+        ? SENIOR_HOUSE_META
+        : NATAL_HOUSE_META;
   const houseMeta = houseTable[westernOverlay.natalHouseNumber] ?? houseTable[1]!;
   const xkPref = synthesisV35.xuankongOverlay?.preferredPalaces[0];
   const xkQuiet = synthesisV35.xuankongOverlay?.quietPalaces[0];
@@ -2586,14 +3051,20 @@ function synthesizeWindow(
       ? primaryFocus
         ? `照护聚焦「${primaryFocus.domainCn}」：围绕${houseMeta.arena}，${houseMeta.actionAngle}。`
         : `照护重点（${houseMeta.arena}）：${houseMeta.actionAngle}。`
-      : `落实本命第 ${westernOverlay.natalHouseNumber} 宫（${houseMeta.arena}）：${houseMeta.actionAngle}。`;
+      : isSenior
+        ? primaryFocus
+          ? `康养聚焦「${primaryFocus.domainCn}」：围绕${houseMeta.arena}，${houseMeta.actionAngle}。`
+          : `康养重点（${houseMeta.arena}）：${houseMeta.actionAngle}。`
+        : `落实本命第 ${westernOverlay.natalHouseNumber} 宫（${houseMeta.arena}）：${houseMeta.actionAngle}。`;
   const personalizedDo2 = isYouth
     ? `学习与兴趣推进：${pCopy.doCore[finalDynamics]}`
     : isNurturing
       ? `成长节律陪伴：${pCopy.doCore[finalDynamics]}`
-      : monLu
-        ? `借流月紫微「${monLu.star}化禄入${formatPalaceName(monLu.natalPalace)}」与八字「${synthesisV35.baziDynamics.periodTenGods.liuyueStemGod}」当令势能，${pCopy.doCore[finalDynamics]}`
-        : pCopy.doCore[finalDynamics];
+      : isSenior
+        ? `起居与雅趣安排：${pCopy.doCore[finalDynamics]}`
+        : monLu
+          ? `借流月紫微「${monLu.star}化禄入${formatPalaceName(monLu.natalPalace)}」与八字「${synthesisV35.baziDynamics.periodTenGods.liuyueStemGod}」当令势能，${pCopy.doCore[finalDynamics]}`
+          : pCopy.doCore[finalDynamics];
   const personalizedDo3 = isYouth
     ? xkPref
       ? `学习空间微调：日常自习与深度思考可优先利用家中「${xkPref.directionCn}（${xkPref.trigramCn}宫 · ${scrubInfantWordsForYouth(xkPref.reason)}）」明亮清朗区域；${buildClimateAction(layer2.balanceNeed, eastern.stance, lifeStage, minorSubStage)}`
@@ -2602,19 +3073,25 @@ function synthesizeWindow(
       ? xkPref
         ? `居家环境微调：日常亲子陪伴与安稳作息可优先利用家中「${xkPref.directionCn}（${xkPref.trigramCn}宫 · ${xkPref.reason}）」明亮清朗区域；${buildClimateAction(layer2.balanceNeed, eastern.stance, lifeStage, minorSubStage)}`
         : `顺应「${baguaSpec.label}」节律养护：${buildClimateAction(layer2.balanceNeed, eastern.stance, lifeStage, minorSubStage)}`
-      : xkPref
-        ? `空间环境微调：近期深度工作与关键思考可优先利用居所/办公区「${xkPref.directionCn}（${xkPref.trigramCn}宫 · ${xkPref.reason}）」明亮清朗区域；${buildClimateAction(layer2.balanceNeed, eastern.stance, lifeStage, minorSubStage)}`
-        : topHit
-          ? `顺应八字「${topHit.label}」与「${baguaSpec.label}」：${buildClimateAction(layer2.balanceNeed, eastern.stance, lifeStage, minorSubStage)}`
-          : buildClimateAction(layer2.balanceNeed, eastern.stance, lifeStage, minorSubStage);
+      : isSenior
+        ? xkPref
+          ? `康养空间微调：日常品茗阅读与静心休养可优先利用家中「${xkPref.directionCn}（${xkPref.trigramCn}宫 · ${xkPref.reason}）」明亮清朗区域；${buildClimateAction(layer2.balanceNeed, eastern.stance, lifeStage, minorSubStage)}`
+          : `顺应「${baguaSpec.label}」节律调养：${buildClimateAction(layer2.balanceNeed, eastern.stance, lifeStage, minorSubStage)}`
+        : xkPref
+          ? `空间环境微调：近期深度工作与关键思考可优先利用居所/办公区「${xkPref.directionCn}（${xkPref.trigramCn}宫 · ${xkPref.reason}）」明亮清朗区域；${buildClimateAction(layer2.balanceNeed, eastern.stance, lifeStage, minorSubStage)}`
+          : topHit
+            ? `顺应八字「${topHit.label}」与「${baguaSpec.label}」：${buildClimateAction(layer2.balanceNeed, eastern.stance, lifeStage, minorSubStage)}`
+            : buildClimateAction(layer2.balanceNeed, eastern.stance, lifeStage, minorSubStage);
 
   const personalizedAvoid1 = isYouth
     ? `学习与情绪提醒：${pCopy.avoidCore[finalDynamics]}`
     : isNurturing
       ? `作息与情绪守护：${pCopy.avoidCore[finalDynamics]}`
-      : monJi
-        ? `留意流月「${monJi.star}化忌入${formatPalaceName(monJi.natalPalace)}」提示：在${monJi.natalPalace}相关事项上别凭一时执念硬顶，${pCopy.avoidCore[finalDynamics]}`
-        : pCopy.avoidCore[finalDynamics];
+      : isSenior
+        ? `起居与身心提醒：${pCopy.avoidCore[finalDynamics]}`
+        : monJi
+          ? `留意流月「${monJi.star}化忌入${formatPalaceName(monJi.natalPalace)}」提示：在${monJi.natalPalace}相关事项上别凭一时执念硬顶，${pCopy.avoidCore[finalDynamics]}`
+          : pCopy.avoidCore[finalDynamics];
   const personalizedAvoid2 = isYouth
     ? xkQuiet
       ? `学习环境留白：家中「${xkQuiet.directionCn}（${xkQuiet.trigramCn}宫 · ${scrubInfantWordsForYouth(xkQuiet.reason)}）」保持整洁清爽、减少分心干扰；${baguaSpec.avoidAction}`
@@ -2623,11 +3100,15 @@ function synthesizeWindow(
       ? xkQuiet
         ? `居家与作息留白：家中「${xkQuiet.directionCn}（${xkQuiet.trigramCn}宫 · ${xkQuiet.reason}）」保持整洁安静、减少嘈杂刺激；${baguaSpec.avoidAction}`
         : baguaSpec.avoidAction
-      : xkQuiet
-        ? `空间与节奏留白：「${xkQuiet.directionCn}（${xkQuiet.trigramCn}宫 · ${xkQuiet.reason}）」保持整洁安静、暂缓大动干戈；${baguaSpec.avoidAction}`
-        : topHit && topHit.tone === 'tension'
-          ? `面对八字「${topHit.label}」对${topHit.affectedDomain}的扰动，${baguaSpec.avoidAction}`
-          : baguaSpec.avoidAction;
+      : isSenior
+        ? xkQuiet
+          ? `居家与作息留白：家中「${xkQuiet.directionCn}（${xkQuiet.trigramCn}宫 · ${xkQuiet.reason}）」保持整洁清静、减少奔波劳顿；${baguaSpec.avoidAction}`
+          : baguaSpec.avoidAction
+        : xkQuiet
+          ? `空间与节奏留白：「${xkQuiet.directionCn}（${xkQuiet.trigramCn}宫 · ${xkQuiet.reason}）」保持整洁安静、暂缓大动干戈；${baguaSpec.avoidAction}`
+          : topHit && topHit.tone === 'tension'
+            ? `面对八字「${topHit.label}」对${topHit.affectedDomain}的扰动，${baguaSpec.avoidAction}`
+            : baguaSpec.avoidAction;
 
   const doList = [personalizedDo1, personalizedDo2, personalizedDo3];
   const avoidList = [personalizedAvoid1, personalizedAvoid2];
@@ -2901,7 +3382,9 @@ export function computeRhythmTimelineV3(
           ? YOUTH_BAGUA_POSTURES
           : win.lifeStage === 'infant_child'
             ? NURTURING_BAGUA_POSTURES
-            : BAGUA_POSTURES;
+            : win.lifeStage === 'senior'
+              ? SENIOR_BAGUA_POSTURES
+              : BAGUA_POSTURES;
       let candidateHook = `${prefix} · ${win.baguaPrimary}卦${postures[win.baguaPrimary].shortCue}`;
       if (seenHooks.has(candidateHook)) {
         candidateHook = `${prefix} · ${win.shortSpanLabel}`;
@@ -2970,11 +3453,20 @@ export function computeRhythmTimelineV3(
                 ? '当前观测窗口处于出生首年 / 婴幼儿阶段，已自动切换为照护者视角与睡眠作息养护参考，不展示职场或商业建议。'
                 : '当前观测窗口处于 0–11 岁儿童成长阶段，已自动切换为家长陪伴、作息与启蒙节律参考，不展示职场或商业建议。',
         }
-      : {
-          lifeStage: anchorStage,
-          ageYearsAtAnchor,
-          birthDateLabel,
-        };
+      : anchorStage === 'senior'
+        ? {
+            lifeStage: 'senior',
+            ageYearsAtAnchor,
+            birthDateLabel,
+            noticeTitle: '银发康养与慢节奏节律模式',
+            noticeText:
+              '当前观测窗口处于 65 岁及以上银发康养阶段，已自动切换为作息养护、居家茶叙、短途漫游与天伦陪伴参考，不展示职场或高强度工作建议。',
+          }
+        : {
+            lifeStage: anchorStage,
+            ageYearsAtAnchor,
+            birthDateLabel,
+          };
 
   return {
     rangeStartUtc: startUtc,
@@ -3039,13 +3531,16 @@ export function evaluateDayV3(
   const { lifeStage, minorSubStage } = resolveLifeStage(birthMs, probeMs, layer1.input.year);
   const isYouth = minorSubStage === 'youth_study';
   const isNurturing = lifeStage === 'infant_child' && !isYouth;
+  const isSenior = lifeStage === 'senior';
 
   const baguaPrimary = resolveBaguaFromBranch(eastern.liuyue.branch);
   const baguaSpec = isYouth
     ? YOUTH_BAGUA_POSTURES[baguaPrimary]
     : isNurturing
       ? NURTURING_BAGUA_POSTURES[baguaPrimary]
-      : BAGUA_POSTURES[baguaPrimary];
+      : isSenior
+        ? SENIOR_BAGUA_POSTURES[baguaPrimary]
+        : BAGUA_POSTURES[baguaPrimary];
   const easternEval = evaluateEasternAlignment(probedBaZi, layer2.balanceNeed);
 
   const matchedWindow =
@@ -3163,6 +3658,7 @@ export function evaluateDayV3(
   const canReuseWindowSynthesis = Boolean(
     windowSyn &&
       matchedWindow?.lifeStage === lifeStage &&
+      matchedWindow?.minorSubStage === minorSubStage &&
       windowSyn.baziDynamics.periodTenGods.liunianLabel.startsWith(probedCt.liunian.ganZhi) &&
       windowSyn.baziDynamics.periodTenGods.liuyueLabel.startsWith(probedCt.liuyue.ganZhi) &&
       (probedDayunGanZhi === null
@@ -3197,6 +3693,7 @@ export function evaluateDayV3(
       stance: easternEval.stance,
       layer1,
       lifeStage,
+      minorSubStage,
       probeUtcIso: normalizedIso,
     });
   } else {
@@ -3270,12 +3767,16 @@ export function evaluateDayV3(
       ? `学业蓄力日 · 顺应「${baguaSpec.label}」稳步积累`
       : isNurturing
         ? `安稳养护日 · 顺应「${baguaSpec.label}」温和陪伴`
-        : `平稳蓄能日 · 顺应「${baguaSpec.label}」稳步推进`,
+        : isSenior
+          ? `康养舒心日 · 顺应「${baguaSpec.label}」从容静享`
+          : `平稳蓄能日 · 顺应「${baguaSpec.label}」稳步推进`,
     quietVerdict: isYouth
       ? `这一天外象节律平稳，适合按自己的步调夯实课堂基础、整理错题笔记并坚持规律运动。借当令「${baguaSpec.label}」打磨基本功最踏实。`
       : isNurturing
         ? `这一天外象节律温和舒缓，适合照护者顺着孩子熟悉的作息规律安稳陪伴。借当令「${baguaSpec.label}」把吃睡与日常起居照顾得从容柔和即可。`
-        : `这一天没有高强度的外部行星波动，节奏完全由你主导。借当令「${baguaSpec.label}」把精力收在主线上打磨基本功，正好为下一个关键窗口提前备料。`,
+        : isSenior
+          ? `这一天外象节律平和温润，适合按自己最舒适的步调散步晒太阳、居家茶叙或陪伴家人。借当令「${baguaSpec.label}」慢享日常最养身心。`
+          : `这一天没有高强度的外部行星波动，节奏完全由你主导。借当令「${baguaSpec.label}」把精力收在主线上打磨基本功，正好为下一个关键窗口提前备料。`,
     quietDoList: isYouth
       ? [
           `学习与成长（${synthesisV35.westernOverlay.natalHouseArena}）：${baguaSpec.doAction}`,
@@ -3286,10 +3787,15 @@ export function evaluateDayV3(
             `日常养护（${synthesisV35.westernOverlay.natalHouseArena}）：${baguaSpec.doAction}`,
             '守住规律喂养、午睡与晚间安睡节奏，白天结合状态安排轻松的亲子陪伴或户外见光。',
           ]
-        : [
-            `顺应本命第 ${synthesisV35.westernOverlay.natalHouseNumber} 宫（${synthesisV35.westernOverlay.natalHouseArena}）与流月「${synthesisV35.baziDynamics.periodTenGods.liuyueStemGod}」当令，${baguaSpec.doAction}`,
-            '按原定排期推进最需要连续专注的核心事项，把当天最重要的 1 件事在傍晚前画勾收尾。',
-          ],
+        : isSenior
+          ? [
+              `康养起居（${synthesisV35.westernOverlay.natalHouseArena}）：${baguaSpec.doAction}`,
+              '保持温热清淡三餐与舒缓散步，留出居家品茗阅读或与家人闲话家常的从容时光。',
+            ]
+          : [
+              `顺应本命第 ${synthesisV35.westernOverlay.natalHouseNumber} 宫（${synthesisV35.westernOverlay.natalHouseArena}）与流月「${synthesisV35.baziDynamics.periodTenGods.liuyueStemGod}」当令，${baguaSpec.doAction}`,
+              '按原定排期推进最需要连续专注的核心事项，把当天最重要的 1 件事在傍晚前画勾收尾。',
+            ],
     quietAvoidList: isYouth
       ? [
           baguaSpec.avoidAction,
@@ -3300,10 +3806,15 @@ export function evaluateDayV3(
             baguaSpec.avoidAction,
             '平稳日宜保持居家柔和安静，避免傍晚过度逗玩或强光电子音刺激打乱睡眠。',
           ]
-        : [
-            baguaSpec.avoidAction,
-            '平稳日最容易被零散消息切碎时间，避免频繁刷新无关动态。',
-          ],
+        : isSenior
+          ? [
+              baguaSpec.avoidAction,
+              '平稳日无需勉强奔波操劳，顺着自身精气神缓缓安排最养人。',
+            ]
+          : [
+              baguaSpec.avoidAction,
+              '平稳日最容易被零散消息切碎时间，避免频繁刷新无关动态。',
+            ],
     quietEnergyList: [
       buildEnergyTip(layer2.balanceNeed, easternEval.stance, baguaPrimary, lifeStage, minorSubStage),
     ],
@@ -3317,7 +3828,9 @@ export function evaluateDayV3(
         ? `当日东方岁运为${easternEval.pillarLabel}（${synthesisV35.baziDynamics.periodTenGods.liuyueStemGod}主事），当令后天八卦为「${baguaSpec.label}」，无剧烈外象冲合，宜借平稳节拍夯实学业与特长积累。`
         : isNurturing
           ? `当日东方岁运为${easternEval.pillarLabel}（${synthesisV35.baziDynamics.periodTenGods.liuyueStemGod}主事），当令后天八卦为「${baguaSpec.label}」，无剧烈外象冲合，宜借平稳节拍安稳照护与规律休养。`
-          : `当日东方岁运为${easternEval.pillarLabel}（${synthesisV35.baziDynamics.periodTenGods.liuyueStemGod}主事），当令后天八卦为「${baguaSpec.label}」，无剧烈外象冲合，宜借平稳节拍沉淀主线积累。`,
+          : isSenior
+            ? `当日东方岁运为${easternEval.pillarLabel}（${synthesisV35.baziDynamics.periodTenGods.liuyueStemGod}主事），当令后天八卦为「${baguaSpec.label}」，无剧烈外象冲合，宜借平稳节拍康养起居与悠然品茗。`
+            : `当日东方岁运为${easternEval.pillarLabel}（${synthesisV35.baziDynamics.periodTenGods.liuyueStemGod}主事），当令后天八卦为「${baguaSpec.label}」，无剧烈外象冲合，宜借平稳节拍沉淀主线积累。`,
     },
     synthesisV35,
     lifeStage,

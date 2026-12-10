@@ -5,12 +5,18 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/App';
 import { LifeFireSection } from '../src/components/LifeFire/LifeFireSection';
+import { SharePosterModal } from '../src/components/Share/SharePosterModal';
+import {
+  DisciplineProofStrip,
+  type DisciplineTab,
+} from '../src/components/Timeline/DisciplineProofPanels';
 import { LifelongCurvePanel } from '../src/components/Timeline/LifelongCurvePanel';
 import { RhythmTimelineSection } from '../src/components/Timeline/RhythmTimelineSection';
 import {
   computeLifelongCurveV52,
   reconcileMacroYearWithMicroWindows,
 } from '../src/engine/lifelongCurveEngine';
+import { evaluateDayV3 } from '../src/engine/rhythmV3Engine';
 import { BIRTH_PRESETS, computeCosmosClientBundle } from '../src/ui/cosmosClient';
 import { classifyPlainWindowStance } from '../src/ui/plainLanguage';
 import { buildSharePosterModel } from '../src/ui/sharePoster';
@@ -630,5 +636,282 @@ describe('V5.2 Three-Party Audit Patch: 4 P1 + 5 P2 Regressions', () => {
     for (const sn of silverNodes) {
       expect(sn.plainOneLine).not.toMatch(/现金流|职场|升职|事业方向|赛道/);
     }
+  });
+});
+
+const CASE_1900_0501: BirthInput = {
+  year: 1900,
+  month: 5,
+  day: 1,
+  hour: 10,
+  minute: 0,
+  second: 0,
+  latitude: 39.9042,
+  longitude: 116.4074,
+  locationName: '中国 · 北京',
+  gender: 'male',
+  ziHourSect: 2,
+  ianaTimezoneOverride: 'Asia/Shanghai',
+};
+
+function collectAllWindowAndFiveDisciplineText(win: RhythmWindowV3): string {
+  const syn = win.synthesisV35;
+  const parts: string[] = [
+    win.hookTitle,
+    win.headline,
+    win.oneLineVerdict,
+    win.baguaPostureLabel,
+    ...win.doList,
+    ...win.avoidList,
+    ...win.energyList,
+    win.symbolicEvidence.text,
+  ];
+  if (syn) {
+    parts.push(syn.runningPanorama, syn.fourDisciplineTagline);
+    // 1. BaZi
+    parts.push(
+      syn.baziDynamics.natalPatternLabel,
+      syn.baziDynamics.flowNarrative,
+      ...syn.baziDynamics.natalPillars.map((p) => `${p.domainLabel}`),
+      ...syn.baziDynamics.interactions.map((h) => `${h.label} ${h.affectedDomain} ${h.plainMeaning}`),
+    );
+    // 2. ZiWei
+    parts.push(
+      syn.ziweiOverlay.summaryNarrative,
+      ...syn.ziweiOverlay.annualSiHua.map((h) => h.plainMeaning),
+      ...syn.ziweiOverlay.monthlySiHua.map((h) => h.plainMeaning),
+      ...(syn.ziweiOverlay.daxianSiHua ?? []).map((h) => h.plainMeaning),
+      ...(syn.ziweiOverlay.oppositeJiClashes ?? []).map((c) => c.plainMeaning),
+      ...(syn.ziweiOverlay.stackedResonances ?? []).map((s) => s.summary),
+    );
+    // 3. Western Astro
+    parts.push(
+      syn.westernOverlay.natalHouseTitle,
+      syn.westernOverlay.natalHouseArena,
+      syn.westernOverlay.aspectSummary,
+      syn.westernOverlay.narrative,
+    );
+    // 4. XuanKong (all 9 palaces!)
+    if (syn.xuankongOverlay) {
+      parts.push(
+        syn.xuankongOverlay.quickGlanceLine,
+        syn.xuankongOverlay.hemisphereNote,
+        syn.xuankongOverlay.specialComboBadge ?? '',
+        ...syn.xuankongOverlay.preferredPalaces.map((p) => p.reason),
+        ...syn.xuankongOverlay.quietPalaces.map((p) => p.reason),
+        ...syn.xuankongOverlay.palaces.map(
+          (cell) => `${cell.stateTag} ${cell.comboLabel ?? ''} ${cell.symbolicNote} ${cell.actionNote}`,
+        ),
+      );
+    }
+    // 5. Bagua
+    parts.push(
+      syn.baguaSummary.postureLabel,
+      syn.baguaSummary.seasonalNote,
+      syn.baguaSummary.classicalImage,
+      syn.baguaSummary.sovereignHexagram?.turningNote ?? '',
+    );
+    // Convergence votes & clusters
+    if (syn.convergence) {
+      parts.push(
+        syn.convergence.unifiedConsensusSummary ?? '',
+        syn.convergence.dispersedNote,
+        syn.convergence.primaryFocus?.headline ?? '',
+        syn.convergence.primaryFocus?.oneLineTakeaway ?? '',
+        ...(syn.convergence.primaryFocus?.votes ?? []).map((v) => `${v.badgeText} ${v.evidenceBrief}`),
+        ...(syn.convergence.overlapClusters ?? []).flatMap((c) => [
+          c.domainCn,
+          c.sharedCoreSummary,
+          ...c.proofLines.map((pl) => `${pl.badgeText} ${pl.plainTakeaway}`),
+        ]),
+      );
+    }
+  }
+  return parts.join('\n');
+}
+
+describe('V5.2 Final Closure TDD: P1-2 Youth 5-Panels, P2-5a Senior 65–85 Full-Chain, P2-5b Mobile Scroll & P1-4 Modal Subtitle', () => {
+  it('P1-2 Deep Audit: 2026-12-01 (ages 12–16: years 2038–2042) has ZERO infant/toy/picture-book words and ZERO adult workplace words across ALL 5 windows × ALL 5 professional panels & quiet days', () => {
+    const FORBIDDEN_INFANT_RE = /玩具|陪玩|绘本|早教|规律喂养|喂养|午睡|拍嗝|趴卧|抱抱|照护者|吃睡/;
+    const FORBIDDEN_ADULT_WORK_RE =
+      /职场|求职|升职|晋升|加薪|跳槽|融资|商业|客户|报价|签约|主业|副业|现金流|变现|办公区|工位|加班|赛道|辞职|解约|合同|预算|账目|合伙|债务|定价权|竞争壁垒|公关|履历|创收|守财|人情单/;
+
+    const tabs: DisciplineTab[] = ['bazi', 'ziwei', 'astro', 'xuankong', 'bagua'];
+
+    for (const year of [2038, 2039, 2040, 2041, 2042]) {
+      const b = computeCosmosClientBundle(CASE_2026_1201, {
+        referenceUtcIso: REF_2026,
+        focusedCalendarYear: year,
+      });
+      expect(b.rhythmV3.windows.length).toBeGreaterThan(0);
+
+      for (const w of b.rhythmV3.windows) {
+        expect(w.minorSubStage).toBe('youth_study');
+        const fullText = collectAllWindowAndFiveDisciplineText(w);
+        expect(fullText, `Year ${year} window ${w.id} leaked infant word`).not.toMatch(FORBIDDEN_INFANT_RE);
+        expect(fullText, `Year ${year} window ${w.id} leaked workplace word`).not.toMatch(
+          FORBIDDEN_ADULT_WORK_RE,
+        );
+
+        // Render all 5 expanded DisciplineProofStrip panels for 2041 (age 15)
+        if (year === 2041 && w.synthesisV35) {
+          for (const tab of tabs) {
+            const panelHtml = renderToStaticMarkup(
+              createElement(DisciplineProofStrip, {
+                synthesis: w.synthesisV35,
+                ziweiChart: b.rhythmV3.ziweiChart,
+                activeTab: tab,
+                onToggleTab: () => {},
+              }),
+            );
+            expect(panelHtml, `2041 ${w.id} tab ${tab} leaked infant word`).not.toMatch(
+              FORBIDDEN_INFANT_RE,
+            );
+            expect(panelHtml, `2041 ${w.id} tab ${tab} leaked workplace word`).not.toMatch(
+              FORBIDDEN_ADULT_WORK_RE,
+            );
+          }
+        }
+      }
+
+      // Also verify quiet day probe in each year (12-16)
+      const quietPt =
+        b.rhythmV3.dailyIntensityCurve.find((pt) => pt.windowId === null) ??
+        b.rhythmV3.dailyIntensityCurve[0]!;
+      const quietProbe = evaluateDayV3(
+        b.snapshot.layer1,
+        b.snapshot.layer2,
+        b.rhythmV3,
+        quietPt.utcIso,
+      );
+      expect(quietProbe.minorSubStage).toBe('youth_study');
+      const quietText = [
+        quietProbe.quietHeadline,
+        quietProbe.quietVerdict,
+        ...quietProbe.quietDoList,
+        ...quietProbe.quietAvoidList,
+        ...quietProbe.quietEnergyList,
+        quietProbe.quietSymbolicEvidence.text,
+        quietProbe.synthesisV35?.baziDynamics.flowNarrative ?? '',
+        quietProbe.synthesisV35?.ziweiOverlay.summaryNarrative ?? '',
+        quietProbe.synthesisV35?.westernOverlay.narrative ?? '',
+        quietProbe.synthesisV35?.xuankongOverlay?.quickGlanceLine ?? '',
+        quietProbe.synthesisV35?.baguaSummary.classicalImage ?? '',
+      ].join('\n');
+      expect(quietText, `Year ${year} quiet day leaked infant word`).not.toMatch(FORBIDDEN_INFANT_RE);
+      expect(quietText, `Year ${year} quiet day leaked workplace word`).not.toMatch(
+        FORBIDDEN_ADULT_WORK_RE,
+      );
+    }
+  });
+
+  it('P2-5a Full-Chain Senior Audit: 1900-05-01 (1965–1985, ages 65–85) & 1988-07-15 (2053–2073, ages 65–85) have ZERO workplace jargon across ALL micro windows, quiet days & ALL 5 professional panels', () => {
+    const FORBIDDEN_SENIOR_WORK_RE =
+      /财务现金流|现金流|核心技能|盲目加班|加班|深度工作|办公区|工位|职场|升职|晋升|求职|跳槽|创业|融资|签约|合同|赛道|客户|报价|主业|副业|商业|变现|创收|事业|职业|履历|提案|工作流|辞职|解约|人情单|定价权|竞争壁垒|公关|守财/;
+    const FORBIDDEN_SENIOR_INFANT_RE = /玩具|陪玩|绘本|早教|规律喂养|拍嗝|趴卧|黑白卡/;
+
+    const seniorSuites: Array<{ label: string; input: BirthInput; startYear: number; endYear: number }> = [
+      { label: '1900-05-01', input: CASE_1900_0501, startYear: 1965, endYear: 1985 },
+      { label: '1988-07-15', input: BEIJING_1988_F, startYear: 2053, endYear: 2073 },
+    ];
+
+    for (const suite of seniorSuites) {
+      for (let year = suite.startYear; year <= suite.endYear; year += 1) {
+        const b = computeCosmosClientBundle(suite.input, {
+          referenceUtcIso: REF_2026,
+          focusedCalendarYear: year,
+        });
+        expect(b.rhythmV3.observationGuard?.lifeStage).toBe('senior');
+        expect(b.rhythmV3.windows.length).toBeGreaterThan(0);
+
+        for (const w of b.rhythmV3.windows) {
+          expect(w.lifeStage).toBe('senior');
+          const fullText = collectAllWindowAndFiveDisciplineText(w);
+          expect(
+            fullText,
+            `${suite.label} year ${year} window ${w.id} leaked workplace word`,
+          ).not.toMatch(FORBIDDEN_SENIOR_WORK_RE);
+          expect(
+            fullText,
+            `${suite.label} year ${year} window ${w.id} leaked infant word`,
+          ).not.toMatch(FORBIDDEN_SENIOR_INFANT_RE);
+        }
+
+        // Check quiet day probe & Simple Mode SSR on landmark senior years (65, 75, 80, 85)
+        const age = year - suite.input.year;
+        if (age === 65 || age === 75 || age === 80 || age === 85) {
+          const quietPt =
+            b.rhythmV3.dailyIntensityCurve.find((pt) => pt.windowId === null) ??
+            b.rhythmV3.dailyIntensityCurve[0]!;
+          const quietProbe = evaluateDayV3(
+            b.snapshot.layer1,
+            b.snapshot.layer2,
+            b.rhythmV3,
+            quietPt.utcIso,
+          );
+          expect(quietProbe.lifeStage).toBe('senior');
+          const quietText = [
+            quietProbe.quietHeadline,
+            quietProbe.quietVerdict,
+            ...quietProbe.quietDoList,
+            ...quietProbe.quietAvoidList,
+            ...quietProbe.quietEnergyList,
+            quietProbe.quietSymbolicEvidence.text,
+            ...(quietProbe.synthesisV35?.xuankongOverlay?.palaces.map(
+              (c) => `${c.symbolicNote} ${c.actionNote}`,
+            ) ?? []),
+          ].join('\n');
+          expect(quietText, `${suite.label} age ${age} quiet day leaked workplace word`).not.toMatch(
+            FORBIDDEN_SENIOR_WORK_RE,
+          );
+
+          const simpleHtml = renderToStaticMarkup(
+            createElement(RhythmTimelineSection, {
+              snapshot: b.snapshot,
+              rhythm: b.rhythmV3,
+              referenceUtcIso: b.referenceUtcIso,
+              transitMode: b.transitMode,
+              focusedCalendarYear: year,
+              focusedAge: age,
+              viewMode: 'simple',
+              onChangeReferenceDate: () => {},
+              onChangeTransitMode: () => {},
+            }),
+          );
+          expect(simpleHtml, `${suite.label} age ${age} simple SSR leaked workplace word`).not.toMatch(
+            FORBIDDEN_SENIOR_WORK_RE,
+          );
+        }
+      }
+    }
+  });
+
+  it('P1-4 Modal Subtitle & P2-5b Mobile Scroll Safe Offset: syncs SharePosterModal outer copy to drilled year (2052年关键期) and ensures >= 74px sticky-bar clearance for #rhythm-year-detail', () => {
+    const b2052 = computeCosmosClientBundle(BEIJING_1988_F, {
+      referenceUtcIso: REF_2026,
+      focusedCalendarYear: 2052,
+    });
+    const modalHtml = renderToStaticMarkup(
+      createElement(SharePosterModal, {
+        open: true,
+        bundle: b2052,
+        onClose: () => {},
+      }),
+    );
+    expect(modalHtml).toContain('2052年关键期');
+    expect(modalHtml).not.toContain('与今年关键期');
+
+    const panelSrc = fs.readFileSync(
+      path.join(ROOT, 'src/components/Timeline/LifelongCurvePanel.tsx'),
+      'utf8',
+    );
+    expect(panelSrc).toMatch(/window\.scrollTo/);
+    expect(panelSrc).toMatch(/\.act-nav/);
+
+    const rhythmCss = fs.readFileSync(
+      path.join(ROOT, 'src/components/Timeline/RhythmTimeline.css'),
+      'utf8',
+    );
+    expect(rhythmCss).toMatch(/#rhythm-year-detail[\s\S]*?scroll-margin-top:\s*(?:7[4-9]|[89]\d|\d{3,})px/);
   });
 });

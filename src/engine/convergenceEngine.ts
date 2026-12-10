@@ -11,13 +11,14 @@ import type {
   LaterHeavenBaguaId,
   MultiDisciplineConvergenceV4,
   RhythmLifeStageV47,
+  RhythmMinorSubStageV52,
   VotePolarityV4,
   WesternHouseTransitV35,
   XuanKongOverlayV4,
   ZiWeiPalaceName,
   ZiWeiTransitOverlayV35,
 } from '../../types/cosmos.schema';
-import { resolveTenGodElement, resolveYiMaBranch } from './baziDynamicsEngine';
+import { resolveAgeVoice, resolveTenGodElement, resolveYiMaBranch } from './baziDynamicsEngine';
 
 const FOCUS_DOMAINS: readonly FocusDomainId[] = [
   'career',
@@ -194,6 +195,28 @@ const NURTURING_BAGUA_CUE: Readonly<Record<LaterHeavenBaguaId, string>> = {
   震: '震卦·生机舒展',
 };
 
+const YOUTH_BAGUA_CUE: Readonly<Record<LaterHeavenBaguaId, string>> = {
+  乾: '乾卦·自律定标',
+  离: '离卦·明朗展示',
+  坤: '坤卦·夯实基础',
+  兑: '兑卦·同伴共振',
+  巽: '巽卦·循序渐进',
+  坎: '坎卦·沉潜思考',
+  艮: '艮卦·留白复盘',
+  震: '震卦·锐气进取',
+};
+
+const SENIOR_BAGUA_CUE: Readonly<Record<LaterHeavenBaguaId, string>> = {
+  乾: '乾卦·从容定心',
+  离: '离卦·暖阳舒怀',
+  坤: '坤卦·厚土颐养',
+  兑: '兑卦·茶叙欢颜',
+  巽: '巽卦·和风缓行',
+  坎: '坎卦·静水安眠',
+  艮: '艮卦·清静留白',
+  震: '震卦·晨练舒筋',
+};
+
 export interface DisciplineVoteExtractionInput {
   baziDynamics: BaZiPeriodDynamicsV35;
   ziweiOverlay: ZiWeiTransitOverlayV35;
@@ -205,6 +228,7 @@ export interface DisciplineVoteExtractionInput {
   balanceNeed?: BalanceNeedProfile;
   westernTriggerPlanet?: string;
   lifeStage?: RhythmLifeStageV47;
+  minorSubStage?: RhythmMinorSubStageV52;
 }
 
 function formatCompactBaZiHitBadge(label: string): string {
@@ -243,8 +267,12 @@ export function extractDisciplineVotesV4(
     easternStance = 'neutral',
     balanceNeed,
     lifeStage = 'adult',
+    minorSubStage,
   } = input;
-  const isNurturing = lifeStage === 'infant_child';
+  const voice = resolveAgeVoice(lifeStage, minorSubStage);
+  const isNurturing = voice === 'nurturing';
+  const isYouth = voice === 'youth_study';
+  const isSenior = voice === 'senior';
   const votes: ConvergenceVoteV4[] = [];
 
   // Helper: bind Ten God vote polarity directly to balanceNeed 喜忌 instead of hardcoding 七杀/劫财
@@ -367,7 +395,11 @@ export function extractDisciplineVotesV4(
       badgeText: `八字·${lyBranch}月驿马动`,
       evidenceBrief: isNurturing
         ? '流月引动本命驿马，适合天气晴朗时短途户外见光，外出留足吃睡缓冲'
-        : '流月引动本命驿马，利于换场调研与梳理出行排期',
+        : isYouth
+          ? '流月引动本命驿马，适合研学拓展、户外运动或课外开阔眼界'
+          : isSenior
+            ? '流月引动本命驿马，适合晴好天气短途漫游、公园散步或访友茶叙，出行从容不赶路'
+            : '流月引动本命驿马，利于换场调研与梳理出行排期',
     });
   }
 
@@ -554,7 +586,7 @@ export function extractDisciplineVotesV4(
     badgeText: isSpaceTension
       ? `玄空·${topQuiet!.directionCn}宜守静`
       : topPref
-        ? `玄空·${topPref.directionCn}${isNurturing ? '宜休憩' : '宜专注'}`
+        ? `玄空·${topPref.directionCn}${isNurturing ? '宜休憩' : isSenior ? '宜静养' : '宜专注'}`
         : '玄空·九宫方位场',
     evidenceBrief: xuankongOverlay.quickGlanceLine,
   });
@@ -614,10 +646,20 @@ export function extractDisciplineVotesV4(
       polarity: 'catalytic_flow',
       strength: 0.78,
       weight: CHANNEL_WEIGHT.xuankong,
-      badgeText: isNurturing ? '玄空·一四温润启蒙' : '玄空·一四文昌同宫',
+      badgeText: isNurturing
+        ? '玄空·一四温润启蒙'
+        : isYouth
+          ? '玄空·一四文昌助学'
+          : isSenior
+            ? '玄空·一四雅兴阅历'
+            : '玄空·一四文昌同宫',
       evidenceBrief: isNurturing
         ? '一白四绿同宫，利绘本共读与感官温和启蒙'
-        : '一白四绿同宫，利写作策谋与体系沉淀',
+        : isYouth
+          ? '一白四绿同宫，利深度阅读、整理笔记与思维突破'
+          : isSenior
+            ? '一白四绿同宫，利居家读书看报、笔墨园艺与怡情养性'
+            : '一白四绿同宫，利写作策谋与体系沉淀',
     });
   }
   if (hasDoubleNine || kuaNineHit) {
@@ -634,9 +676,13 @@ export function extractDisciplineVotesV4(
         : `玄空·九紫照命卦(${kuaNineHit!.directionCn})`,
       evidenceBrief: isNurturing
         ? '九紫明朗气场点亮日常活力，白天适合温和见光与轻松互动'
-        : xuankongOverlay.periodNumber === 9
-          ? '九运当旺九紫点亮格局与可见度，利公开亮相与推进主线'
-          : '九紫右弼喜庆明火点亮格局与可见度，利公开亮相与推进主线',
+        : isYouth
+          ? '九紫明朗气场点亮思维与表达，适合课堂展示、竞赛冲刺与特长亮相'
+          : isSenior
+            ? '九紫暖意明朗点亮居家喜气，适合晴日散步、亲友欢聚与舒心茶叙'
+            : xuankongOverlay.periodNumber === 9
+              ? '九运当旺九紫点亮格局与可见度，利公开亮相与推进主线'
+              : '九紫右弼喜庆明火点亮格局与可见度，利公开亮相与推进主线',
     });
   }
   if (hasOneNine || hasSixEight) {
@@ -652,14 +698,26 @@ export function extractDisciplineVotesV4(
         ? '玄空·一九合十既济'
         : isNurturing
           ? '玄空·六八稳妥安养'
-          : '玄空·六八武辅稳盘',
+          : isYouth
+            ? '玄空·六八扎实积累'
+            : isSenior
+              ? '玄空·六八稳妥康泰'
+              : '玄空·六八武辅稳盘',
       evidenceBrief: isNurturing
         ? hasOneNine
           ? '水火既济合十，利日常饮食起居温润顺滑'
           : '六白八白相生，利作息平稳与扎实长身体'
-        : hasOneNine
-          ? '水火既济合十，利价值转化落袋'
-          : '六白八白相生，利务实复盘与成果收尾',
+        : isYouth
+          ? hasOneNine
+            ? '水火既济合十，利知识吸收与高效复习巩固'
+            : '六白八白相生，利整理错题本与稳步夯实基础'
+          : isSenior
+            ? hasOneNine
+              ? '水火既济合十，利饮食温润、气血调和与安稳起居'
+              : '六白八白相生，利规律康养与居家从容蓄余'
+            : hasOneNine
+              ? '水火既济合十，利价值转化落袋'
+              : '六白八白相生，利务实复盘与成果收尾',
     });
   }
   if (hasOneSix || kuaOneHit) {
@@ -674,11 +732,19 @@ export function extractDisciplineVotesV4(
       badgeText: hasOneSix
         ? isNurturing
           ? '玄空·一六共宗呵护'
-          : '玄空·一六共宗贵人'
+          : isYouth
+            ? '玄空·一六师友相助'
+            : isSenior
+              ? '玄空·一六亲友和睦'
+              : '玄空·一六共宗贵人'
         : `玄空·一白照命卦(${kuaOneHit!.directionCn})`,
       evidenceBrief: isNurturing
         ? '一白生气星动，利亲友疼爱、家人默契照看与舒心互动'
-        : '一白生气星动，利贵人引荐、伙伴沟通与顺畅对接',
+        : isYouth
+          ? '一白生气星动，利师长点拨、同学结伴互助与家庭轻松沟通'
+          : isSenior
+            ? '一白生气星动，利老友茶叙、儿孙承欢与家人温情相伴'
+            : '一白生气星动，利贵人引荐、伙伴沟通与顺畅对接',
     });
   }
   if (hasDoubleFive || kuaFiveHit) {
@@ -699,7 +765,13 @@ export function extractDisciplineVotesV4(
 
   // 5. I-Ching Later-Heaven Bagua (bagua — w = 0.70 seasonal posture; only crosses 0.55 gate when backed by structural hits)
   const bg = BAGUA_TO_DOMAINS[baguaPrimary];
-  const bgCue = isNurturing ? NURTURING_BAGUA_CUE[baguaPrimary] : bg.cue;
+  const bgCue = isNurturing
+    ? NURTURING_BAGUA_CUE[baguaPrimary]
+    : isYouth
+      ? YOUTH_BAGUA_CUE[baguaPrimary]
+      : isSenior
+        ? SENIOR_BAGUA_CUE[baguaPrimary]
+        : bg.cue;
   const hasActiveEastTrigger =
     hasBaziStructuralHits || (ziweiOverlay.stackedResonances?.length ?? 0) > 0;
   votes.push({

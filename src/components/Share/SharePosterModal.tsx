@@ -52,6 +52,27 @@ export const SharePosterModal: React.FC<SharePosterModalProps> = ({ open, bundle
 
   if (!open) return null;
 
+  const realCurrentYear =
+    bundle.lifelongCurveV52?.currentAgeIndex !== null &&
+    bundle.lifelongCurveV52?.currentAgeIndex !== undefined
+      ? bundle.lifelongCurveV52.birthBaziYear + bundle.lifelongCurveV52.currentAgeIndex
+      : new Date().getUTCFullYear();
+  const birthYear = bundle.snapshot.layer1.input.year;
+  const drilledNonBirthYear =
+    bundle.focusedCalendarYear !== null &&
+    bundle.focusedCalendarYear !== birthYear &&
+    bundle.focusedCalendarYear !== realCurrentYear
+      ? bundle.focusedCalendarYear
+      : null;
+  const modalPeriodLabel =
+    bundle.rhythmV3.observationGuard?.lifeStage === 'pre_birth'
+      ? '天象背景参考'
+      : bundle.transitMode === 'birth_year'
+        ? '出生首年关键期'
+        : drilledNonBirthYear !== null
+          ? `${drilledNonBirthYear}年关键期`
+          : '今年关键期';
+
   const handleDownloadPoster = () => {
     if (!posterDataUrl || typeof document === 'undefined') return;
     const a = document.createElement('a');
@@ -90,7 +111,7 @@ export const SharePosterModal: React.FC<SharePosterModalProps> = ({ open, bundle
               专属 9:16 星穹分享海报
             </h3>
             <p className="poster-modal-sub">
-              已隐去具体出生日期与时刻 · 仅保留你的专属图腾、王牌天赋与今年关键期
+              已隐去具体出生日期与时刻 · 仅保留你的专属图腾、王牌天赋与{modalPeriodLabel}
             </p>
           </div>
           <button

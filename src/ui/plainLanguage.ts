@@ -229,6 +229,15 @@ const YOUTH_FOCUS_DOMAIN_PLAIN: Readonly<Record<FocusDomainId, string>> = {
   mindset_breakthrough: '思维突破与兴趣特长',
 };
 
+const SENIOR_FOCUS_DOMAIN_PLAIN: Readonly<Record<FocusDomainId, string>> = {
+  career: '晚年雅兴与生活重心',
+  wealth: '颐养保障与从容积蓄',
+  relationships: '天伦亲情与老友茶叙',
+  wellbeing: '康养作息与身心舒缓',
+  space_mobility: '居家安顿与短途漫游',
+  mindset_breakthrough: '阅历沉淀与怡情雅趣',
+};
+
 const SOLAR_TERM_SEASON: Readonly<Record<string, string>> = {
   立春: '初春',
   雨水: '早春',
@@ -662,6 +671,7 @@ function hasCautionWindowTheme(win: RhythmWindowV3): boolean {
 export function classifyPlainWindowStance(win: RhythmWindowV3): PlainWindowStance {
   const isYouth = win.minorSubStage === 'youth_study';
   const isNurturing = win.lifeStage === 'infant_child' && !isYouth;
+  const isSenior = win.lifeStage === 'senior';
   const convState = win.synthesisV35?.convergence?.primaryFocus?.state ?? null;
 
   const isStressed =
@@ -676,8 +686,20 @@ export function classifyPlainWindowStance(win: RhythmWindowV3): PlainWindowStanc
   if (isStressed) {
     return {
       key: 'caution',
-      badge: isYouth ? '🟠 减负调频期' : isNurturing ? '🟠 多休息护作息' : '🟠 减速避坑期',
-      shortLabel: isYouth ? '减负调频期' : isNurturing ? '多休息护作息' : '减速避坑期',
+      badge: isYouth
+        ? '🟠 减负调频期'
+        : isNurturing
+          ? '🟠 多休息护作息'
+          : isSenior
+            ? '🟠 静养缓行期'
+            : '🟠 减速避坑期',
+      shortLabel: isYouth
+        ? '减负调频期'
+        : isNurturing
+          ? '多休息护作息'
+          : isSenior
+            ? '静养缓行期'
+            : '减速避坑期',
       toneClass: 'is-caution',
     };
   }
@@ -687,8 +709,20 @@ export function classifyPlainWindowStance(win: RhythmWindowV3): PlainWindowStanc
   if (hasCautionWindowTheme(win) || convState === 'dialectic_turning') {
     return {
       key: 'breakthrough',
-      badge: isYouth ? '🟡 成长磨合期' : isNurturing ? '🟡 成长过渡期' : '🟡 破局攻坚期',
-      shortLabel: isYouth ? '成长磨合期' : isNurturing ? '成长过渡期' : '破局攻坚期',
+      badge: isYouth
+        ? '🟡 成长磨合期'
+        : isNurturing
+          ? '🟡 成长过渡期'
+          : isSenior
+            ? '🟡 调频稳步期'
+            : '🟡 破局攻坚期',
+      shortLabel: isYouth
+        ? '成长磨合期'
+        : isNurturing
+          ? '成长过渡期'
+          : isSenior
+            ? '调频稳步期'
+            : '破局攻坚期',
       toneClass: 'is-breakthrough',
     };
   }
@@ -703,8 +737,20 @@ export function classifyPlainWindowStance(win: RhythmWindowV3): PlainWindowStanc
   if (isOpportunity) {
     return {
       key: 'opportunity',
-      badge: isYouth ? '🟢 学习状态在线' : isNurturing ? '🟢 舒展好状态' : '🟢 顺风机会期',
-      shortLabel: isYouth ? '学习状态在线' : isNurturing ? '舒展好状态' : '顺风机会期',
+      badge: isYouth
+        ? '🟢 学习状态在线'
+        : isNurturing
+          ? '🟢 舒展好状态'
+          : isSenior
+            ? '🟢 舒心顺畅期'
+            : '🟢 顺风机会期',
+      shortLabel: isYouth
+        ? '学习状态在线'
+        : isNurturing
+          ? '舒展好状态'
+          : isSenior
+            ? '舒心顺畅期'
+            : '顺风机会期',
       toneClass: 'is-opportunity',
     };
   }
@@ -712,16 +758,40 @@ export function classifyPlainWindowStance(win: RhythmWindowV3): PlainWindowStanc
   if (win.archetype === 'breakthrough') {
     return {
       key: 'breakthrough',
-      badge: isYouth ? '🟡 成长磨合期' : isNurturing ? '🟡 成长过渡期' : '🟡 破局攻坚期',
-      shortLabel: isYouth ? '成长磨合期' : isNurturing ? '成长过渡期' : '破局攻坚期',
+      badge: isYouth
+        ? '🟡 成长磨合期'
+        : isNurturing
+          ? '🟡 成长过渡期'
+          : isSenior
+            ? '🟡 调频稳步期'
+            : '🟡 破局攻坚期',
+      shortLabel: isYouth
+        ? '成长磨合期'
+        : isNurturing
+          ? '成长过渡期'
+          : isSenior
+            ? '调频稳步期'
+            : '破局攻坚期',
       toneClass: 'is-breakthrough',
     };
   }
 
   return {
     key: 'caution',
-    badge: isYouth ? '🟠 减负调频期' : isNurturing ? '🟠 多休息护作息' : '🟠 减速避坑期',
-    shortLabel: isYouth ? '减负调频期' : isNurturing ? '多休息护作息' : '减速避坑期',
+    badge: isYouth
+      ? '🟠 减负调频期'
+      : isNurturing
+        ? '🟠 多休息护作息'
+        : isSenior
+          ? '🟠 静养缓行期'
+          : '🟠 减速避坑期',
+    shortLabel: isYouth
+      ? '减负调频期'
+      : isNurturing
+        ? '多休息护作息'
+        : isSenior
+          ? '静养缓行期'
+          : '减速避坑期',
     toneClass: 'is-caution',
   };
 }
@@ -744,10 +814,12 @@ export function stripOccultActionText(raw: string): string {
     .replace(/空间与节奏留白[：:]\s*「[^」]*」保持整洁安静、暂缓大动干戈[；;]\s*/g, '')
     .replace(/居家环境微调[：:]\s*日常亲子陪伴与安稳作息可优先利用家中「[^」]*」明亮清朗区域[；;]\s*/g, '')
     .replace(/居家与作息留白[：:]\s*家中「[^」]*」保持整洁安静、减少嘈杂刺激[；;]\s*/g, '')
+    .replace(/居家与作息留白[：:]\s*家中「[^」]*」保持整洁清静、减少奔波劳顿[；;]\s*/g, '')
+    .replace(/康养空间微调[：:]\s*日常品茗阅读与静心休养可优先利用家中「[^」]*」明亮清朗区域[；;]\s*/g, '')
     .replace(/学习空间微调[：:]\s*日常自习与深度思考可优先利用家中「[^」]*」明亮清朗区域[；;]\s*/g, '')
     .replace(/学习环境留白[：:]\s*家中「[^」]*」保持整洁清爽、减少分心干扰[；;]\s*/g, '')
     .replace(/顺应八字「[^」]*」与「[^」]*」[：:]\s*/g, '')
-    .replace(/顺应「[^」]*卦[^」]*」节律(?:养护|调整)[：:]\s*/g, '')
+    .replace(/顺应「[^」]*卦[^」]*」节律(?:养护|调整|调养)[：:]\s*/g, '')
     .replace(/面对八字「[^」]*」对[^的]*的扰动，\s*/g, '')
     .replace(/当下岁运较贴合本命调候所喜（[^）]*），\s*/g, '这段时间整体推进更顺畅，')
     .replace(/当下节律较贴合本命调候所喜（[^）]*），\s*/g, '这段时间整体节奏比较舒畅，')
@@ -864,6 +936,26 @@ const YOUTH_CLOSING_MANTRAS: Readonly<
   ],
 };
 
+const SENIOR_CLOSING_MANTRAS: Readonly<
+  Record<PlainWindowStance['key'], readonly string[]>
+> = {
+  opportunity: [
+    '这段时间气色舒朗、心境豁达，趁晴好天气散步赏景、约老友茶叙最惬意。',
+    '顺着饱满精气神享受居家品茗、读书养花与天伦欢聚，日子自在又暖心。',
+    '上午温和活动筋骨、午后静心小憩，规律舒缓的步调最能让好状态常伴左右。',
+  ],
+  breakthrough: [
+    '这段时间适合顺应节气微调起居步调，动静相宜、量力而行最养元气。',
+    '遇家常琐事多一份宽容笑谈，把时间和好心情多留给自己喜爱的晚晴雅趣。',
+    '外出走动以近处轻松、随时可歇为宜，兼顾舒展筋骨与安稳休息最妥帖。',
+  ],
+  caution: [
+    '这段时间以静养缓行为先，少操身外闲心、守好午后小憩与夜间安稳深眠。',
+    '天气变化时留意添衣护膝、饮食温润清淡，安心居家听曲品茶最省神。',
+    '不必勉强应付繁杂应酬或劳累家务，顺着精气神慢慢来就是最好的康养之道。',
+  ],
+};
+
 function normCompare(s: string): string {
   return s.replace(/[\s，。；、：「」""''（）()—·・-]/g, '');
 }
@@ -883,6 +975,7 @@ export function buildPlainWindowClosings(
     const stance = classifyPlainWindowStance(win);
     const isYouth = win.minorSubStage === 'youth_study';
     const isNurturing = win.lifeStage === 'infant_child' && !isYouth;
+    const isSenior = win.lifeStage === 'senior';
     const opening = buildPlainWindowVerdict(win, stance);
     const openingNorm = normCompare(opening);
     const rawVerdictNorm = normCompare(stripOccultActionText(win.oneLineVerdict));
@@ -902,7 +995,9 @@ export function buildPlainWindowClosings(
       ? YOUTH_CLOSING_MANTRAS[stance.key]
       : isNurturing
         ? NURTURING_CLOSING_MANTRAS[stance.key]
-        : CLOSING_MANTRAS[stance.key];
+        : isSenior
+          ? SENIOR_CLOSING_MANTRAS[stance.key]
+          : CLOSING_MANTRAS[stance.key];
 
     // Never include energyList[0] (which duplicates oneLineVerdict); prefer energyList[1+] then curated mantras
     const rawCandidates = [
@@ -924,7 +1019,7 @@ export function buildPlainWindowClosings(
 
 /**
  * Plain-language 1-line focus hint replacing "多脉共识度 90% · 4/5 脉同频聚焦".
- * Automatically uses youth_study (12-16) or nurturing (0-11) growth domain labels.
+ * Automatically uses youth_study (12-16), nurturing (0-11), or senior (65+) domain labels.
  */
 export function buildPlainWindowFocusHint(win: RhythmWindowV3): string | null {
   const focus = win.synthesisV35?.convergence?.primaryFocus;
@@ -934,7 +1029,9 @@ export function buildPlainWindowFocusHint(win: RhythmWindowV3): string | null {
       ? YOUTH_FOCUS_DOMAIN_PLAIN
       : win.lifeStage === 'infant_child'
         ? NURTURING_FOCUS_DOMAIN_PLAIN
-        : FOCUS_DOMAIN_PLAIN;
+        : win.lifeStage === 'senior'
+          ? SENIOR_FOCUS_DOMAIN_PLAIN
+          : FOCUS_DOMAIN_PLAIN;
   const plainDomain = domainMap[focus.domain] ?? focus.domainCn;
   return `多项指标一致指向「${plainDomain}」`;
 }

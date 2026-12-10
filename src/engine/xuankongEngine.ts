@@ -2,13 +2,16 @@ import type {
   BalanceNeedProfile,
   BaZiChart,
   BirthInput,
+  RhythmAgeVoice,
   RhythmLifeStageV47,
+  RhythmMinorSubStageV52,
   WuXing,
   XuanKongOverlayV4,
   XuanKongPalaceCellV4,
   XuanKongPalaceState,
   XuanKongStarNumber,
 } from '../../types/cosmos.schema';
+import { resolveAgeVoice } from './baziDynamicsEngine';
 
 const STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'] as const;
 const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'] as const;
@@ -200,6 +203,30 @@ const NURTURING_STAR_THEME: Record<XuanKongStarNumber, string> = {
   5: '空间减噪、减少折腾与静谧安睡留白',
 };
 
+const YOUTH_STAR_THEME: Record<XuanKongStarNumber, string> = {
+  9: '思维明朗、课堂表达与特长展示',
+  1: '灵动思考、同伴交流与课外拓展',
+  2: '踏实沉淀、书桌收纳与规律早睡',
+  8: '稳步积累、夯实基础与错题复盘',
+  6: '自律有序、时间规划与体育锻炼',
+  4: '文昌助学、深度阅读与笔记整理',
+  3: '冲劲较足但易急躁，自习时先定心再下笔',
+  7: '对细节与人际较敏感，沟通温和留余地更顺畅',
+  5: '书房减噪、远离刷屏与安静休整留白',
+};
+
+const SENIOR_STAR_THEME: Record<XuanKongStarNumber, string> = {
+  9: '暖意明朗、天伦喜庆与舒心茶叙',
+  1: '清润活络、老友畅谈与短途漫游',
+  2: '厚土安养、居家整理与充足休眠',
+  8: '稳妥康泰、起居有常与饮食温润',
+  6: '清朗有序、规律晨练与轻松散步',
+  4: '读书阅历、笔墨园艺与温润交流',
+  3: '筋骨宜舒展但忌急躁，遇事缓步更养神',
+  7: '环境宜安静柔和，家常言语多一份宽容温和',
+  5: '居家减噪、暂缓奔波与静谧养神留白',
+};
+
 /**
  * LuoShu 9-Palace Grid in traditional compass layout (South top, North bottom, East left, West right).
  */
@@ -300,30 +327,87 @@ function resolveSanShaPalace(yearBranch: string): XuanKongStarNumber {
 function detectDualStarCombo(
   a: XuanKongStarNumber,
   m: XuanKongStarNumber,
-  isNurturing = false,
+  voice: RhythmAgeVoice = 'adult',
 ): { label: string; bonus: number; forceQuiet?: boolean } | null {
+  const isNurturing = voice === 'nurturing';
+  const isYouth = voice === 'youth_study';
+  const isSenior = voice === 'senior';
   const lo = Math.min(a, m);
   const hi = Math.max(a, m);
   if (a === 9 && m === 9) {
-    return { label: isNurturing ? '双九叠旺 · 明朗欢欣' : '双九叠旺 · 离火显达', bonus: 0.48 };
+    return {
+      label: isNurturing
+        ? '双九叠旺 · 明朗欢欣'
+        : isYouth
+          ? '双九叠旺 · 思维明朗'
+          : isSenior
+            ? '双九叠旺 · 暖意舒心'
+            : '双九叠旺 · 离火显达',
+      bonus: 0.48,
+    };
   }
   if (a === 5 && m === 5) return { label: '双五叠临 · 宜静守减噪', bonus: -0.65, forceQuiet: true };
   if (lo === 2 && hi === 5) return { label: '二五交加 · 留白静养', bonus: -0.58, forceQuiet: true };
   if (lo === 1 && hi === 4) {
-    return { label: isNurturing ? '一四同宫 · 温润启蒙' : '一四同宫 · 文昌通达', bonus: 0.42 };
+    return {
+      label: isNurturing
+        ? '一四同宫 · 温润启蒙'
+        : isYouth
+          ? '一四同宫 · 文昌助学'
+          : isSenior
+            ? '一四同宫 · 雅兴阅历'
+            : '一四同宫 · 文昌通达',
+      bonus: 0.42,
+    };
   }
   if (lo === 1 && hi === 9) return { label: '一九合十 · 水火既济', bonus: 0.4 };
   if (lo === 1 && hi === 6) {
-    return { label: isNurturing ? '一六共宗 · 秩序安养' : '一六共宗 · 智慧秩序', bonus: 0.3 };
+    return {
+      label: isNurturing
+        ? '一六共宗 · 秩序安养'
+        : isYouth
+          ? '一六共宗 · 条理自律'
+          : isSenior
+            ? '一六共宗 · 清朗安养'
+            : '一六共宗 · 智慧秩序',
+      bonus: 0.3,
+    };
   }
   if (lo === 6 && hi === 8) {
-    return { label: isNurturing ? '六八武辅 · 稳妥安养' : '六八武辅 · 务实兑现', bonus: 0.28 };
+    return {
+      label: isNurturing
+        ? '六八武辅 · 稳妥安养'
+        : isYouth
+          ? '六八武辅 · 扎实积累'
+          : isSenior
+            ? '六八武辅 · 稳妥康泰'
+            : '六八武辅 · 务实兑现',
+      bonus: 0.28,
+    };
   }
   if (lo === 8 && hi === 9) {
-    return { label: isNurturing ? '八九相生 · 舒展向好' : '八九相生 · 稳健显化', bonus: 0.3 };
+    return {
+      label: isNurturing
+        ? '八九相生 · 舒展向好'
+        : isYouth
+          ? '八九相生 · 稳步提升'
+          : isSenior
+            ? '八九相生 · 舒心暖意'
+            : '八九相生 · 稳健显化',
+      bonus: 0.3,
+    };
   }
   if (lo === 3 && hi === 7) {
-    return { label: isNurturing ? '三七相逢 · 轻声舒缓' : '三七相逢 · 沟通降温', bonus: -0.25 };
+    return {
+      label: isNurturing
+        ? '三七相逢 · 轻声舒缓'
+        : isYouth
+          ? '三七相逢 · 平和沟通'
+          : isSenior
+            ? '三七相逢 · 宽心缓行'
+            : '三七相逢 · 沟通降温',
+      bonus: -0.25,
+    };
   }
   return null;
 }
@@ -333,8 +417,12 @@ export function computeXuanKongOverlay(
   balanceNeed: BalanceNeedProfile,
   birthInput: BirthInput,
   lifeStage: RhythmLifeStageV47 = 'adult',
+  minorSubStage?: RhythmMinorSubStageV52,
 ): XuanKongOverlayV4 {
-  const isNurturing = lifeStage === 'infant_child';
+  const voice = resolveAgeVoice(lifeStage, minorSubStage);
+  const isNurturing = voice === 'nurturing';
+  const isYouth = voice === 'youth_study';
+  const isSenior = voice === 'senior';
   const liunian = eventBaZi.currentTimeline.liunian;
   const liuyue = eventBaZi.currentTimeline.liuyue;
   const baziYear = liunian.year;
@@ -365,7 +453,7 @@ export function computeXuanKongOverlay(
     const monMeta = STAR_META[monthlyStar];
     const annVitality = resolvePeriodStarVitality(annualStar, activePeriod);
     const monVitality = resolvePeriodStarVitality(monthlyStar, activePeriod);
-    const combo = detectDualStarCombo(annualStar, monthlyStar, isNurturing);
+    const combo = detectDualStarCombo(annualStar, monthlyStar, voice);
 
     const isTaiSui = p.branches.includes(liunian.branch);
     const isSuiPo = p.branches.includes(suiPoBranch);
@@ -403,7 +491,7 @@ export function computeXuanKongOverlay(
       stateTag = '宜守静';
     } else if (rawScore >= 0.38) {
       state = 'favorable_active';
-      stateTag = isNurturing ? '宜休憩' : '宜专注';
+      stateTag = isNurturing ? '宜休憩' : isSenior ? '宜静养' : '宜专注';
     } else {
       state = 'balanced';
       stateTag = '平和';
@@ -419,7 +507,13 @@ export function computeXuanKongOverlay(
       .join(' · ');
 
     const palaceTitle = p.num === 5 ? '中宫（中土）' : `${p.dir}（${p.trigram}宫）`;
-    const annTheme = isNurturing ? NURTURING_STAR_THEME[annualStar] : annMeta.theme;
+    const annTheme = isNurturing
+      ? NURTURING_STAR_THEME[annualStar]
+      : isYouth
+        ? YOUTH_STAR_THEME[annualStar]
+        : isSenior
+          ? SENIOR_STAR_THEME[annualStar]
+          : annMeta.theme;
     const symbolicNote =
       `${palaceTitle}值流年${annMeta.name}叠加流月${monMeta.name}` +
       `${combo ? `，形成「${combo.label}」` : ''}。` +
@@ -432,9 +526,17 @@ export function computeXuanKongOverlay(
         ? p.num === 5
           ? '保持居家中枢清爽安静、空气流通与光线柔和，减少噪音刺激与频繁折腾，让孩子睡得踏实安稳。'
           : '此方位当下气场偏重滞或逢年岁动静交汇，保持整洁安静、减少堆放与嘈杂声响，留作静谧缓冲角最安稳。'
-        : p.num === 5
-          ? '保持居所/办公中枢清爽安静与通风，暂缓高频折腾或情绪化决断，把节奏收稳。'
-          : `此方位当下气场偏重滞或逢年岁动静交汇，保持整洁安静、暂缓大拆改与噪音堆放，用作留白缓冲最稳妥。`;
+        : isYouth
+          ? p.num === 5
+            ? '保持居家书房与客厅中枢清爽安静、通风明亮，减少电子屏干扰与杂乱堆放，更能稳住专注力。'
+            : '此方位当下气场偏重滞或逢年岁动静交汇，保持整洁清爽、少堆杂物，留作放松缓冲角更舒心。'
+          : isSenior
+            ? p.num === 5
+              ? '保持居家中枢清爽安静与空气流通，减少繁杂声响与大幅挪动家具，安心静养最惬意。'
+              : '此方位当下气场偏重滞或逢年岁动静交汇，保持整洁安静、少堆杂物与暂缓大拆改，用作清静缓冲角最妥帖。'
+            : p.num === 5
+              ? '保持居所/办公中枢清爽安静与通风，暂缓高频折腾或情绪化决断，把节奏收稳。'
+              : `此方位当下气场偏重滞或逢年岁动静交汇，保持整洁安静、暂缓大拆改与噪音堆放，用作留白缓冲最稳妥。`;
     } else if (state === 'favorable_active') {
       const hotDryCaution =
         isHotDryAntiWood && (p.element === 'fire' || annualStar === 9)
@@ -446,13 +548,25 @@ export function computeXuanKongOverlay(
         ? p.num === 5
           ? '居家中枢气场舒朗温和，适合一家人轻松陪伴、绘本共读与日常从容起居。'
           : `适合作为近期亲子陪伴、绘本共读、安静玩耍或白天小憩的优选居家区域${hotDryCaution}，保持通风舒朗、整洁柔和即可滋养好状态。`
-        : p.num === 5
-          ? `中枢气场通达，适合统筹全局、整理核心文档与开展深度思考。`
-          : `适合作为近期核心工作、深度阅读、提案沟通或灵感构思的优选区域${hotDryCaution}，保持光线澄明、桌面有序即可借势提效。`;
+        : isYouth
+          ? p.num === 5
+            ? '居家中枢气场通达清朗，适合梳理阶段学习计划、整理学科笔记与安静思考。'
+            : `适合作为近期日常自习、课外阅读、错题复盘或兴趣创作的优选书桌区域${hotDryCaution}，保持光线澄明、桌面整洁即可明显提效。`
+          : isSenior
+            ? p.num === 5
+              ? '居家中枢气场舒朗温润，适合一家人围坐茶叙、读书看报与从容享天伦。'
+              : `适合作为近期品茗阅读、书法养花、听曲小憩或家人闲话家常的优选居家角落${hotDryCaution}，保持通风明亮、整洁舒心最养人。`
+            : p.num === 5
+              ? `中枢气场通达，适合统筹全局、整理核心文档与开展深度思考。`
+              : `适合作为近期核心工作、深度阅读、提案沟通或灵感构思的优选区域${hotDryCaution}，保持光线澄明、桌面有序即可借势提效。`;
     } else {
       actionNote = isNurturing
         ? '气场平稳无明显冲扰，按日常起居习惯保持整洁通风与柔和留白即可。'
-        : '气场平稳无明显冲扰，按日常习惯保持整洁与适度留白即可。';
+        : isYouth
+          ? '气场平稳无明显冲扰，保持书桌与房间整洁通风、按熟悉作息学习休息即可。'
+          : isSenior
+            ? '气场平稳无明显冲扰，按日常康养起居保持居室整洁通风与舒心留白即可。'
+            : '气场平稳无明显冲扰，按日常习惯保持整洁与适度留白即可。';
     }
 
     return {
@@ -525,14 +639,18 @@ export function computeXuanKongOverlay(
     quietList.length > 0
       ? quietList.map((x) => `${x.directionCn}（${x.reason}）`).join(' · ')
       : '无重滞区（全局平和）';
-  const quickGlanceLine = `${isNurturing ? '宜休憩' : '宜专注'}：${prefText} ｜ 宜守静：${quietText}`;
+  const quickGlanceLine = `${isNurturing ? '宜休憩' : isSenior ? '宜静养' : '宜专注'}：${prefText} ｜ 宜守静：${quietText}`;
 
   const isSouthernOrTropical = birthInput.latitude < 0 || Math.abs(birthInput.latitude) < 23.5;
   const hemisphereNote = isSouthernOrTropical
     ? '[符号隐喻] 洛书九宫（上南下北）沿用传统地理方位符号定式；南半球及热带地区季节与正午太阳方位随赤纬变化，不作“正午恒偏北”物理断言，请结合当地采光气候参考。'
     : isNurturing
       ? '传统洛书九宫（上南下北 · 左东右西）仅作居家休憩与日常照护空间节律参考；因未录入住宅建造元运与罗盘坐向，不涉及宅盘山向双星论断。'
-      : '传统洛书九宫（上南下北 · 左东右西）用于工位与日常空间节律参考；因未录入住宅建造元运与罗盘坐向，不涉及宅盘山向双星论断。';
+      : isYouth
+        ? '传统洛书九宫（上南下北 · 左东右西）仅作居家书桌、阅读自习与休憩空间节律参考；因未录入住宅建造元运与罗盘坐向，不涉及宅盘山向双星论断。'
+        : isSenior
+          ? '传统洛书九宫（上南下北 · 左东右西）仅作居家康养、品茗阅读与起居空间节律参考；因未录入住宅建造元运与罗盘坐向，不涉及宅盘山向双星论断。'
+          : '传统洛书九宫（上南下北 · 左东右西）用于工位与日常空间节律参考；因未录入住宅建造元运与罗盘坐向，不涉及宅盘山向双星论断。';
 
   return {
     periodNumber: activePeriod,

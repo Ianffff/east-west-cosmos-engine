@@ -175,9 +175,24 @@ export const LifelongCurvePanel: React.FC<LifelongCurvePanelProps> = ({
   };
 
   const handleScrollToYearDetail = () => {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
     const target = document.getElementById('rhythm-year-detail');
-    if (target && typeof target.scrollIntoView === 'function') {
+    if (!target) return;
+    const nav = document.querySelector<HTMLElement>('.act-nav');
+    const navPos = nav ? window.getComputedStyle(nav).position : '';
+    const navHeight =
+      nav && (navPos === 'sticky' || navPos === 'fixed')
+        ? Math.ceil(nav.getBoundingClientRect().height)
+        : 0;
+    const isNarrow = window.innerWidth <= 768;
+    const safeTopOffset = isNarrow || navHeight > 0 ? Math.max(76, navHeight + 20) : 20;
+    const targetTop = Math.max(
+      0,
+      Math.round(target.getBoundingClientRect().top + window.scrollY - safeTopOffset),
+    );
+    if (typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: targetTop, behavior: 'smooth' });
+    } else if (typeof target.scrollIntoView === 'function') {
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };

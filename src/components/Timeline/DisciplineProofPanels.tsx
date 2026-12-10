@@ -284,9 +284,12 @@ export const DisciplineProofStrip: React.FC<{
     convergence?.primaryFocus?.activeChannels ?? [],
   );
   const topPref = xuankongOverlay?.preferredPalaces[0];
-  const isNurturingXk = Boolean(
-    xuankongOverlay?.palaces.some((p) => p.state === 'favorable_active' && p.stateTag === '宜休憩'),
-  );
+  const topPrefStateTag =
+    xuankongOverlay?.palaces.find(
+      (p) => p.state === 'favorable_active' && p.directionCn === topPref?.directionCn,
+    )?.stateTag ??
+    xuankongOverlay?.palaces.find((p) => p.state === 'favorable_active')?.stateTag ??
+    '宜专注';
   const hex = baguaSummary.sovereignHexagram;
   const xkPeriodCn = xuankongOverlay ? (PERIOD_CN_MAP[xuankongOverlay.periodNumber] ?? '九') : '九';
 
@@ -312,7 +315,7 @@ export const DisciplineProofStrip: React.FC<{
             id: 'xuankong' as const,
             title: '玄空飞星',
             sub: topPref
-              ? `${xkPeriodCn}运 · ${topPref.directionCn}${isNurturingXk ? '宜休憩' : '宜专注'}`
+              ? `${xkPeriodCn}运 · ${topPref.directionCn}${topPrefStateTag}`
               : `${xkPeriodCn}运 · 洛书九宫`,
           },
         ]

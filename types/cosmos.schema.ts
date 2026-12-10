@@ -932,9 +932,11 @@ export interface LifeFireSignatureV3 {
   aspectTensionCount: number;
 }
 
-export type RhythmLifeStageV47 = 'pre_birth' | 'infant_child' | 'adult';
+export type RhythmLifeStageV47 = 'pre_birth' | 'infant_child' | 'adult' | 'senior';
 /** V5.2 fine-grained minor sub-stage: infant (<1y), child (1-11y), youth_study (12-16y) */
 export type RhythmMinorSubStageV52 = 'infant' | 'child' | 'youth_study';
+/** Unified 4-tier narrative voice across all 5 classical disciplines */
+export type RhythmAgeVoice = 'nurturing' | 'youth_study' | 'adult' | 'senior';
 
 export interface RhythmObservationGuardV47 {
   lifeStage: RhythmLifeStageV47;

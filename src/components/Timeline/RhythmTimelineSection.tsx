@@ -1086,11 +1086,13 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                       </span>
                     )}
                     <span className="rhythm-bagua-pill">{activeWin.baguaPostureLabel}</span>
-                    {activeWin.lifeStage === 'infant_child' && (
+                    {(activeWin.lifeStage === 'infant_child' || activeWin.lifeStage === 'senior') && (
                       <span className="rhythm-care-pill">
                         {activeWin.minorSubStage === 'youth_study'
                           ? '青少年学业与成长节律'
-                          : '照护与成长节律'}
+                          : activeWin.lifeStage === 'senior'
+                            ? '银发康养节律'
+                            : '照护与成长节律'}
                       </span>
                     )}
                   </div>
@@ -1252,14 +1254,18 @@ export const RhythmTimelineSection: React.FC<RhythmTimelineSectionProps> = ({
                         ? '学业蓄力日'
                         : dayProbe.lifeStage === 'infant_child'
                           ? '安稳养护日'
-                          : '平稳蓄能日'}
+                          : dayProbe.lifeStage === 'senior'
+                            ? '康养舒心日'
+                            : '平稳蓄能日'}
                     </span>
                     <span className="rhythm-bagua-pill">{dayProbe.baguaPostureLabel}</span>
-                    {dayProbe.lifeStage === 'infant_child' && (
+                    {(dayProbe.lifeStage === 'infant_child' || dayProbe.lifeStage === 'senior') && (
                       <span className="rhythm-care-pill">
                         {dayProbe.minorSubStage === 'youth_study'
                           ? '青少年学业与成长节律'
-                          : '照护与成长节律'}
+                          : dayProbe.lifeStage === 'senior'
+                            ? '银发康养节律'
+                            : '照护与成长节律'}
                       </span>
                     )}
                   </div>

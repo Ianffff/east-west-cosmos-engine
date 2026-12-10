@@ -1654,6 +1654,10 @@
   white-space: nowrap;
 }
 
+#rhythm-year-detail {
+  scroll-margin-top: 80px;
+}
+
 .rhythm-action-hero,
 .rhythm-discipline-anchor {
   scroll-margin-top: 72px;
